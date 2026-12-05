@@ -63,6 +63,10 @@ Format: the question, the choice made, and why. Newest last.
    a paused run is re-scored after it is resumed and verified, and its first, provisional row in
    `apps/realworld/results.jsonl` is marked as such in `docs/REAL_WORLD.md`. A one-line fix would
    be `if bug.status == "candidate": return "candidate", None`.
+   **Done (2026-12-05, run 10, the owner's step 2):** a candidate of a *paused* run is stage
+   "pending": not verified, not found, counted apart in the verification funnel (test first).
+   A candidate of a finished run (the loop's reports left unchecked when its budget ran out) is
+   still counted as reported, as before, so no saved loop result changes.
 
 
 ## Run 10 (2026-12-05, the owner away)

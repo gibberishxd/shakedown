@@ -278,6 +278,33 @@ def test_stage_of_a_bug_follows_how_verification_ended():
     assert stage_of(bug("dismissed", "reviewer: a design choice")) == ("reviewer_said_no", None)
 
 
+def test_a_paused_runs_unchecked_candidates_are_pending_not_verified():
+    """Open question 9: a run paused on a usage limit before verification ran. Its candidates
+    were never checked, so they mustn't count as found until the run is resumed and verified."""
+    from worker.benchmark import stage_of
+
+    def bug(status, run_status):
+        return SimpleNamespace(
+            status=status,
+            dismiss_reason=None,
+            evidence={},
+            duplicate_of_id=None,
+            run=SimpleNamespace(status=run_status),
+        )
+
+    assert stage_of(bug("candidate", "paused")) == ("pending", None)
+    assert stage_of(bug("confirmed", "paused")) == ("verified", None)  # checked before the pause
+    assert stage_of(bug("candidate", "done")) == ("verified", None)  # the loop's out-of-budget
+
+
+def test_pending_reports_are_counted_apart_and_never_found():
+    pending = MatchDecision("a", "r", "/cart", [5], 5, "x", stage="pending")
+    scores = score({"a": [pending]}, {"clean": 0}, PLANTED, [], [], "fake", "m", "abc")
+    assert scores.recall == 0.0
+    assert scores.verification["pending"] == 1
+    assert scores.verification["verified"] == 0
+
+
 def test_reports_the_reviewer_dropped_count_as_discarded():
     dropped = MatchDecision("a", "r", "/cart", [5], 5, "x", stage="reviewer_said_no")
     scores = score({"a": [dropped]}, {}, PLANTED, [], [], "fake", "m", "abc")

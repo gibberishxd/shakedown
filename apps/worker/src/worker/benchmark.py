@@ -70,7 +70,8 @@ class MatchDecision:
     # How verification ended for this report: "verified" (kept: confirmed, or never checked),
     # "judge_said_no" (replayed, the model didn't see it), "could_not_replay", "duplicate",
     # "reviewer_said_no" (the reviewer tier dropped it before replay, run 5), "unverified"
-    # (deep mode, run 9: neither replay nor a re-measurement could check it).
+    # (deep mode, run 9: neither replay nor a re-measurement could check it), "pending" (run
+    # 10: the run paused before verification reached it).
     stage: str = "verified"
     failure_kind: str | None = None  # for "could_not_replay": evidence.replay_failure.kind
 
@@ -261,6 +262,8 @@ def score(
         "duplicates": sum(1 for d in every if d.stage == "duplicate"),
         # Run 9: deep-mode findings nothing could check; neither verified nor discarded.
         "unverified": sum(1 for d in every if d.stage == "unverified"),
+        # Run 10: a paused run's candidates verification hasn't reached yet.
+        "pending": sum(1 for d in every if d.stage == "pending"),
         "discarded_at_replay": len(discarded),
         "discard_reasons": dict(sorted(reasons.items())),
         "bugs_lost": bugs_lost,
@@ -395,6 +398,11 @@ def stage_of(bug) -> tuple[str, str | None]:
         return "duplicate", None
     if bug.status == "unverified":  # run 9: nothing could check it; never counted as found
         return "unverified", None
+    run = getattr(bug, "run", None)
+    if bug.status == "candidate" and run is not None and run.status == "paused":
+        # Run 10: the run paused before verification reached it; it counts once the run is
+        # resumed and verified (OPEN_QUESTIONS 9).
+        return "pending", None
     if bug.status != "dismissed":
         return "verified", None
     reason = bug.dismiss_reason or ""
@@ -521,8 +529,11 @@ def _print_set(name: str, scores: BenchmarkScores) -> None:
             f"  verification   reported {funnel['reported']} → verified {funnel['verified']}"
             f" (duplicates {funnel['duplicates']},"
             f" discarded at replay {funnel['discarded_at_replay']}"
-            # Deep mode only (run 9): findings nothing could check.
-            + (f", unverified {funnel['unverified']})" if funnel.get("unverified") else ")")
+            # Deep mode only (run 9): findings nothing could check; (run 10) a paused run's
+            # candidates verification hasn't reached.
+            + (f", unverified {funnel['unverified']}" if funnel.get("unverified") else "")
+            + (f", pending {funnel['pending']}" if funnel.get("pending") else "")
+            + ")"
         )
         print(f"  discarded because       {reasons}")
         print(
