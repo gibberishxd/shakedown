@@ -257,7 +257,7 @@ Counts are found bug×run slots: shop has 9 judgement bugs × 3 runs = 27 (13 bu
 | Run 4, J1 (`bea561fa`) | a0af21e, expected vs. actual | 8% (bug 8 in 2/3) | 39% | 0% | 33% | 0.0 / 0.0 | 1 | 1156 s |
 | Run 4, J7 (`bd88e166`) | b114b43, everything in run 4; shop signed in, 13 bugs (bug 13 behind the login) | 0% (7% before verification) | 31% (33% without bug 11) | 0% | 33% | 0.0 / 0.0 | 2 (bug 8 twice, the judge said no) | 1277 s |
 
-## Run 9: deep mode (2026-11-24 to 11-26, stacked PRs #26–#34, none merged)
+## Run 9: deep mode (2026-11-24 to 11-26, stacked PRs #26–#34, merged 2026-11-29)
 Built, tested at $0, not yet measured. A second engine (`engine = 'deep'`) next to the current
 loop: Sonnet 5.5 (default) or Opus 5.5 through the Claude Agent SDK, general browser tools,
 map → plan → execute → review enforced by the harness, every finding verified in a fresh
@@ -278,22 +278,24 @@ Measured (owner's Claude login, $0 charged; `docs/BENCHMARKS.md`, `docs/REAL_WOR
 - **Since the first evaluation:** errors seen while the agent works are deterministic findings
   (D121, plus a follow-up for broken links); open questions 6–9 added.
 
+## Run 10 (2026-12-05, the owner away; plan in the owner's message, decisions D122)
+| Step | Status | Result |
+|---|---|---|
+| 1 Housekeeping | done | #35 and #36 merged (CI green); `DEEP_AUTH=cli` in the local `.env`; this file, CLAUDE.md and D122 updated |
+| 2 Open questions 7, 8, 9 | todo | |
+| 3 Matcher rules a–c, re-score | todo | |
+| 4 Demo shop benchmark v3 | todo | |
+| 5 Evaluation runs (owner's login) | todo | |
+| 6 Passive API checks | todo | |
+
 ## Needs me
-0. **Run 9, deep mode: your calls.**
-   - **`docs/DEEP_REVIEW_RUN9.md`:** decide each recommendation (real bug in the shop /
-     duplicate / deliberate / false alarm). Then: fix the shop's unplanted bugs in both builds
-     (as in benchmark v2) or plant them, settle the metadata finding (B3) and the tap-target
-     threshold (B7), and decide whether a deterministic finding on bug 3's 404 page counts as
-     bug 3.
-   - **`docs/OPEN_QUESTIONS.md` 6–9:** merging instead of rebasing the stack; errors logged
-     before a pause; the clipboard permission (our browser's, not the site's); a paused run's
-     candidates scored as verified.
-   - **IT-5's matched report bundles the real bug with a design complaint**
-     (`docs/REAL_WORLD.md`, deep mode): whether that counts is the matcher question.
-   - **`DEEP_AUTH` defaults to `api`, and `.env` has an API key:** every evaluation command set
-     `DEEP_AUTH=cli` and an empty `ANTHROPIC_API_KEY`. Consider `DEEP_AUTH=cli` in `.env` for
-     local work, so a plain `worker run-local --engine deep` can't use credits.
-   - **Merging:** PRs #26–#34 are ready for review in order; nothing merged.
+0. **Run 9, deep mode: decided by the owner on 2026-12-05 (D122).** The deep review's
+   recommendations are accepted (the shop's unplanted bugs are real and get fixed as benchmark
+   v3); matcher rules a–c (a report that also complains about something else counts; same root
+   cause and one fix counts; a different bug on the same page doesn't); a deterministic finding on
+   bug 3's 404 page is bug 3; tap targets are judged at WCAG AA's 24 px; B4 and B6 stay deliberate;
+   `DEEP_AUTH=cli` in the local `.env`; PRs #26–#34 merged on 2026-11-29, #35 and #36 (the rename
+   to Shakedown) on 2026-12-05. Run 10's own items follow under "Run 10".
 0. **Real-world model comparison (branch `real-world-models`, PR open, not merged):**
    - **A stronger model is not the fix:** Sonnet 0 of 12, Opus 0 of 1, Haiku 0 of 18 on the real
      bugs. The two blind spots below are the same for all three models; Opus repeated Haiku's

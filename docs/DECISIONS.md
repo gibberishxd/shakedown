@@ -1806,3 +1806,30 @@ Per verified judgement bug = the buggy runs' estimate divided by the judgement b
   with HTTP 404", the same bug under a network title. A failed request to a link the run already
   reports as broken is now skipped, as the crawl's findings do (test first).
 
+
+## D122. The owner's decisions after run 9 (2026-12-05)
+The owner decided the open items from run 9 (`docs/DEEP_REVIEW_RUN9.md`, `docs/OPEN_QUESTIONS.md`,
+"Needs me") before run 10. Each one is the owner's call, recorded here as given.
+1. **The deep review's recommendations are accepted.** The unplanted bugs the agent found in the
+   shop (C1–C5, B3, B5, B8, R1) are real bugs, not false alarms. They get fixed in both builds as
+   benchmark v3 (the 13 planted bugs stay exactly as they are).
+2. **Matcher rules** (the owner owns benchmark matching):
+   a. a report counts as finding a bug if it clearly describes that bug, even if the same report
+      also complains about something else (IT-5);
+   b. a report with the same root cause but a different symptom counts if one fix clearly solves
+      both (IT-1's `ABC` → NaN);
+   c. a different bug that just happens to be on the same page does not count.
+   Implemented in the matcher and the judge prompt in run 10; every saved result re-scored.
+3. **A deterministic finding on bug 3's 404 page counts as bug 3** (axe on `/return-policy`,
+   "GET /return-policy 404"), not as a false alarm.
+4. **Tap targets: WCAG AA (24 px) is the bar.** Under 44 px but over 24 px is a best-practice note
+   at most, never a bug (B7).
+5. **B4 (orders aren't saved) and B6 (a reload empties the cart) stay deliberate demo behaviour.**
+   So C3's fix is the clean footer link becoming a router link; the buggy build keeps the plain
+   anchor that reaches bug 3's real 404.
+6. **`DEEP_AUTH=cli` in the owner's local `.env`**, so a plain local deep run uses the Claude
+   login and can't spend API credits. (`.env.example` keeps `api`, the product's default.)
+7. **PRs #35 (Dependabot) and #36 (the rename to Shakedown) merged on 2026-12-05** once CI was
+   green; everything else from run 10 stays an open PR for the owner.
+- **Alternatives:** the review's other options (skip axe on 4xx pages; keep 44 px and count B7;
+  persist the cart) were offered and not chosen.
