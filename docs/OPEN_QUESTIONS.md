@@ -39,6 +39,12 @@ Format: the question, the choice made, and why. Newest last.
    resume become findings. Choice: accepted for now (pauses are rare, and the crawl's findings and
    the model's own reports are kept). Saving the log with the coverage is a small change if
    wanted.
+   **Checked (2026-12-05, run 10): the loss doesn't happen.** `run_deep` saves the toolbox's
+   log as findings right after the agent stops, a pause included (`save_runtime_findings`, the
+   same commit that wrote this question). Two tests now hold it: errors seen before a usage limit
+   are findings at the pause and stay after the resume, and errors seen in both segments are
+   reported once. No code change. What still loses the log is a worker that dies mid-run (a
+   crash, a kill), and such a run fails instead of pausing, so it can't resume anyway.
 8. **A clipboard error caused by our test browser.** On IT-Tools, a deep run that clicks a "copy"
    button gets "Uncaught exception: NotAllowedError: Failed to execute 'writeText' on 'Clipboard'",
    which D121 now reports as a deterministic finding. A real user's browser allows `writeText`
@@ -65,3 +71,6 @@ Format: the question, the choice made, and why. Newest last.
 11. **R1 (search with a trailing space finds nothing) in benchmark v3.** The owner's list of fixes
     names C1–C5, B3 and B8 but not R1, which the review also recommended as a real bug.
     Choice: fixed in both builds too, since decision 1 accepts every recommendation.
+12. **Run 10's PRs are stacked.** Every PR updates `docs/PROGRESS.md` and this file, so
+    independent branches from `main` would conflict with each other. Choice: each branch starts
+    from the one before (as run 9 did); merge them in order.
