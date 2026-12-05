@@ -84,9 +84,8 @@ def test_saved_result_keeps_what_verification_did_for_shop_and_holdout(sessions)
 
 
 def test_scoring_matches_discarded_reports_too_and_records_their_stage(sessions, workspace):
-    from worker.benchmark import PlantedBug
+    from worker.benchmark import PlantedBug, score_set
     from worker.db.models import Bug, Run
-    from worker.benchmark import score_set
 
     def bug(run, title, status="confirmed", **fields):
         return Bug(
