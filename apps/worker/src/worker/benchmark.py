@@ -38,7 +38,10 @@ BUGS_JSON = REPO_ROOT / "apps" / "demo" / "bugs.json"
 #   v2 (run 7): four unplanted behaviours run 6's agents reported fixed in both builds: the
 #       profile's recent orders, a double-clicked "Add to cart", and the holdout's past dates and
 #       dates outside a room's availability.
-BENCHMARK_VERSION = "v2"
+#   v3 (run 10): the shop's real but unplanted bugs run 9's deep review found, fixed in both
+#       builds (docs/DEEP_REVIEW_RUN9.md: C1-C5, B3, B5, B8, R1). The 13 planted bugs and the
+#       holdout app are unchanged, so holdout results stay comparable with v2; shop results don't.
+BENCHMARK_VERSION = "v3"
 # The holdout app: same kinds of bugs, different specifics. Never tune prompts against it.
 HOLDOUT_BUGS_JSON = REPO_ROOT / "apps" / "demo2" / "bugs.json"
 

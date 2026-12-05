@@ -26,6 +26,9 @@ type Store = {
   login: (email: string, password: string) => "ok" | "unknown-email" | "wrong-password";
   logout: () => void;
   updateName: (name: string) => void;
+  /** The search box's text, kept here so the product list applies it on every visit (v3, C2). */
+  search: string;
+  setSearch: (text: string) => void;
 };
 
 const StoreContext = createContext<Store | null>(null);
@@ -33,6 +36,7 @@ const StoreContext = createContext<Store | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [session, setSession] = useState<Session | null>(loadSession);
+  const [search, setSearch] = useState("");
 
   const saveSession = (next: Session) => {
     localStorage.setItem(SESSION_KEY, JSON.stringify(next));
@@ -58,6 +62,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateName: (name) => {
       if (session) saveSession({ ...session, name });
     },
+    search,
+    setSearch,
   };
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;

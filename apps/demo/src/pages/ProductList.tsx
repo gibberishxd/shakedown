@@ -1,20 +1,15 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { bug } from "../bugs";
 import { formatPrice, PRODUCTS } from "../products";
+import { matchesSearch } from "../search";
+import { useStore } from "../store";
 import { usePageTitle } from "../usePageTitle";
 
 export function ProductList() {
   usePageTitle("Shop");
-  const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    const onSearch = (event: Event) => setQuery((event as CustomEvent<string>).detail);
-    document.addEventListener("demo-search", onSearch);
-    return () => document.removeEventListener("demo-search", onSearch);
-  }, []);
-
-  const shown = PRODUCTS.filter((p) => p.name.toLowerCase().includes(query.toLowerCase()));
+  // v3 (C2): the search text lives in the store, so the list applies what the box shows.
+  const { search: query } = useStore();
+  const shown = PRODUCTS.filter((p) => matchesSearch(p.name, query));
 
   return (
     <>
@@ -37,7 +32,7 @@ export function ProductList() {
           </li>
         ))}
       </ul>
-      {shown.length === 0 && <p>No products match “{query}”.</p>}
+      {shown.length === 0 && <p>No products match “{query.trim()}”.</p>}
     </>
   );
 }

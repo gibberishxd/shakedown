@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { acceptAdd } from "../addToCart";
 import { bug } from "../bugs";
 import { findProduct, formatPrice, type Product } from "../products";
+import { MAX_PER_PRODUCT, parseQuantity, roomFor } from "../quantity";
 import { useStore } from "../store";
 import { usePageTitle } from "../usePageTitle";
 import { NotFound } from "./NotFound";
@@ -30,9 +31,31 @@ export function ProductPage() {
 }
 
 function ProductDetails({ product }: { product: Product }) {
-  const { addToCart } = useStore();
-  const [quantity, setQuantity] = useState(1);
+  const { addToCart, cart } = useStore();
+  const [quantity, setQuantity] = useState("1");
   const [added, setAdded] = useState(false);
+  const [problem, setProblem] = useState("");
+  const inCart = cart.find((item) => item.productId === product.id)?.quantity ?? 0;
+
+  // v3 (C1/B5): the input's own limits (1 to 10, whole numbers) and at most 10 per product.
+  const add = () => {
+    const wanted = parseQuantity(quantity);
+    if (wanted === null) {
+      setProblem(`Choose a quantity from 1 to ${MAX_PER_PRODUCT}.`);
+      setAdded(false);
+      return;
+    }
+    if (wanted > roomFor(inCart)) {
+      setProblem(
+        `You can have at most ${MAX_PER_PRODUCT} of each product in your cart (${inCart} already there).`,
+      );
+      setAdded(false);
+      return;
+    }
+    addToCart({ productId: product.id, name: product.name, price: product.price, quantity: wanted });
+    setProblem("");
+    setAdded(true);
+  };
 
   return (
     <article className="product">
@@ -48,22 +71,29 @@ function ProductDetails({ product }: { product: Product }) {
             id="quantity"
             type="number"
             min={1}
-            max={10}
+            max={MAX_PER_PRODUCT}
+            step={1}
             value={quantity}
-            onChange={(event) => setQuantity(Math.max(1, Number(event.target.value) || 1))}
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem ? "quantity-problem" : undefined}
+            onChange={(event) => setQuantity(event.target.value)}
           />
           <button
             type="button"
             className="button"
             onClick={(event) => {
               if (!acceptAdd(event.detail)) return; // the second click of a double click
-              addToCart({ productId: product.id, name: product.name, price: product.price, quantity });
-              setAdded(true);
+              add();
             }}
           >
             Add to cart
           </button>
         </div>
+        {problem && (
+          <p className="error" id="quantity-problem" role="alert">
+            {problem}
+          </p>
+        )}
         {added && (
           <p role="status">
             Added to your cart. <Link to="/cart">View cart</Link>

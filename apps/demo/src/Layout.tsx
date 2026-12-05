@@ -1,11 +1,17 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { bug } from "./bugs";
 import { useStore } from "./store";
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { cart, session, logout } = useStore();
+  const { cart, session, logout, setSearch } = useStore();
   const [searchOpen, setSearchOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  // v3 (C4): closing the search also clears it, so the list never filters by hidden text.
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setSearch("");
+  };
   const count = cart.reduce((n, item) => n + item.quantity, 0);
 
   return (
@@ -32,7 +38,10 @@ export function Layout({ children }: { children: ReactNode }) {
             className="icon-button"
             data-testid="search-button"
             aria-label={bug(4) ? undefined : "Search"}
-            onClick={() => setSearchOpen((open) => !open)}
+            aria-expanded={searchOpen}
+            aria-controls={searchOpen ? "search-panel" : undefined}
+            ref={toggleRef}
+            onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" fill="none" />
@@ -41,30 +50,39 @@ export function Layout({ children }: { children: ReactNode }) {
           </button>
         </nav>
       </header>
-      {searchOpen && <SearchBar />}
+      {searchOpen && (
+        <SearchBar
+          onEscape={() => {
+            closeSearch();
+            toggleRef.current?.focus();
+          }}
+        />
+      )}
       <main className="main">{children}</main>
       <footer className="footer">
         <p>Demo Shop is a practice target for Shakedown. Nothing here is for sale.</p>
-        {/* Bug 3: the footer links to a page that doesn't exist (the server returns 404). */}
-        <a href={bug(3) ? "/return-policy" : "/returns"}>Returns policy</a>
+        {/* Bug 3: the footer links to a page that doesn't exist (the server returns 404). A plain
+            link, so the server's own 404 answers. The clean build uses the router (v3, C3): a
+            full page load would empty the cart, which lives in memory. */}
+        {bug(3) ? <a href="/return-policy">Returns policy</a> : <Link to="/returns">Returns policy</Link>}
       </footer>
     </>
   );
 }
 
-function SearchBar() {
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    document.dispatchEvent(new CustomEvent("demo-search", { detail: query }));
-  }, [query]);
+function SearchBar({ onEscape }: { onEscape: () => void }) {
+  const { search, setSearch } = useStore();
   return (
-    <div className="search">
+    <div className="search" id="search-panel">
       <label htmlFor="search-input">Search products</label>
       <input
         id="search-input"
         type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onEscape();
+        }}
       />
     </div>
   );

@@ -284,7 +284,7 @@ Measured (owner's Claude login, $0 charged; `docs/BENCHMARKS.md`, `docs/REAL_WOR
 | 1 Housekeeping | done | #35 and #36 merged (CI green); `DEEP_AUTH=cli` in the local `.env`; this file, CLAUDE.md and D122 updated |
 | 2 Open questions 7, 8, 9 | done (#38, #39, #40) | 7: the loss never happened; two tests hold the behaviour (no code change). 8: the clipboard permission granted in every context (D123). 9: a paused run's unchecked candidates are "pending", never found |
 | 3 Matcher rules a–c, re-score | todo | |
-| 4 Demo shop benchmark v3 | todo | |
+| 4 Demo shop benchmark v3 | done (PR below) | C1/B5, C2, R1, C3, C4, C5, B8, B3 fixed in both builds; `verify-bugs` 57 passed (13 planted bugs unchanged); passive scan of the clean shop: 0 findings (D125) |
 | 5 Evaluation runs (owner's login) | todo | |
 | 6 Passive API checks | todo | |
 
