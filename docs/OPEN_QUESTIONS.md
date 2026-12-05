@@ -53,6 +53,9 @@ Format: the question, the choice made, and why. Newest last.
    crawl). The likely fix is to grant `clipboard-read`/`clipboard-write` in the guarded context
    for every engine, measured on the benchmarks like any change. Until then, count it as a
    false alarm when it shows.
+   **Done (2026-12-05, run 10, D123):** every context the worker opens grants `clipboard-read` and
+   `clipboard-write`, test first. The headless browser's clipboard is its own, in memory: checked
+   that a page can't read the Mac's clipboard and its writes don't reach it.
 9. **Scoring a paused run: a candidate counts as "verified".** `benchmark.stage_of` treats every
    report that isn't dismissed, a duplicate or unverified as verified, including candidates whose
    verification hasn't run because the run paused. The real-world runner then prints "found" for

@@ -282,7 +282,7 @@ Measured (owner's Claude login, $0 charged; `docs/BENCHMARKS.md`, `docs/REAL_WOR
 | Step | Status | Result |
 |---|---|---|
 | 1 Housekeeping | done | #35 and #36 merged (CI green); `DEEP_AUTH=cli` in the local `.env`; this file, CLAUDE.md and D122 updated |
-| 2 Open questions 7, 8, 9 | in progress | 7: the loss never happened; two tests hold the behaviour (no code change) |
+| 2 Open questions 7, 8, 9 | in progress | 7: the loss never happened; two tests hold the behaviour (no code change). 8: the clipboard permission granted in every context (D123) |
 | 3 Matcher rules a–c, re-score | todo | |
 | 4 Demo shop benchmark v3 | todo | |
 | 5 Evaluation runs (owner's login) | todo | |

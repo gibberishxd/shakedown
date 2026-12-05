@@ -22,6 +22,10 @@ from worker.storage import Storage
 from worker.urls import is_same_origin
 
 VIEWPORT = VIEWPORTS["desktop"]
+# What a real user's browser allows a site after a click (or the user's yes): without them,
+# headless Chromium throws NotAllowedError on a "Copy" button, our browser's error and not the
+# site's (OPEN_QUESTIONS 8). The clipboard here is the headless browser's own, in memory.
+BROWSER_PERMISSIONS = ["clipboard-read", "clipboard-write"]
 
 
 def make_guard(settings: Settings, target_url: str) -> NetworkGuard:
@@ -82,7 +86,9 @@ def guarded_browser(
 
         def new_context() -> BrowserContext:
             context = launched.new_context(
-                proxy=proxy.playwright_config, viewport=viewport or VIEWPORT
+                proxy=proxy.playwright_config,
+                viewport=viewport or VIEWPORT,
+                permissions=BROWSER_PERMISSIONS,
             )
             if login is not None:
                 result = sign_in(context, login)
