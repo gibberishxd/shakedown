@@ -308,7 +308,7 @@ describe.skipIf(!hasTestDb)("B2B foundations (database)", () => {
 /** Fake DNS that has the TXT record for `token`. */
 function passDns(token: string): VerifyDeps {
   return {
-    resolveTxt: async () => [[`ai-test-agent-verification=${token}`]],
+    resolveTxt: async () => [[`shakedown-verification=${token}`]],
     resolveIps: async () => ["93.184.215.14"],
     fetchText: async () => null,
   };

@@ -139,7 +139,7 @@ export default async function LandingPage() {
 
       <footer className="border-t">
         <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted-foreground">
-          AI Test Agent · a portfolio project. Built with Next.js, Python, Playwright and Claude.
+          Shakedown · a portfolio project. Built with Next.js, Python, Playwright and Claude.
         </div>
       </footer>
     </main>

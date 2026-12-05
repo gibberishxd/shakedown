@@ -59,7 +59,7 @@ export function toGitHubIssue(bug: ExportableBug, context: ExportContext): strin
     bug.actual || "—",
     ...(evidence.length ? ["", "### Evidence", "```", ...evidence, "```"] : []),
     "",
-    `_Found by AI Test Agent on ${context.targetUrl} · [full report](${context.runUrl})_`,
+    `_Found by Shakedown on ${context.targetUrl} · [full report](${context.runUrl})_`,
   ].join("\n");
 }
 
@@ -81,6 +81,6 @@ export function toJira(bug: ExportableBug, context: ExportContext): string {
     bug.actual || "-",
     ...(evidence.length ? ["", "h4. Evidence", "{noformat}", ...evidence, "{noformat}"] : []),
     "",
-    `_Found by AI Test Agent on ${context.targetUrl}_ · [Full report|${context.runUrl}]`,
+    `_Found by Shakedown on ${context.targetUrl}_ · [Full report|${context.runUrl}]`,
   ].join("\n");
 }

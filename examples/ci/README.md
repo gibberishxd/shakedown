@@ -1,4 +1,4 @@
-# Run AI Test Agent from CI
+# Run Shakedown from CI
 
 - `ata-run.mjs`: a dependency-free Node 20+ script. It starts a run through the public API,
   waits for it, prints a summary, writes JUnit XML and exits non-zero when a bug at or above
@@ -8,7 +8,7 @@
   test results. Copy it to `.github/workflows/` in your repository.
 
 ```sh
-export ATA_API_URL=https://ata.example.com ATA_API_KEY=ata_…
+export ATA_API_URL=https://shakedown.example.com ATA_API_KEY=ata_…
 node examples/ci/ata-run.mjs https://staging.example.com --mode interactive --fail-on high --junit report.xml
 ```
 

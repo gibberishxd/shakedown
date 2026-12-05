@@ -21,7 +21,7 @@ export async function SiteHeader() {
           <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Bug className="size-4" />
           </span>
-          <span className="hidden md:inline">AI Test Agent</span>
+          <span className="hidden md:inline">Shakedown</span>
         </Link>
         {/* min-w-0 + overflow: on narrow phones the nav scrolls inside itself, never the page. */}
         <nav aria-label="Main" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto text-sm sm:gap-1">

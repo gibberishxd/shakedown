@@ -1,4 +1,4 @@
-# AI Test Agent
+# Shakedown
 
 **Source of truth: [`docs/PRODUCT_BRIEF.md`](docs/PRODUCT_BRIEF.md).** Read it first. Progress is in
 `docs/PROGRESS.md`, decisions in `docs/DECISIONS.md`, a study guide per component in

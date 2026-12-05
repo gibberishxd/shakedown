@@ -50,10 +50,10 @@ export function DomainList({ domains, token }: { domains: Domain[]; token: strin
           <ul className="mt-1 grid list-disc gap-1 pl-5">
             <li>
               a DNS TXT record on the domain with the value{" "}
-              <code className="rounded bg-muted px-1 py-0.5 text-xs break-all text-foreground">ai-test-agent-verification={token}</code>
+              <code className="rounded bg-muted px-1 py-0.5 text-xs break-all text-foreground">shakedown-verification={token}</code>
             </li>
             <li>
-              or a file at <code className="rounded bg-muted px-1 py-0.5 text-xs">/.well-known/ai-test-agent.txt</code> containing{" "}
+              or a file at <code className="rounded bg-muted px-1 py-0.5 text-xs">/.well-known/shakedown.txt</code> containing{" "}
               <code className="rounded bg-muted px-1 py-0.5 text-xs break-all text-foreground">{token}</code>
             </li>
           </ul>

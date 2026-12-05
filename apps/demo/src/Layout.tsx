@@ -44,7 +44,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {searchOpen && <SearchBar />}
       <main className="main">{children}</main>
       <footer className="footer">
-        <p>Demo Shop is a practice target for AI Test Agent. Nothing here is for sale.</p>
+        <p>Demo Shop is a practice target for Shakedown. Nothing here is for sale.</p>
         {/* Bug 3: the footer links to a page that doesn't exist (the server returns 404). */}
         <a href={bug(3) ? "/return-policy" : "/returns"}>Returns policy</a>
       </footer>

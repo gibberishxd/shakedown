@@ -166,7 +166,7 @@ def _attempt(session, http: httpx.Client, guard: NetworkGuard, key: bytes, deliv
     secret = decrypt_secret(endpoint.secret_ciphertext, str(endpoint.workspace_id), key)
     headers = {
         "Content-Type": "application/json",
-        "User-Agent": "AI-Test-Agent-Webhooks/1",
+        "User-Agent": "Shakedown-Webhooks/1",
         "X-ATA-Event": delivery.event,
         "X-ATA-Delivery": str(delivery.id),
         "X-ATA-Signature": signature_header(secret, int(time.time()), body),

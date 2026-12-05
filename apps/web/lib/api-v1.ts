@@ -164,7 +164,7 @@ const escapeXml = (text: string) =>
 export function junitReport(run: ApiRun): string {
   const bugs = reported(run);
   const seconds = run.startedAt && run.finishedAt ? (+run.finishedAt - +run.startedAt) / 1000 : 0;
-  const suite = escapeXml(`AI Test Agent: ${run.targetUrl}`);
+  const suite = escapeXml(`Shakedown: ${run.targetUrl}`);
   const cases = bugs.length
     ? bugs.map((bug) => {
         const body = [
@@ -183,7 +183,7 @@ export function junitReport(run: ApiRun): string {
     : [`    <testcase name="No bugs found" classname="run"></testcase>`];
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<testsuites name="AI Test Agent" tests="${cases.length}" failures="${bugs.length}" time="${seconds.toFixed(1)}">`,
+    `<testsuites name="Shakedown" tests="${cases.length}" failures="${bugs.length}" time="${seconds.toFixed(1)}">`,
     `  <testsuite name="${suite}" tests="${cases.length}" failures="${bugs.length}" time="${seconds.toFixed(1)}" timestamp="${run.createdAt.toISOString()}">`,
     ...cases,
     "  </testsuite>",

@@ -1,7 +1,7 @@
 /**
  * Planted-bug switch.
  *
- * The demo shop is the AI Test Agent's benchmark target. Every planted bug is guarded by
+ * The demo shop is Shakedown's benchmark target. Every planted bug is guarded by
  * `bug(n)`, where n is its id in `bugs.json`. In the clean build (`vite --mode clean`, port 5174)
  * every `bug(n)` is false, so the same code runs with no bugs, which is how false alarms are counted.
  *

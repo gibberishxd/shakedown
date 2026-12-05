@@ -84,7 +84,7 @@ def setup_logging(known_secrets: tuple[str, ...]) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="worker", description="AI Test Agent worker")
+    parser = argparse.ArgumentParser(prog="worker", description="Shakedown worker")
     parser.add_argument("--once", action="store_true", help="process at most one run, then exit")
     sub = parser.add_subparsers(dest="command")
     scan = sub.add_parser("scan", help="passive scan of a URL, report written to disk")

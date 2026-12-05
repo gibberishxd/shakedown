@@ -87,7 +87,7 @@ model Workspace {
   name              String
   slug              String   @unique
   monthlyRunQuota   Int      @default(50) @map("monthly_run_quota")
-  /// Proves domain ownership: put it in a DNS TXT record or /.well-known/ai-test-agent.txt.
+  /// Proves domain ownership: put it in a DNS TXT record or /.well-known/shakedown.txt.
   verificationToken String   @unique @default(dbgenerated("replace(gen_random_uuid()::text, '-', '')")) @map("verification_token")
   /// Run 4, J6: screenshots and step timelines of runs older than this are deleted.
   retentionDays     Int      @default(30) @map("retention_days")

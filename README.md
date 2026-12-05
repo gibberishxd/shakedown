@@ -1,6 +1,6 @@
-# AI Test Agent
+# Shakedown
 
-[![CI](https://github.com/gibberishxd/ai-test-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/gibberishxd/ai-test-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/gibberishxd/shakedown/actions/workflows/ci.yml/badge.svg)](https://github.com/gibberishxd/shakedown/actions/workflows/ci.yml)
 
 **An AI QA tester for web apps that measures its own accuracy.** Paste a URL and an AI agent
 explores the app like a manual tester: it clicks through flows, tries invalid input, checks totals
@@ -233,8 +233,8 @@ API's own rules apply: quota, verified domains, rate limits.
 Claude Code:
 
 ```bash
-claude mcp add ai-test-agent -e ATA_URL=https://your-ata.example.com -e ATA_API_KEY=ata_... \
-  -- node /path/to/ai-test-agent/apps/web/mcp/server.ts
+claude mcp add shakedown -e ATA_URL=https://your-shakedown.example.com -e ATA_API_KEY=ata_... \
+  -- node /path/to/shakedown/apps/web/mcp/server.ts
 ```
 
 Cursor (`.cursor/mcp.json` in your project, or `~/.cursor/mcp.json`):
@@ -242,10 +242,10 @@ Cursor (`.cursor/mcp.json` in your project, or `~/.cursor/mcp.json`):
 ```json
 {
   "mcpServers": {
-    "ai-test-agent": {
+    "shakedown": {
       "command": "node",
-      "args": ["/path/to/ai-test-agent/apps/web/mcp/server.ts"],
-      "env": { "ATA_URL": "https://your-ata.example.com", "ATA_API_KEY": "ata_..." }
+      "args": ["/path/to/shakedown/apps/web/mcp/server.ts"],
+      "env": { "ATA_URL": "https://your-shakedown.example.com", "ATA_API_KEY": "ata_..." }
     }
   }
 }
@@ -369,7 +369,7 @@ planted bug list are the owner's.
 
 ## License
 
-AI Test Agent is source-available under the [Functional Source License, FSL-1.1-ALv2](LICENSE).
+Shakedown is source-available under the [Functional Source License, FSL-1.1-ALv2](LICENSE).
 In plain words: you may read, use, modify and run the code for anything except offering a
 competing product or service. Each version becomes available under the Apache License 2.0 two
 years after its release.

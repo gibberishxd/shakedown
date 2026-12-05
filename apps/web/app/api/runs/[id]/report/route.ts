@@ -10,7 +10,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   return new Response(JSON.stringify(serializeRun(run), null, 2), {
     headers: {
       "Content-Type": "application/json",
-      "Content-Disposition": `attachment; filename="ai-test-agent-run-${run.id}.json"`,
+      "Content-Disposition": `attachment; filename="shakedown-run-${run.id}.json"`,
     },
   });
 }

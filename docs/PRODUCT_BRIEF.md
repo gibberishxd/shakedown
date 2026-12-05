@@ -1,4 +1,4 @@
-# PRODUCT BRIEF: AI Test Agent
+# PRODUCT BRIEF: Shakedown
 
 ## 1. What we're building
 A B2B web product. A team pastes the URL of their web app, an AI agent explores it like a
@@ -178,7 +178,7 @@ recall, precision and cost across runs and versions.
 - Workspaces: users belong to a workspace; runs, targets and reports belong to a workspace;
   every query is scoped by workspace_id, with a test proving cross-workspace reads fail.
 - Domain verification for interactive mode: a DNS TXT record or a file at
-  /.well-known/ai-test-agent.txt containing a per-workspace token; a settings page with
+  /.well-known/shakedown.txt containing a per-workspace token; a settings page with
   instructions and a "verify" button.
 - Per-workspace monthly run quota and a usage page (runs, cost, by provider).
 - Audit log: who started which run, when, against what URL, in which mode.

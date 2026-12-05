@@ -12,7 +12,7 @@ const sans = Geist({ subsets: ["latin"], variable: "--font-sans" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: { default: "AI Test Agent", template: "%s · AI Test Agent" },
+  title: { default: "Shakedown", template: "%s · Shakedown" },
   description:
     "Paste a URL, get a bug report. An AI agent explores your web app like a QA tester and reports bugs with screenshots and repro steps.",
 };

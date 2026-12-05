@@ -20,7 +20,7 @@ describe("MCP server (run 7, M5)", () => {
   it("answers initialize with a protocol version both sides support and its tools capability", async () => {
     const server = createServer(config, fakeApi([]).fetchFn);
     const reply = await server.handle({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: PROTOCOL_VERSIONS[1] } });
-    expect(reply).toMatchObject({ jsonrpc: "2.0", id: 1, result: { protocolVersion: PROTOCOL_VERSIONS[1], capabilities: { tools: {} }, serverInfo: { name: "ai-test-agent" } } });
+    expect(reply).toMatchObject({ jsonrpc: "2.0", id: 1, result: { protocolVersion: PROTOCOL_VERSIONS[1], capabilities: { tools: {} }, serverInfo: { name: "shakedown" } } });
     const unknown = await server.handle({ jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "1999-01-01" } });
     expect((unknown as { result: { protocolVersion: string } }).result.protocolVersion).toBe(PROTOCOL_VERSIONS[0]);
   });

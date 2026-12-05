@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Run AI Test Agent from CI: start a run, wait for it, print a summary, write JUnit XML, and
+ * Run Shakedown from CI: start a run, wait for it, print a summary, write JUnit XML, and
  * exit non-zero when a bug at or above a chosen severity was found.
  *
  * Needs Node 20+ (built-in fetch), no packages. Environment:
- *   ATA_API_URL   the app's address, e.g. https://ata.example.com
+ *   ATA_API_URL   the app's address, e.g. https://shakedown.example.com
  *   ATA_API_KEY   a workspace API key (Settings → CI integration), kept in your CI's secrets
  *
  * Usage:
@@ -62,7 +62,7 @@ export function summarize(report) {
   const tally = SEVERITIES.filter((s) => counts[s]).map((s) => `${counts[s]} ${s}`).join(", ") || "no bugs";
   const sorted = [...bugs].sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
   return [
-    `AI Test Agent: ${run.target_url} · ${run.status} in ${run.duration_s ?? "?"} s · ${tally}`,
+    `Shakedown: ${run.target_url} · ${run.status} in ${run.duration_s ?? "?"} s · ${tally}`,
     ...sorted.map((bug) => `  [${bug.severity}] ${bug.title} (${bug.page_url})`),
     `Full report: ${run.links.dashboard}`,
   ].join("\n");

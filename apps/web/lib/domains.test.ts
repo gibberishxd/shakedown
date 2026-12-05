@@ -29,7 +29,7 @@ describe("normalizeHostname", () => {
 
 describe("verifyDomain", () => {
   it("passes with the DNS TXT record", async () => {
-    const result = await verifyDomain("shop.test", TOKEN, deps({ resolveTxt: async () => [[`ai-test-agent-verification=${TOKEN}`]] }));
+    const result = await verifyDomain("shop.test", TOKEN, deps({ resolveTxt: async () => [[`shakedown-verification=${TOKEN}`]] }));
     expect(result).toEqual({ ok: true, method: "dns" });
   });
 
@@ -38,7 +38,7 @@ describe("verifyDomain", () => {
     const result = await verifyDomain("shop.test", TOKEN, deps({ fetchText }));
     expect(result).toEqual({ ok: true, method: "file" });
     // The fetch is told which address to connect to: the one that was just checked.
-    expect(fetchText).toHaveBeenCalledWith("https://shop.test/.well-known/ai-test-agent.txt", "93.184.215.14");
+    expect(fetchText).toHaveBeenCalledWith("https://shop.test/.well-known/shakedown.txt", "93.184.215.14");
   });
 
   it("fails with a wrong token, explaining both options", async () => {
@@ -75,7 +75,7 @@ describe("pinned fetch", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
     try {
-      const body = await fetchPinned(`http://rebind.invalid:${port}/.well-known/ai-test-agent.txt`, "127.0.0.1");
+      const body = await fetchPinned(`http://rebind.invalid:${port}/.well-known/shakedown.txt`, "127.0.0.1");
       expect(body).toBe(`host=rebind.invalid:${port}`);
     } finally {
       server.close();

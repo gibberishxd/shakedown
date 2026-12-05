@@ -75,7 +75,7 @@ class GuardProxy:
             return self.guard.vet(host, port)
         except BlockedError as error:
             self.guard.blocked.append(BlockedRequest(url=url, reason=str(error)))
-            handler.send_error(403, "Blocked by the AI Test Agent network guard")
+            handler.send_error(403, "Blocked by the Shakedown network guard")
             return None
 
     def _tunnel(self, handler: BaseHTTPRequestHandler, host: str, port: int) -> None:

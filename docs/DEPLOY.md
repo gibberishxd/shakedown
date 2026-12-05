@@ -1,4 +1,4 @@
-# Running AI Test Agent in production
+# Running Shakedown in production
 
 What's in the repo: two images (`Dockerfile.web`, `Dockerfile.worker`) and a production stack in
 `docker-compose.prod.yml` (Postgres, an S3-compatible object store, a one-off migration, the web app,

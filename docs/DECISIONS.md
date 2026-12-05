@@ -253,7 +253,7 @@ numbers are the real test (Needs me).
 
 ## D27. Domain verification by DNS TXT or well-known file, SSRF-checked (M8)
 - **Decision:** a per-workspace token (`workspaces.verification_token`), proven by a TXT record
-  `ai-test-agent-verification=<token>` or `/.well-known/ai-test-agent.txt`. The file check
+  `shakedown-verification=<token>` or `/.well-known/shakedown.txt`. (Named `ai-test-agent-…` until the rename to Shakedown, 2026-12-03, before any customer had verified a domain.) The file check
   resolves the host first and refuses private addresses, doesn't follow redirects, 5 s timeout,
   1 KB max. The worker allows interactive runs only on verified hostnames of the run's workspace.
 - **Why:** interactive tests type and submit forms, which is only OK on sites you own. The

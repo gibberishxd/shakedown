@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "AI Test Agent API",
+    "title": "Shakedown API",
     "version": "1.0.0",
     "description": "Start test runs from CI, wait for them, and get the findings as JSON or JUnit XML. Authenticate with a workspace API key (Settings → API keys): `Authorization: Bearer ata_…`. Each key may make 60 requests per minute; runs count against the workspace's monthly quota. Examples: docs/API.md."
   },

@@ -1,6 +1,6 @@
 # Public API (v1)
 
-Run AI Test Agent from CI: start a run, wait for it, read the findings as JSON or as JUnit XML,
+Run Shakedown from CI: start a run, wait for it, read the findings as JSON or as JUnit XML,
 and get a signed webhook when it finishes. The contract is `apps/web/openapi.json` (served at
 `/api/v1/openapi.json`); tests check the routes against it.
 
@@ -47,10 +47,10 @@ curl -sS -X POST "$ATA_API_URL/api/v1/runs" \
   "target_url": "https://staging.example.com/",
   "counts": { "critical": 0, "high": 0, "medium": 0, "low": 0 },
   "links": {
-    "self": "https://ata.example.com/api/v1/runs/1067b96b-…",
-    "report": "https://ata.example.com/api/v1/runs/1067b96b-…/report",
-    "junit": "https://ata.example.com/api/v1/runs/1067b96b-…/report?format=junit",
-    "dashboard": "https://ata.example.com/runs/1067b96b-…"
+    "self": "https://shakedown.example.com/api/v1/runs/1067b96b-…",
+    "report": "https://shakedown.example.com/api/v1/runs/1067b96b-…/report",
+    "junit": "https://shakedown.example.com/api/v1/runs/1067b96b-…/report?format=junit",
+    "dashboard": "https://shakedown.example.com/runs/1067b96b-…"
   }
 }
 ```

@@ -115,7 +115,7 @@ export function createServer(config: Config, fetchFn: Fetch = fetch) {
             result: {
               protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
               capabilities: { tools: {} },
-              serverInfo: { name: "ai-test-agent", title: "AI Test Agent", version: "1.0.0" },
+              serverInfo: { name: "shakedown", title: "Shakedown", version: "1.0.0" },
               instructions: "Start a run with start_run, poll get_run_status until finished, then read get_report.",
             },
           });

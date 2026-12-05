@@ -60,7 +60,7 @@ describe("apiReport", () => {
 describe("junitReport", () => {
   it("is a JUnit suite with one failing case per bug, escaped", () => {
     const xml = junitReport(run);
-    expect(xml).toContain('<testsuite name="AI Test Agent: https://staging.example.com/" tests="1" failures="1"');
+    expect(xml).toContain('<testsuite name="Shakedown: https://staging.example.com/" tests="1" failures="1"');
     expect(xml).toContain("Total &lt;wrong&gt; &amp; &quot;off&quot;");
     expect(xml).toContain('<failure type="high"');
     expect(xml).not.toContain("Maybe a bug");

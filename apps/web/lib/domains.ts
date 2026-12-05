@@ -3,8 +3,8 @@
  * on it (typing and submitting forms on someone else's site isn't OK).
  *
  * Two ways, either is enough:
- * - DNS: a TXT record on the domain containing `ai-test-agent-verification=<token>`
- * - File: https://<domain>/.well-known/ai-test-agent.txt containing the token
+ * - DNS: a TXT record on the domain containing `shakedown-verification=<token>`
+ * - File: https://<domain>/.well-known/shakedown.txt containing the token
  *
  * The file check makes our server fetch a URL a user typed, which is SSRF territory, so it
  * first resolves the host, refuses private/internal addresses, connects to exactly the address
@@ -14,8 +14,8 @@ import { lookup, resolveTxt } from "node:dns/promises";
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
 
-export const TXT_PREFIX = "ai-test-agent-verification=";
-export const WELL_KNOWN_PATH = "/.well-known/ai-test-agent.txt";
+export const TXT_PREFIX = "shakedown-verification=";
+export const WELL_KNOWN_PATH = "/.well-known/shakedown.txt";
 
 export type VerifyDeps = {
   resolveTxt: (host: string) => Promise<string[][]>;

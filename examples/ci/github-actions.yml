@@ -1,14 +1,14 @@
-# Copy into your repository as .github/workflows/ai-test-agent.yml.
-# Runs AI Test Agent against your staging site after each deploy (or on demand) and fails the
+# Copy into your repository as .github/workflows/shakedown.yml.
+# Runs Shakedown against your staging site after each deploy (or on demand) and fails the
 # job when a bug of severity "high" or worse is found. The JUnit report shows in the job summary.
 #
 # Needs two repository settings:
-#   secrets.ATA_API_KEY   a workspace API key (AI Test Agent → Settings → CI integration)
-#   vars.ATA_API_URL      the AI Test Agent address, e.g. https://ata.example.com
+#   secrets.ATA_API_KEY   a workspace API key (Shakedown → Settings → CI integration)
+#   vars.ATA_API_URL      the Shakedown address, e.g. https://shakedown.example.com
 #   vars.STAGING_URL      the site to test (interactive runs need a verified domain)
 #
 # This file is an example: this repository's own CI never runs it.
-name: AI Test Agent
+name: Shakedown
 
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Run AI Test Agent
+      - name: Run Shakedown
         env:
           ATA_API_URL: ${{ vars.ATA_API_URL }}
           ATA_API_KEY: ${{ secrets.ATA_API_KEY }}
@@ -36,4 +36,4 @@ jobs:
         uses: mikepenz/action-junit-report@3585e9575db828022551b4231f165eb59a0e74e3 # v5.6.2
         with:
           report_paths: ata-report.xml
-          check_name: AI Test Agent
+          check_name: Shakedown

@@ -358,7 +358,7 @@ database may run in different time zones.
 Everything a team owns hangs off its workspace, and every query in the web app filters by
 `workspace_id`: that is how one team can't see another's runs.
 - `slug` unique (readable id); `monthly_run_quota` (default 50, checked when a run starts);
-  `verification_token` unique (put in a DNS TXT record or `/.well-known/ai-test-agent.txt` to
+  `verification_token` unique (put in a DNS TXT record or `/.well-known/shakedown.txt` to
   prove a domain is yours).
 
 ### users — people who sign in
