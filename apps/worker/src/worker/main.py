@@ -32,8 +32,6 @@ from sqlalchemy.orm import Session, sessionmaker
 from worker.admin import make_platform_admin, set_plan
 from worker.benchmark import (
     HOLDOUT_BUGS_JSON,
-    BenchmarkScores,
-    all_reports,
     benchmark_workspace,
     check_pinned_models,
     git_commit,
@@ -41,12 +39,9 @@ from worker.benchmark import (
     load_planted,
     print_scores,
     queue_runs,
-    report_bugs,
     reported_models,
-    reviewer_of,
     save_scores,
-    score,
-    staged_match,
+    score_set,
     stop_queued,
     stop_reason,
 )
@@ -123,6 +118,17 @@ def main(argv: list[str] | None = None) -> None:
     bench.add_argument(
         "--rescore", action="store_true", help="re-match the latest benchmark's runs, no new runs"
     )
+    rescore = sub.add_parser(
+        "rescore-all",
+        help="re-match every saved result and real-world row with today's matcher (run 10)",
+    )
+    rescore.add_argument("--out", type=Path, required=True, help="the JSON file to write")
+    rescore.add_argument(
+        "--extra",
+        action="append",
+        default=[],
+        help="a run set with no saved result: LABEL:COMMIT:BUGGY_ID,...:CLEAN_ID,...",
+    )
     again = sub.add_parser("reverify", help="replay an old run's agent reports (read-only)")
     again.add_argument("run_id", help="the run's id (a unique prefix is enough)")
     again.add_argument("--judge", action="store_true", help="also ask JUDGE_* whether it shows")
@@ -173,6 +179,10 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.command == "reverify":
         reverify(settings, args.run_id, args.judge)
+        return
+
+    if args.command == "rescore-all":
+        rescore_all(settings, args.out, args.extra)
         return
 
     if args.command == "export":
@@ -582,7 +592,7 @@ def score_runs(
 ) -> None:
     """Match every reported bug to its app's bugs.json, compute the scores, print and save."""
     with sessions() as session:
-        scores = _score_set(
+        scores = score_set(
             session,
             judge,
             run_ids.get("buggy", []),
@@ -591,7 +601,7 @@ def score_runs(
             commit,
         )
         if run_ids.get("holdout_buggy"):
-            scores.holdout = _score_set(
+            scores.holdout = score_set(
                 session,
                 judge,
                 run_ids["holdout_buggy"],
@@ -606,38 +616,52 @@ def score_runs(
     print_scores(scores)
 
 
-def _score_set(session, judge, buggy_ids, clean_ids, planted, commit) -> BenchmarkScores:
-    finished = [run for run_id in buggy_ids + clean_ids if (run := session.get(Run, run_id))]
-    buggy = {
-        run_id: [staged_match(judge, run_id, bug, planted) for bug in all_reports(session, run_id)]
-        for run_id in buggy_ids
-    }
-    clean = {run_id: len(report_bugs(session, run_id)) for run_id in clean_ids}
-    clean_before = {
-        run_id: sum(1 for bug in all_reports(session, run_id) if bug.duplicate_of_id is None)
-        for run_id in clean_ids
-    }
-    durations = [
-        (run.finished_at - run.started_at).total_seconds()
-        for run in finished
-        if run.started_at and run.finished_at
-    ]
-    first = finished[0] if finished else None
-    return score(
-        buggy,
-        clean,
-        planted,
-        costs=[run.cost_usd for run in finished],
-        durations=durations,
-        provider=(first.provider if first else None) or judge.provider,
-        model=(first.model if first else None) or judge.agent_model,
-        git_commit=commit,
-        judge=judge_name(judge),
-        clean_before=clean_before,
-        reviewer=reviewer_of(finished),
-        estimated_costs={str(run.id): run.estimated_cost_usd for run in finished},
-    )
-
-
 if __name__ == "__main__":
     main()
+
+
+def rescore_all(settings: Settings, out: Path, extra: list[str]) -> None:
+    """Run 10: re-match every saved result and real-world row with today's matcher and write
+    before, after and every changed decision to `out`. Read-only: nothing is saved in the
+    database. The judge must be pinned (JUDGE_PROVIDER / JUDGE_MODEL), as for the benchmark."""
+    from worker.db.models import BenchmarkResult
+    from worker.rescore import (
+        realworld_bugs,
+        realworld_rows,
+        rescore_realworld_row,
+        rescore_result,
+        rescore_runs,
+    )
+
+    if not settings.judge_provider or not settings.judge_model:
+        raise SystemExit("rescore-all: pin the judge (JUDGE_PROVIDER and JUDGE_MODEL)")
+    judge = make_judge(settings, make_client(settings))
+    check_pinned_models([judge])
+    sessions = make_session_factory(make_engine(settings, admin=True))
+    report: dict = {"judge": judge_name(judge), "rescore_commit": git_commit(), "results": []}
+
+    def save() -> None:
+        out.write_text(json.dumps(report, indent=1, default=str) + "\n", encoding="utf-8")
+
+    with sessions() as session:
+        results = session.query(BenchmarkResult).order_by(BenchmarkResult.created_at).all()
+        for result in results:
+            if result.details.get("invalid") or result.rescore_commit:
+                continue  # never on the leaderboard; or itself a rescore of another row
+            log.info("rescoring %s (%s, %s)", str(result.id)[:8], result.model, result.git_commit)
+            report["results"].append(rescore_result(session, judge, result))
+            save()
+        report["extra"] = []
+        for spec in extra:
+            label, commit, buggy, clean = spec.split(":")
+            log.info("rescoring %s", label)
+            scores = rescore_runs(session, judge, buggy.split(","), clean.split(","), commit)
+            report["extra"].append({"label": label, "commit": commit, "after": scores})
+            save()
+        bugs = realworld_bugs()
+        report["realworld"] = []
+        for row in realworld_rows():
+            log.info("rescoring real-world %s (%s)", row["bug"], row["date"][:10])
+            report["realworld"].append(rescore_realworld_row(session, judge, row, bugs))
+            save()
+    log.info("written to %s", out)

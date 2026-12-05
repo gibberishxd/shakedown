@@ -490,3 +490,89 @@ def test_holdout_intervals_come_from_the_holdout_part_of_a_result():
     }
     ai = intervals_from_details([details], MIXED, "holdout")["ai_recall"]
     assert (ai["k"], ai["n"]) == (1, 2)
+
+
+# --- Run 10: the owner's matcher rules (D122.2, D122.3) --------------------------------------
+
+RETURNS = PlantedBug(
+    3,
+    "/",
+    "Footer link leads to a 404",
+    "points to /return-policy",
+    "deterministic",
+    link_target="/return-policy",
+)
+
+
+def finding(title, page, source="deterministic", evidence=None):
+    return SimpleNamespace(
+        title=title,
+        page_url=f"http://localhost:5173{page}",
+        expected="",
+        actual="",
+        source=source,
+        evidence=evidence or {},
+    )
+
+
+def test_the_judge_is_told_the_three_rules():
+    from worker.benchmark import MATCH_SYSTEM
+
+    text = MATCH_SYSTEM.lower()
+    assert "also complains about something else" in text  # a
+    assert "one fix" in text and "root cause" in text  # b
+    assert "same page" in text  # c
+
+
+def test_the_judge_names_the_rule_it_matched_by():
+    llm = FakeClient(texts=['{"match": 5, "rule": "same_cause", "reason": "one fix"}'])
+    result = match_report(llm, "r", report("Cart shows NaN for 2.5 mugs", "/cart"), PLANTED)
+    assert (result.matched, result.rule) == (5, "same_cause")
+
+
+def test_an_unknown_rule_is_not_recorded():
+    llm = FakeClient(texts=['{"match": 5, "rule": "vibes", "reason": "?"}'])
+    result = match_report(llm, "r", report("Total wrong", "/cart"), PLANTED)
+    assert (result.matched, result.rule) == (5, "describes")
+
+
+def test_no_match_has_no_rule():
+    llm = FakeClient(texts=['{"match": null, "rule": "describes", "reason": "different"}'] * 2)
+    result = match_report(llm, "r", report("Logo is blurry", "/cart"), PLANTED)
+    assert (result.matched, result.rule) == (None, None)
+
+
+def test_a_deterministic_finding_on_a_broken_links_target_is_that_bug():
+    """D122.3: axe on bug 3's 404 page is bug 3, decided without the judge."""
+    llm = FakeClient(texts=[])
+    found = finding("axe: page must have one main landmark", "/return-policy")
+    result = match_report(llm, "r", found, [*PLANTED, RETURNS])
+    assert (result.matched, result.rule) == (3, "bug_page")
+    assert llm.calls == []
+
+
+def test_a_failed_request_to_a_broken_links_target_is_that_bug():
+    failed = {"failed_requests": [{"url": "http://localhost:5173/return-policy", "status": 404}]}
+    found = finding("GET /return-policy fails with HTTP 404", "/", evidence=failed)
+    result = match_report(FakeClient(texts=[]), "r", found, [*PLANTED, RETURNS])
+    assert (result.matched, result.rule) == (3, "bug_page")
+
+
+def test_an_agent_report_on_the_target_page_still_goes_to_the_judge():
+    llm = FakeClient(texts=['{"match": null, "reason": "a layout complaint"}'] * 2)
+    agent = finding("Heading too small", "/return-policy", source="agent")
+    assert match_report(llm, "r", agent, [*PLANTED, RETURNS]).matched is None
+    assert llm.calls
+
+
+def test_bug_3_names_its_broken_links_target():
+    by_id = {b.id: b for b in load_planted()}
+    assert by_id[3].link_target == "/return-policy"
+    assert all(b.link_target is None for i, b in by_id.items() if i != 3)
+
+
+def test_the_judge_sees_a_bugs_root_cause_when_bugs_json_gives_one():
+    bug = PlantedBug(1, "/x", "Converter accepts invalid numerals", "IVX shows 4", cause="no check")
+    llm = FakeClient(texts=['{"match": 1, "reason": "same cause"}'])
+    match_report(llm, "r", report("ABC shows NaN", "/x"), [bug])
+    assert "Cause: no check" in llm.calls[0]["prompt"]

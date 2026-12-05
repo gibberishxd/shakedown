@@ -81,3 +81,12 @@ Format: the question, the choice made, and why. Newest last.
 12. **Run 10's PRs are stacked.** Every PR updates `docs/PROGRESS.md` and this file, so
     independent branches from `main` would conflict with each other. Choice: each branch starts
     from the one before (as run 9 did); merge them in order.
+13. **Saving the re-scored results.** `bench --rescore` saves a new database row per re-score;
+    re-scoring every saved result that way would put a copy of each one on the leaderboard.
+    Choice: `worker rescore-all` is read-only; it writes a JSON file (committed as
+    `docs/rescore-run10.json`), and BENCHMARKS.md and REAL_WORLD.md show before and after side by
+    side. New benchmark runs are scored with the new rules as usual.
+14. **The real-world bugs' root cause for rule b.** The judge can only apply "one fix solves both"
+    if it knows the cause. Choice: each real-world bug in `apps/realworld/bugs.json` got a one-
+    sentence `cause` written from its upstream fix commit (read in the local clones). The demo
+    shops' descriptions already state their causes, so they got none.

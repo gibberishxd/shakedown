@@ -8,7 +8,10 @@ duration, plus provider, model and git commit.
 
 Matching a report to a planted bug: the cheap model judges whether the report describes one of
 the bugs planted on its page; if none fits, it is asked again with every planted bug. Every
-decision is saved so a human can spot-check it.
+decision is saved so a human can spot-check it. The owner's rules (run 10, D122): a report that
+clearly describes the bug counts even if it also complains about something else; a different
+symptom counts if one fix clearly solves both; a different bug on the same page doesn't. A
+deterministic finding on a planted broken link's target page is that bug, without the judge.
 """
 
 import json
@@ -40,9 +43,17 @@ BENCHMARK_VERSION = "v2"
 HOLDOUT_BUGS_JSON = REPO_ROOT / "apps" / "demo2" / "bugs.json"
 
 MATCH_SYSTEM = """You match bug reports from an automated tester to a list of known, planted \
-bugs. Decide which known bug (if any) the report describes. The report must describe the same \
-underlying problem, not just the same page. Answer with only JSON:
-{"match": <known bug id or null>, "reason": "one sentence"}"""
+bugs. Decide which known bug (if any) the report describes. The rules:
+1. "describes": the report clearly describes the known bug. It still counts if the same report \
+also complains about something else.
+2. "same_cause": the report shows a different symptom with the same root cause, so that one fix \
+to the known bug would clearly fix the reported symptom too. If you are not sure one fix solves \
+both, it does not count.
+3. A different problem that is only on the same page, or in the same feature, does not count.
+Answer with only JSON:
+{"match": <known bug id or null>, "rule": "describes" | "same_cause" | null, \
+"reason": "one sentence"}"""
+MATCH_RULES = ("describes", "same_cause")
 
 
 @dataclass(frozen=True)
@@ -53,6 +64,12 @@ class PlantedBug:
     description: str
     # "deterministic": the free checks can find it. "agent": it needs judgement.
     detection: str = "agent"
+    # Run 10: the root cause, when the description doesn't say it (real-world bugs, from the
+    # fix commit), so the judge can apply the same-cause rule.
+    cause: str = ""
+    # Run 10 (D122.3): a broken link's target. A deterministic finding on that page (axe on the
+    # 404 page) or a failed request to it is this bug.
+    link_target: str | None = None
 
 
 # Stages where a report was thrown away (a duplicate isn't: its original still counts).
@@ -74,6 +91,9 @@ class MatchDecision:
     # 10: the run paused before verification reached it).
     stage: str = "verified"
     failure_kind: str | None = None  # for "could_not_replay": evidence.replay_failure.kind
+    # Run 10: why it matched: "describes", "same_cause" (the judge) or "bug_page" (a
+    # deterministic finding on a broken link's target). None when nothing matched.
+    rule: str | None = None
 
 
 @dataclass
@@ -113,7 +133,15 @@ class BenchmarkScores:
 def load_planted(path: Path = BUGS_JSON) -> list[PlantedBug]:
     data = json.loads(path.read_text(encoding="utf-8"))
     return [
-        PlantedBug(b["id"], b["page"], b["title"], b["description"], b["detection"])
+        PlantedBug(
+            b["id"],
+            b["page"],
+            b["title"],
+            b["description"],
+            b["detection"],
+            cause=b.get("cause", ""),
+            link_target=b.get("link_target"),
+        )
         for b in data["bugs"]
     ]
 
@@ -137,12 +165,16 @@ def judge_name(llm: LLMClient) -> str:
     return f"{llm.provider}/{llm.cheap_model}"
 
 
-def ask_judge(llm: LLMClient, report: Bug, candidates: list[PlantedBug]) -> tuple[int | None, str]:
-    """Ask the cheap model which of `candidates` the report describes: (bug id or None, reason).
-
-    An id that isn't one of the candidates counts as no match.
-    """
-    listing = "\n".join(f"{b.id}. [{b.page}] {b.title}: {b.description}" for b in candidates)
+def ask_judge(
+    llm: LLMClient, report: Bug, candidates: list[PlantedBug]
+) -> tuple[int | None, str, str | None]:
+    """Ask the cheap model which of `candidates` the report describes: (bug id or None, reason,
+    rule). An id that isn't one of the candidates counts as no match; a match whose rule isn't
+    one of MATCH_RULES is recorded as "describes" (the plain case)."""
+    listing = "\n".join(
+        f"{b.id}. [{b.page}] {b.title}: {b.description}" + (f" Cause: {b.cause}" if b.cause else "")
+        for b in candidates
+    )
     prompt = (
         f"REPORT: {report.title}\nPage: {report.page_url}\n"
         f"Expected: {report.expected or '-'}\nActual: {report.actual or '-'}\n\n"
@@ -150,8 +182,21 @@ def ask_judge(llm: LLMClient, report: Bug, candidates: list[PlantedBug]) -> tupl
     )
     answer = parse_json_object(llm.complete(prompt, system=MATCH_SYSTEM, cheap=True).text) or {}
     matched = as_bug_id(answer.get("match"))
-    valid = matched in {b.id for b in candidates}
-    return (matched if valid else None), str(answer.get("reason") or "no clear answer")
+    if matched not in {b.id for b in candidates}:
+        matched = None
+    rule = answer.get("rule") if answer.get("rule") in MATCH_RULES else "describes"
+    reason = str(answer.get("reason") or "no clear answer")
+    return matched, reason, (rule if matched is not None else None)
+
+
+def bug_page_match(report: Bug, planted: list[PlantedBug]) -> PlantedBug | None:
+    """D122.3: a deterministic finding on a planted broken link's target page, or a failed
+    request to it, is that bug (the 404 page's markup is the broken link seen again)."""
+    if getattr(report, "source", None) != "deterministic":
+        return None
+    failed = (getattr(report, "evidence", None) or {}).get("failed_requests") or []
+    paths = {path_of(report.page_url)} | {path_of(f.get("url") or "") for f in failed}
+    return next((b for b in planted if b.link_target and b.link_target in paths), None)
 
 
 def match_report(
@@ -162,11 +207,21 @@ def match_report(
     The second round catches a bug seen on another page than bugs.json lists (a $NaN price
     from the product list showing up in the cart). It only runs when the first found nothing.
     """
+    if bug := bug_page_match(report, planted):
+        return MatchDecision(
+            run_id=run_id,
+            report=report.title,
+            page=path_of(report.page_url),
+            candidates=[bug.id],
+            matched=bug.id,
+            reason=f"a deterministic finding on {bug.link_target}, bug {bug.id}'s broken link",
+            rule="bug_page",
+        )
     candidates = candidates_for(report.page_url, planted)
-    matched, reason = ask_judge(llm, report, candidates)
+    matched, reason, rule = ask_judge(llm, report, candidates)
     if matched is None and len(candidates) < len(planted):
         candidates = planted
-        matched, reason = ask_judge(llm, report, candidates)
+        matched, reason, rule = ask_judge(llm, report, candidates)
     return MatchDecision(
         run_id=run_id,
         report=report.title,
@@ -174,6 +229,7 @@ def match_report(
         candidates=sorted(b.id for b in candidates),
         matched=matched,
         reason=reason,
+        rule=rule,
     )
 
 
@@ -636,3 +692,37 @@ def save_scores(
     session.add(result)
     session.commit()
     return result
+
+
+def score_set(session, judge, buggy_ids, clean_ids, planted, commit) -> BenchmarkScores:
+    """Match the buggy runs' reports to `planted` and score them with the clean runs."""
+    finished = [run for run_id in buggy_ids + clean_ids if (run := session.get(Run, run_id))]
+    buggy = {
+        run_id: [staged_match(judge, run_id, bug, planted) for bug in all_reports(session, run_id)]
+        for run_id in buggy_ids
+    }
+    clean = {run_id: len(report_bugs(session, run_id)) for run_id in clean_ids}
+    clean_before = {
+        run_id: sum(1 for bug in all_reports(session, run_id) if bug.duplicate_of_id is None)
+        for run_id in clean_ids
+    }
+    durations = [
+        (run.finished_at - run.started_at).total_seconds()
+        for run in finished
+        if run.started_at and run.finished_at
+    ]
+    first = finished[0] if finished else None
+    return score(
+        buggy,
+        clean,
+        planted,
+        costs=[run.cost_usd for run in finished],
+        durations=durations,
+        provider=(first.provider if first else None) or judge.provider,
+        model=(first.model if first else None) or judge.agent_model,
+        git_commit=commit,
+        judge=judge_name(judge),
+        clean_before=clean_before,
+        reviewer=reviewer_of(finished),
+        estimated_costs={str(run.id): run.estimated_cost_usd for run in finished},
+    )

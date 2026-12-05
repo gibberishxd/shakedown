@@ -1848,3 +1848,22 @@ The owner decided the open items from run 9 (`docs/DEEP_REVIEW_RUN9.md`, `docs/O
 - **Tradeoffs:** a page under test can read the clipboard without asking. The clipboard is the
   headless browser's own, in memory (checked: the Mac's clipboard is neither read nor changed),
   so it only ever holds what the site itself wrote in that context.
+
+## D124. The matcher applies the owner's rules a–c, and a broken link's page is that bug (2026-12-05, run 10)
+- **Context:** D122.2 and D122.3, the owner's matcher rules. The judge's prompt only said "the
+  same underlying problem, not just the same page", which left IT-5's bundled report and IT-1's
+  same-fix symptom to chance, and bug 3's 404 page cost precision.
+- **Decision:** `MATCH_SYSTEM` states rules a (describes, even with another complaint), b (same
+  root cause, one fix clearly solves both; not sure → no) and c (a different bug on the same page
+  doesn't count), and the judge returns the rule it matched by (`MatchDecision.rule`). bugs.json
+  may give a `cause` (real-world bugs, from the fix commit) and a `link_target` (bug 3); a
+  deterministic finding on the link target, or a failed request to it, matches without the judge
+  (rule "bug_page"). Every saved result and real-world row re-scored with `worker rescore-all`,
+  read-only (no new database rows), each against the bugs.json of its own commit.
+- **Alternatives:** a stronger judge (changes every number at once, and the judge is pinned so
+  results stay comparable); rules in code by keyword (brittle); counting a bundled report only if
+  its title names the bug (too strict for rule a).
+- **Tradeoffs:** rule b leans on the judge's reading of a one-sentence cause. The re-score lists
+  every changed decision with the old prompt's answer today, so noise and rule effects are told
+  apart and a hand check is possible.
+

@@ -109,7 +109,11 @@ def main() -> None:
         lambda: process_next(sessions, llm, execute, only=run_ids),
         settings.bench_max_cost_usd,
     )
-    planted = [PlantedBug(1, bug["page"], bug["title"], bug["description"], "agent")]
+    planted = [
+        PlantedBug(
+            1, bug["page"], bug["title"], bug["description"], "agent", cause=bug.get("cause", "")
+        )
+    ]
     runs_out = []
     with sessions() as session:
         for run_id in run_ids:

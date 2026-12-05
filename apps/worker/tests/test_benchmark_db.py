@@ -86,7 +86,7 @@ def test_saved_result_keeps_what_verification_did_for_shop_and_holdout(sessions)
 def test_scoring_matches_discarded_reports_too_and_records_their_stage(sessions, workspace):
     from worker.benchmark import PlantedBug
     from worker.db.models import Bug, Run
-    from worker.main import _score_set
+    from worker.benchmark import score_set
 
     def bug(run, title, status="confirmed", **fields):
         return Bug(
@@ -132,7 +132,7 @@ def test_scoring_matches_discarded_reports_too_and_records_their_stage(sessions,
             PlantedBug(8, "/cart", "Save", "does nothing"),
         ]
         judge = FakeClient(texts=['{"match": 5}', '{"match": 8}'])
-        result = _score_set(session, judge, [str(buggy.id)], [str(clean.id)], planted, "abc")
+        result = score_set(session, judge, [str(buggy.id)], [str(clean.id)], planted, "abc")
 
     stages = {d.report: (d.stage, d.failure_kind, d.matched) for d in result.decisions}
     assert stages == {
