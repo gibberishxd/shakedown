@@ -75,6 +75,7 @@ Format: the question, the choice made, and why. Newest last.
     under 44 px on small screens (D105, WCAG AAA). Choice: yes, it flags under 24 px (WCAG 2.2 AA,
     2.5.8, with its spacing exception) as part of benchmark v3, test first. A best-practice note
     for 24–44 px isn't added: the owner said "at most", and a note nobody acts on is noise.
+    **Done (run 10, D126):** its own PR, test first, before the evaluation runs.
 11. **R1 (search with a trailing space finds nothing) in benchmark v3.** The owner's list of fixes
     names C1–C5, B3 and B8 but not R1, which the review also recommended as a real bug.
     Choice: fixed in both builds too, since decision 1 accepts every recommendation.

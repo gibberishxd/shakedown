@@ -46,9 +46,11 @@ def test_a_page_that_cant_scroll_sideways_is_not_wider(at, site_url):
 def test_small_tap_targets_on_a_phone(at, site_url):
     layout = at(f"{site_url}/layout.html", PHONE)
     names = [t["name"] for t in layout.small_targets]
-    assert names == ["Close"]  # not the disabled one, the 48 px one, the inline link,
-    # the hidden checkbox with its big label, or the link in an off-screen menu
-    assert layout.small_target_count == 1
+    # WCAG 2.2 AA (2.5.8, D122.4): under 24 px, crowded. Not: the 30 px one (over 24), the 20 px
+    # "Close" with room around it (the spacing exception), the disabled one, the 48 px one, the
+    # inline link, the hidden checkbox with its big label, or the link in an off-screen menu.
+    assert names == ["Prev", "Next"]
+    assert layout.small_target_count == 2
     target = layout.small_targets[0]
     assert target["width"] < MIN_TARGET_PX and target["height"] < MIN_TARGET_PX
 

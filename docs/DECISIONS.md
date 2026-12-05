@@ -1882,3 +1882,17 @@ The owner decided the open items from run 9 (`docs/DEEP_REVIEW_RUN9.md`, `docs/O
 - **Tradeoffs:** v2 and v3 shop numbers can't be compared directly. A new agent may well find more
   of the shop's real bugs; each one gets the same treatment (review, then fix or plant).
 
+## D126. Tap targets are judged at WCAG AA: 24 px, with the spacing exception (2026-12-05, run 10)
+- **Context:** D122.4. The layout check flagged targets under 44 px on small screens (D105: WCAG
+  2.5.5, level AAA, and Apple's guidelines). Run 9's B7 rested on that bar, where the nav links
+  met AA.
+- **Decision:** `MIN_TARGET_PX = 24` (WCAG 2.2 SC 2.5.8, Target Size (Minimum), AA), with its
+  spacing exception: a target under 24 px passes when a 24 px circle centred on it touches no
+  other target and no other small target's circle. The other exceptions stay (a link inside a
+  sentence, a disabled control, a hidden checkbox as big as its label). No best-practice note for
+  24–44 px: the owner said "at most", and a finding nobody acts on is noise.
+- **Alternatives:** keep 44 px (the owner's call was AA); a separate low "note" level for 24–44
+  px (no such level exists in findings, and it would come back as a report every run).
+- **Tradeoffs:** a real phone user still finds a 30 px target fiddly; that's a design judgement the
+  agent can still raise from a screenshot, not a deterministic finding.
+
