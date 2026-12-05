@@ -31,7 +31,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from worker.admin import make_platform_admin, set_plan
 from worker.benchmark import (
+    BUGS_JSON,
     HOLDOUT_BUGS_JSON,
+    BenchmarkScores,
     benchmark_workspace,
     check_pinned_models,
     git_commit,
@@ -129,6 +131,14 @@ def main(argv: list[str] | None = None) -> None:
         default=[],
         help="a run set with no saved result: LABEL:COMMIT:BUGGY_ID,...:CLEAN_ID,...",
     )
+    scored = sub.add_parser(
+        "score-runs",
+        help="score finished runs against a demo app's bugs.json, read-only (run 10)",
+    )
+    scored.add_argument("--buggy", required=True, help="buggy-build run ids, comma-separated")
+    scored.add_argument("--clean", default="", help="clean-build run ids, comma-separated")
+    scored.add_argument("--holdout", action="store_true", help="the holdout app (apps/demo2)")
+    scored.add_argument("--out", type=Path, help="also write the scores to a JSON file")
     again = sub.add_parser("reverify", help="replay an old run's agent reports (read-only)")
     again.add_argument("run_id", help="the run's id (a unique prefix is enough)")
     again.add_argument("--judge", action="store_true", help="also ask JUDGE_* whether it shows")
@@ -179,6 +189,21 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.command == "reverify":
         reverify(settings, args.run_id, args.judge)
+        return
+
+    if args.command == "score-runs":
+        if not settings.judge_provider or not settings.judge_model:
+            raise SystemExit("score-runs: pin the judge (JUDGE_PROVIDER and JUDGE_MODEL)")
+        judge = make_judge(settings, make_client(settings))
+        check_pinned_models([judge])
+        score_finished_runs(
+            make_session_factory(make_engine(settings, admin=True)),
+            judge,
+            [i for i in args.buggy.split(",") if i],
+            [i for i in args.clean.split(",") if i],
+            holdout=args.holdout,
+            out=args.out,
+        )
         return
 
     if args.command == "rescore-all":
@@ -665,3 +690,29 @@ def rescore_all(settings: Settings, out: Path, extra: list[str]) -> None:
             report["realworld"].append(rescore_realworld_row(session, judge, row, bugs))
             save()
     log.info("written to %s", out)
+
+
+def score_finished_runs(
+    sessions: sessionmaker[Session],
+    judge: LLMClient,
+    buggy: list[str],
+    clean: list[str],
+    holdout: bool = False,
+    out: Path | None = None,
+) -> BenchmarkScores:
+    """Score runs made outside `bench` (run 10: deep mode on the holdout, through run-local)
+    against the shop's or the holdout's bugs.json. Prints the scores; saves nothing in the
+    database (a result row would put a shop-less result on the leaderboard)."""
+    from dataclasses import asdict
+
+    from worker.export import find_run_id
+
+    with sessions() as session:
+        buggy_ids = [find_run_id(session, i) for i in buggy]
+        clean_ids = [find_run_id(session, i) for i in clean]
+        planted = load_planted(HOLDOUT_BUGS_JSON if holdout else BUGS_JSON)
+        scores = score_set(session, judge, buggy_ids, clean_ids, planted, git_commit())
+    print_scores(scores)
+    if out:
+        out.write_text(json.dumps(asdict(scores), indent=1, default=str) + "\n", encoding="utf-8")
+    return scores

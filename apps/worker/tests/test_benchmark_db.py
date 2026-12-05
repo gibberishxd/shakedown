@@ -1,5 +1,7 @@
 """Saving and rescoring benchmark results, against the test database."""
 
+import json
+
 from worker.benchmark import BenchmarkScores, save_scores
 from worker.db.models import BenchmarkResult
 from worker.llm import FakeClient
@@ -408,3 +410,40 @@ def test_bench_flows_give_the_shop_its_three_journeys_and_keep_their_scripts(ses
         assert session.query(Flow).filter(Flow.script.is_not(None)).count() == 1
         assert ensure_bench_flows(session, workspace, settings, False) is False
         assert session.query(Flow).count() == 0
+
+
+# --- Run 10: scoring runs made outside `bench` (the holdout with deep mode) --------------------
+
+
+def test_score_finished_runs_against_the_holdout_without_saving(sessions, workspace, tmp_path):
+    from worker.benchmark import HOLDOUT_BUGS_JSON, load_planted
+    from worker.db.models import BenchmarkResult, Bug, Run
+    from worker.main import score_finished_runs
+
+    holdout = load_planted(HOLDOUT_BUGS_JSON)
+    with sessions() as session:
+        buggy = Run(workspace_id=workspace.id, target_url="http://localhost:5175", status="done")
+        clean = Run(workspace_id=workspace.id, target_url="http://localhost:5176", status="done")
+        session.add_all([buggy, clean])
+        session.flush()
+        session.add(
+            Bug(
+                run_id=buggy.id,
+                title="A holdout bug",
+                severity="high",
+                category="functional",
+                page_url=f"http://localhost:5175{holdout[0].page}",
+                status="confirmed",
+                source="agent",
+            )
+        )
+        session.commit()
+        ids = (str(buggy.id)[:8], str(clean.id)[:8])
+    judge = FakeClient(texts=[f'{{"match": {holdout[0].id}, "reason": "same"}}'])
+    out = tmp_path / "scores.json"
+    scores = score_finished_runs(sessions, judge, [ids[0]], [ids[1]], holdout=True, out=out)
+    assert scores.recall == 1 / len(holdout)
+    assert scores.false_alarms == 0.0
+    assert json.loads(out.read_text())["recall"] == scores.recall
+    with sessions() as session:
+        assert session.query(BenchmarkResult).count() == 0  # read-only
