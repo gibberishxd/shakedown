@@ -30,8 +30,21 @@ def test_a_change_the_old_prompt_also_makes_today_is_judge_noise():
     assert cause_of(Change("a", "x", "verified", None, 3, "bug_page", ""), 3) == "rules"
 
 
-def test_a_result_is_scored_against_the_bugs_of_its_own_commit():
-    # 70e7659 (M1): 12 planted bugs; bug 13 came with run 4.
+def test_a_result_is_scored_against_the_bugs_of_its_own_commit(monkeypatch):
+    # The old file comes from `git show COMMIT:path`; CI clones without history, so the test
+    # hands it over itself: 12 planted bugs, as at M1 (bug 13 came with run 4).
+    import json
+    import subprocess
+
+    old = {"bugs": [b for b in json.loads(BUGS_JSON.read_text())["bugs"] if b["id"] != 13]}
+    for bug in old["bugs"]:
+        bug.pop("link_target", None)  # run 10's field didn't exist yet
+
+    def fake_git(args, **kwargs):
+        assert args[:2] == ["git", "show"] and args[2].startswith("70e7659:")
+        return subprocess.CompletedProcess(args, 0, stdout=json.dumps(old), stderr="")
+
+    monkeypatch.setattr("worker.rescore.subprocess.run", fake_git)
     planted = planted_at("70e7659", BUGS_JSON)
     assert [b.id for b in planted] == list(range(1, 13))
     # Today's run-10 field is carried over by id.
