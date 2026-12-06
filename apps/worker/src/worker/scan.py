@@ -152,7 +152,7 @@ def passive_scan(
         finished_at=datetime.now(UTC),
         pages=pages,
         broken_links=_broken_links(pages),
-        bugs=findings_from_pages(pages),
+        bugs=findings_from_pages(pages, signed_in=login is not None),
     )
 
 

@@ -585,7 +585,9 @@ def run_interactive(
 
     # 3. Errors seen while the agent clicked around are deterministic findings too.
     extra = [
-        b for b in findings_from_pages(list(result.pages.values())) if b.title not in known_titles
+        b
+        for b in findings_from_pages(list(result.pages.values()), signed_in=login is not None)
+        if b.title not in known_titles
     ]
     for bug in extra:
         session.add(Bug(run_id=run.id, **bug.model_dump()))

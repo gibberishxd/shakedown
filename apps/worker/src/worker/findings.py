@@ -8,9 +8,11 @@ Deterministic findings come with hard evidence, so they're "confirmed" from the 
 Severity follows the rubric in the product brief (5.4).
 """
 
+import re
 from collections import defaultdict
 from urllib.parse import urlsplit
 
+from worker.api_watch import endpoint_of
 from worker.layout import MIN_FONT_PX, MIN_TARGET_PX
 from worker.report import BugReport, PageResult
 
@@ -19,14 +21,30 @@ SLOW_PAGE_MS = 3000
 # Resource types whose failure breaks a feature (data didn't load), vs. a missing asset.
 DATA_REQUESTS = {"document", "fetch", "xhr"}
 
+# Run 10, passive API checks (docs/RUN_PLAN_10.md).
+SLOW_API_MS = 3000  # the slow-page line; seen on two calls to the same endpoint
+VERY_SLOW_API_MS = 10_000  # Nielsen's limit of attention; once is enough
+API_CALLS = {"fetch", "xhr"}
+CORS_BLOCKED = re.compile(
+    r"Access to (?:fetch|XMLHttpRequest) at '([^']+)'(?: \(redirected from '[^']+'\))? "
+    r"from origin '([^']+)' has been blocked by CORS policy"
+)
 
-def findings_from_pages(pages: list[PageResult]) -> list[BugReport]:
+
+def findings_from_pages(pages: list[PageResult], signed_in: bool = False) -> list[BugReport]:
+    """Every deterministic finding. `signed_in`: whether the run was signed in, for the API
+    checks (a 401 while signed out is the app saying "not logged in", not a bug)."""
     broken = _broken_links(pages)
     broken_urls = {bug.evidence["link"] for bug in broken}
+    cors = _cors(pages)
+    cors_urls = {url for bug in cors for url in bug.evidence["urls"]}
     return (
         _console_errors(pages)
         + _console_warnings(pages)
-        + _failed_requests(pages, skip_urls=broken_urls)
+        + _failed_requests(pages, skip_urls=broken_urls | cors_urls, signed_in=signed_in)
+        + cors
+        + _slow_api(pages)
+        + _api_bodies(pages, signed_in)
         + broken
         + _accessibility(pages)
         + _slow_pages(pages)
@@ -43,6 +61,8 @@ def _console_errors(pages: list[PageResult]) -> list[BugReport]:
     groups: dict[tuple[str, str], list[str]] = defaultdict(list)
     for page in pages:
         for error in page.console_errors:
+            if CORS_BLOCKED.search(error.text):
+                continue  # one CORS finding instead (_cors)
             groups[(error.kind, error.text)].append(page.url)
     bugs = []
     for (kind, text), urls in groups.items():
@@ -90,37 +110,185 @@ def _console_warnings(pages: list[PageResult]) -> list[BugReport]:
     return bugs
 
 
-def _failed_requests(pages: list[PageResult], skip_urls: set[str]) -> list[BugReport]:
+def _failed_requests(
+    pages: list[PageResult], skip_urls: set[str], signed_in: bool = False
+) -> list[BugReport]:
     groups: dict[tuple[str, int | None, str | None], list] = defaultdict(list)
     for page in pages:
         for request in page.failed_requests:
             if request.url in skip_urls:
-                continue  # already reported as a broken link
-            groups[(request.url, request.status, request.failure)].append((page.url, request))
+                continue  # already reported as a broken link, or as a CORS failure
+            if request.status == 401 and request.resource_type in API_CALLS and not signed_in:
+                continue  # run 10: "not logged in", the expected answer while signed out
+            # Run 10: an API endpoint is one finding whatever its query or ids (holdout bug 1
+            # came back once per room); other resources stay per URL (each image is its own).
+            where = (
+                endpoint_of(request.method, request.url)
+                if request.resource_type in API_CALLS
+                else f"{request.method} {_path(request.url)}"
+            )
+            groups[(where, request.status, request.failure)].append((page.url, request))
     bugs = []
-    for (url, status, failure), seen in groups.items():
+    for (where, status, failure), seen in groups.items():
         request = seen[0][1]
         urls = _unique(page_url for page_url, _ in seen)
+        requested = _unique(r.url for _, r in seen)
+        paths = _unique(urlsplit(url).path for url in requested)
+        if len(paths) == 1:  # one path (queries aside): name it, not its folded form
+            where = f"{request.method} {paths[0]}"
         problem = f"HTTP {status}" if status else (failure or "request failed")
         breaks_data = request.resource_type in DATA_REQUESTS
         server_error = status is not None and status >= 500
         bugs.append(
             _deterministic(
-                title=f"{request.method} {_path(url)} fails with {problem}",
+                title=f"{where} fails with {problem}",
                 severity="high" if breaks_data or server_error else "medium",
                 category="network",
                 page_url=urls[0],
                 expected=f"The {request.resource_type} request succeeds.",
-                actual=f"{request.method} {url} returned {problem}.",
+                actual=f"{request.method} {request.url} returned {problem}"
+                + (f" (and {len(requested) - 1} more like it)." if len(requested) > 1 else "."),
                 repro_steps=[
                     f"Open {urls[0]}",
                     "Open the developer tools' Network tab",
-                    f"Find {url}",
+                    f"Find {request.url}",
                 ],
-                evidence={"failed_requests": [request.model_dump()], "pages": urls},
+                evidence={
+                    "failed_requests": [request.model_dump()],
+                    "urls": requested,
+                    "pages": urls,
+                },
             )
         )
     return bugs
+
+
+def _cors(pages: list[PageResult]) -> list[BugReport]:
+    """One finding per blocked origin: the console error and the failed request it causes are
+    the same problem (they used to come back as two or three findings)."""
+    groups: dict[str, dict] = {}
+    for page in pages:
+        for error in page.console_errors:
+            match = CORS_BLOCKED.search(error.text)
+            if not match:
+                continue
+            url, origin = match.group(1), match.group(2)
+            parts = urlsplit(url)
+            blocked = f"{parts.scheme}://{parts.netloc}"
+            group = groups.setdefault(blocked, {"urls": [], "pages": [], "origin": origin})
+            group["urls"].append(url)
+            group["pages"].append(page.url)
+    return [
+        _deterministic(
+            title=f"Cross-origin request blocked by CORS: {blocked}",
+            severity="high",
+            category="network",
+            page_url=group["pages"][0],
+            expected=f"Requests from {group['origin']} to {blocked} are allowed (the server "
+            "sends Access-Control-Allow-Origin), or the app doesn't make them.",
+            actual=f"The browser blocked {len(_unique(group['urls']))} request(s) to {blocked}: "
+            + ", ".join(_unique(group["urls"])[:5]),
+            repro_steps=[f"Open {group['pages'][0]}", "Open the browser's developer console"],
+            evidence={"urls": _unique(group["urls"]), "pages": _unique(group["pages"])},
+        )
+        for blocked, group in groups.items()
+    ]
+
+
+def _slow_api(pages: list[PageResult]) -> list[BugReport]:
+    """An endpoint (ids folded) that took SLOW_API_MS on two or more calls, or VERY_SLOW_API_MS
+    once. Documents are left to the slow-page check."""
+    seen: dict[str, list[tuple[int, str]]] = defaultdict(list)
+    for page in pages:
+        for call in page.api_calls:
+            if call.resource_type in API_CALLS and call.duration_ms is not None:
+                seen[endpoint_of(call.method, call.url)].append((call.duration_ms, page.url))
+    bugs = []
+    for endpoint, timings in seen.items():
+        slow = [(ms, url) for ms, url in timings if ms >= SLOW_API_MS]
+        worst = max((ms for ms, _ in timings), default=0)
+        if len(slow) < 2 and worst < VERY_SLOW_API_MS:
+            continue
+        urls = _unique(url for _, url in slow)
+        bugs.append(
+            _deterministic(
+                title=f"Slow API: {endpoint} takes up to {worst / 1000:.1f} s",
+                severity="low",
+                category="performance",
+                page_url=urls[0],
+                expected=f"The app's API answers in under {SLOW_API_MS / 1000:.0f} s.",
+                actual=f"{len(slow)} of {len(timings)} call(s) to {endpoint} took "
+                f"{SLOW_API_MS / 1000:.0f} s or more (slowest {worst} ms).",
+                repro_steps=[f"Open {urls[0]}", "Open the developer tools' Network tab"],
+                evidence={
+                    "endpoint": endpoint,
+                    "durations_ms": sorted(ms for ms, _ in timings),
+                    "pages": urls,
+                },
+            )
+        )
+    return bugs
+
+
+def _api_bodies(pages: list[PageResult], signed_in: bool) -> list[BugReport]:
+    """Stack traces, raw database errors, secrets and (signed out) other people's email
+    addresses in the app's API responses, one finding per problem and endpoint."""
+    groups: dict[tuple[str, str], dict] = {}
+    for page in pages:
+        for call in page.api_calls:
+            for problem in call.problems:
+                if problem["kind"] == "emails" and signed_in:
+                    continue  # an admin's customer list is supposed to show emails
+                key = (problem["kind"], endpoint_of(call.method, call.url))
+                group = groups.setdefault(key, {"problem": problem, "pages": [], "status": []})
+                group["pages"].append(page.url)
+                group["status"].append(call.status)
+    bugs = []
+    for (kind, endpoint), group in groups.items():
+        problem, urls = group["problem"], _unique(group["pages"])
+        title, severity, expected = API_BODY_FINDINGS[kind]
+        bugs.append(
+            _deterministic(
+                title=title.format(endpoint=endpoint, detail=problem["detail"]),
+                severity=severity,
+                category="security",
+                page_url=urls[0],
+                expected=expected,
+                actual=f"{endpoint} answered (HTTP {group['status'][0]}) with {problem['detail']}.",
+                repro_steps=[
+                    f"Open {urls[0]}",
+                    "Open the developer tools' Network tab",
+                    f"Look at the response of {endpoint}",
+                ],
+                evidence={"endpoint": endpoint, "problem": problem, "pages": urls},
+            )
+        )
+    return bugs
+
+
+API_BODY_FINDINGS = {
+    "stack-trace": (
+        "API response exposes a stack trace: {endpoint}",
+        "medium",
+        "Errors reach the browser as a short message; stack traces stay in the server's logs "
+        "(CWE-209).",
+    ),
+    "sql-error": (
+        "API response exposes a database error: {endpoint}",
+        "medium",
+        "Database errors stay on the server; the browser gets a short message (CWE-209).",
+    ),
+    "secret": (
+        "API response contains {detail}: {endpoint}",
+        "high",
+        "Passwords, password hashes and secret keys never leave the server.",
+    ),
+    "emails": (
+        "API response lists {detail} while signed out: {endpoint}",
+        "medium",
+        "A signed-out visitor doesn't receive other people's email addresses.",
+    ),
+}
 
 
 def _broken_links(pages: list[PageResult]) -> list[BugReport]:

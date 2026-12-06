@@ -1914,3 +1914,23 @@ The owner decided the open items from run 9 (`docs/DEEP_REVIEW_RUN9.md`, `docs/O
 - **Tradeoffs:** "same-site" is the page's origin (and its https upgrade), so an API on another
   subdomain (`api.example.com`) isn't watched yet. Reading a body costs a round trip per call.
 
+## D128. Passive API checks: the deterministic findings (2026-12-06, run 10, step 6)
+- **Decision:** `findings_from_pages(pages, signed_in)` adds, from the captured API calls (D127):
+  slow endpoints (3 s on two calls, ids folded, or 10 s once; low), stack traces and raw database
+  errors in responses (medium, CWE-209), secrets in responses (password fields with a value,
+  password hashes, private keys, cloud and payment secret keys; high), five or more email
+  addresses in one response while signed out (medium), and one CORS finding per blocked origin
+  that replaces the console error and failed request it causes (high). A 401 on a fetch or xhr
+  while the run isn't signed in is no longer a finding. Failed API requests are grouped by
+  endpoint (method, path, ids folded; queries ignored), named by their real path when there's
+  only one: the holdout's 503 was three findings (`?room=1`, `2`, `3`) and is now one. The crawl,
+  the loop and deep mode pass whether they were signed in.
+- **Thresholds and why:** in `docs/RUN_PLAN_10.md` (3 s is the slow-page line; two calls because
+  one slow call is often the network; 10 s is Nielsen's limit of attention).
+- **Alternatives:** JWTs and session tokens as secrets (a login response returns one by design);
+  every 4xx (an anonymous 401 is the normal answer); a slow-API rule on one call at 3 s (flaky
+  on any real network).
+- **Tradeoffs:** the email rule can still fire on a public page that lists five staff addresses
+  (medium, and only while signed out). Grouping by endpoint merges two different broken ids of one
+  endpoint into one finding (usually one bug).
+
