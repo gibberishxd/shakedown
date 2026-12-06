@@ -201,7 +201,7 @@ def run_deep(
         harness, agent_pages = _run_agent(
             session, run, settings, driver, recorder, limits, login, viewport, resuming, browser
         )
-        save_runtime_findings(session, run, agent_pages)
+        save_runtime_findings(session, run, agent_pages, signed_in=login is not None)
         if harness.paused:
             run.paused_reason = harness.paused_detail or "usage limit"
         coverage, stop_reason = harness.coverage(), harness.stop_reason
@@ -237,7 +237,9 @@ def run_deep(
     session.commit()
 
 
-def save_runtime_findings(session: Session, run: Run, pages: dict[str, PageResult]) -> None:
+def save_runtime_findings(
+    session: Session, run: Run, pages: dict[str, PageResult], signed_in: bool = False
+) -> None:
     """Console errors, uncaught exceptions and failed requests seen while the agent worked,
     as deterministic findings (as the loop does), unless the run already has one by that title
     (the crawl's, or an earlier segment's before a pause). A failed request to a link the run
@@ -247,7 +249,7 @@ def save_runtime_findings(session: Session, run: Run, pages: dict[str, PageResul
     rows = session.query(Bug.title, Bug.evidence).filter(Bug.run_id == run.id).all()
     known = {title for title, _ in rows}
     broken = {(evidence or {}).get("link") for _, evidence in rows} - {None}
-    for bug in findings_from_pages(list(pages.values())):
+    for bug in findings_from_pages(list(pages.values()), signed_in=signed_in):
         failed = bug.evidence.get("failed_requests") or [{}]
         if failed[0].get("url") in broken:
             continue

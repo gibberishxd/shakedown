@@ -58,3 +58,16 @@ In both, a report the model makes from it goes through verification like any oth
    measured on both clean builds.
 3. `api-to-model`: deep mode's `api_calls` tool and checklist line, the loop's observation line;
    measured again.
+
+## Measured (PR 2, 2026-12-06)
+| Build | Crawl (`worker scan`, $0): findings before → with the API checks | One loop run, Haiku 5.5 (owner's login): findings from the API checks |
+|---|---|---|
+| Clean shop (5174) | 0 → **0** | **0** (its 2 reports are the model's own: B6, deliberate; "Save sends no request", demo behaviour like B4) |
+| Clean holdout (5176) | 1 → **1** (the known metadata finding) | **0** (only the metadata finding) |
+| Buggy shop (5173) | 7 → 7; bug 2 once ("GET /api/profile fails with HTTP 500") | not run |
+| Buggy holdout (5175) | 5 → **3**: bug 1 was three findings (`?room=1`, `2`, `3`), now one ("GET /api/availability fails with HTTP 503") | not run |
+
+**No check added a false alarm on either clean build**, so none is dropped. The demo apps make few
+API calls (`/api/profile`, `/api/availability`), so this shows the checks stay quiet on clean
+traffic; it doesn't show how often they fire on real apps. The unit tests cover every rule's
+positive and negative cases.
