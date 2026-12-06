@@ -154,3 +154,32 @@ def test_one_failing_endpoint_is_one_finding_whatever_its_query_or_id():
     assert [b.title for b in bugs] == ["GET /api/availability fails with HTTP 503"]
     assert len(bugs[0].evidence["urls"]) == 3
     assert bugs[0].evidence["pages"] == [f"{SITE}/rooms/1", f"{SITE}/rooms/2", f"{SITE}/rooms/3"]
+
+
+# --- OPEN_QUESTIONS 16: console warnings, once per problem ---------------------------------------
+
+
+def warn(text: str) -> ConsoleError:
+    return ConsoleError(kind="warning", text=text)
+
+
+def test_the_same_warnings_on_many_pages_are_one_finding():
+    shared = [warn("[intlify] Not found 'a.title' key"), warn("[intlify] Not found 'a.desc' key")]
+    pages = [page(f"/tool-{i}", console_warnings=shared) for i in range(49)]
+    bugs = findings_from_pages(pages)
+    assert [b.title for b in bugs] == [
+        "Console warnings: [intlify] Not found 'a.title' key (and 1 more)"
+    ]
+    assert len(bugs[0].evidence["pages"]) == 49
+    assert len(bugs[0].evidence["console_warnings"]) == 2
+
+
+def test_a_warning_on_other_pages_is_its_own_finding():
+    pages = [
+        page("/a", console_warnings=[warn("shared"), warn("only on a")]),
+        page("/b", console_warnings=[warn("shared")]),
+    ]
+    assert sorted(b.title for b in findings_from_pages(pages)) == [
+        "Console warning: only on a",
+        "Console warning: shared",
+    ]

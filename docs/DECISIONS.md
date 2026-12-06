@@ -1953,3 +1953,21 @@ The owner decided the open items from run 9 (`docs/DEEP_REVIEW_RUN9.md`, `docs/O
   characters). Whether it finds new bugs isn't measured on the demo apps, whose planted bugs don't
   show in their API answers.
 
+## D130. The owner's calls after run 10, and console warnings once per problem (2026-12-06)
+The owner asked for every open item of run 10 to be done ("do everything here"). Where a call was
+the owner's, the choice made:
+1. **Merged #37–#47** into main, in order (each retargeted to main, CI green).
+2. **Shop N1 and L1 are real bugs**, fixed in both builds; **the holdout's H1–H6 are real
+   defects**, fixed in both of its builds. Together: benchmark v4 (D131).
+3. **N2 stays a false alarm**: `bugs.json`'s `not_bugs` says the injection review must not be
+   reported.
+4. **RA-1 is reported both ways**: "recognised 5 of 6, 4 of them by the agent's own reports".
+5. **Rule b tightened** (OPEN_QUESTIONS 15): the same kind of problem on another element, page or
+   feature isn't the same cause, and the judge names the fix that solves both. Every result
+   re-scored again.
+6. **Console warnings once per problem** (OPEN_QUESTIONS 16): warnings seen on exactly the same
+   pages are one finding listing those pages, titled by the warnings ("Console warning: …",
+   "Console warnings: … (and N more)") so a crawl and a later run name it the same way. IT-4's 49
+   findings would be one. **Alternatives:** one finding per warning text (still four for IT-4's
+   four missing keys); one per page (the old way).
+
