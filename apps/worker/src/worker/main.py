@@ -124,6 +124,9 @@ def main(argv: list[str] | None = None) -> None:
     )
     rescore.add_argument("--out", type=Path, required=True, help="the JSON file to write")
     rescore.add_argument(
+        "--realworld-only", action="store_true", help="only the real-world rows (results.jsonl)"
+    )
+    rescore.add_argument(
         "--extra",
         action="append",
         default=[],
@@ -182,7 +185,7 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     if args.command == "rescore-all":
-        rescore_all(settings, args.out, args.extra)
+        rescore_all(settings, args.out, args.extra, realworld_only=args.realworld_only)
         return
 
     if args.command == "export":
@@ -620,7 +623,9 @@ if __name__ == "__main__":
     main()
 
 
-def rescore_all(settings: Settings, out: Path, extra: list[str]) -> None:
+def rescore_all(
+    settings: Settings, out: Path, extra: list[str], realworld_only: bool = False
+) -> None:
     """Run 10: re-match every saved result and real-world row with today's matcher and write
     before, after and every changed decision to `out`. Read-only: nothing is saved in the
     database. The judge must be pinned (JUDGE_PROVIDER / JUDGE_MODEL), as for the benchmark."""
@@ -645,6 +650,8 @@ def rescore_all(settings: Settings, out: Path, extra: list[str]) -> None:
 
     with sessions() as session:
         results = session.query(BenchmarkResult).order_by(BenchmarkResult.created_at).all()
+        if realworld_only:
+            results, extra = [], []
         for result in results:
             if result.details.get("invalid") or result.rescore_commit:
                 continue  # never on the leaderboard; or itself a rescore of another row
