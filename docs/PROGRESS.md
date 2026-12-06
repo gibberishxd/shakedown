@@ -289,6 +289,17 @@ Measured (owner's Claude login, $0 charged; `docs/BENCHMARKS.md`, `docs/REAL_WOR
 | 6 Passive API checks | done | Plan: `docs/RUN_PLAN_10.md`. PR 1 (`api-capture`, #45): the capture layer for all engines (D127). PR 2 (`api-findings`, #46): the deterministic checks (D128); 0 new false alarms on both clean builds (crawl and one Haiku loop run each); holdout bug 1 is now one finding, not three. PR 3 (`api-to-model`, #47): the model sees the API's answers (deep: `api_responses`; loop: a fenced block), contradictions are candidates (D129); no false alarm in 3 clean runs |
 
 ## Needs me
+0. **Run 10 (2026-12-06): your calls.**
+   - **Merge the stack in order:** #37 → #38 → … → #47 (each PR is based on the one before).
+   - **`docs/DEEP_REVIEW_RUN10.md`:** shop N1 (checkout errors not announced) and L1 (a stale
+     error after the field is fixed): real bugs for a shop v3.1? The holdout's H1–H6 are real
+     defects of the holdout: fix them as a "holdout v2" (decided without looking at more runs) or
+     leave the holdout as it is. N2 (the injection review reported) is a false alarm by the rules
+     in `bugs.json`.
+   - **`docs/OPEN_QUESTIONS.md` 10–16:** 15 (the judge's rule b is generous: tighten the prompt?)
+     and 16 (group console warnings across pages) are the ones that change numbers.
+   - **RA-1 counts as "recognised" through a console error** (rule b, hand-checked): keep it at
+     5 of 6, or count only the agent's own reports (4 of 6)?
 0. **Run 9, deep mode: decided by the owner on 2026-12-05 (D122).** The deep review's
    recommendations are accepted (the shop's unplanted bugs are real and get fixed as benchmark
    v3); matcher rules a–c (a report that also complains about something else counts; same root

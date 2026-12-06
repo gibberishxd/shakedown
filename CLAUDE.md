@@ -116,4 +116,6 @@ were MIT. Deep mode (Sonnet 5.5 through the Agent SDK) recognised the real-world
 runs where the loop found 0 of 18; on the demo shop it reached recall 85% (benchmark v2). Haiku
 5.5 stays the default agent of the loop (D91, D92, D104).
 
-**Next, when the owner resumes:** the run 10 PRs and "Needs me" in `docs/PROGRESS.md`.
+**Next, when the owner resumes:** run 10's stacked PRs #37–#47 (merge in order), then "Needs
+me" in `docs/PROGRESS.md`: `docs/DEEP_REVIEW_RUN10.md` (shop N1 and L1 for a v3.1, the holdout's
+H1–H6), `docs/OPEN_QUESTIONS.md` 10–16.
