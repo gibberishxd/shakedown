@@ -31,6 +31,20 @@ class FailedRequest(BaseModel):
     failure: str | None = None  # e.g. "net::ERR_CONNECTION_REFUSED"
 
 
+class ApiCall(BaseModel):
+    """A same-site fetch, xhr or document request the page made, and what its response showed
+    (run 10, passive API checks: worker/api_watch.py). The body itself is never kept."""
+
+    url: str
+    method: str
+    resource_type: str
+    status: int | None = None
+    duration_ms: int | None = None  # request start to response end
+    content_type: str | None = None
+    problems: list[dict] = Field(default_factory=list)  # {"kind", "detail"[, "count"]}
+    excerpt: str | None = None  # a JSON body's scalar fields, short and redacted (for the model)
+
+
 class A11yViolation(BaseModel):
     """One axe-core rule that failed on a page."""
 
@@ -83,6 +97,7 @@ class PageResult(BaseModel):
     console_errors: list[ConsoleError] = Field(default_factory=list)
     console_warnings: list[ConsoleError] = Field(default_factory=list)  # each text once
     failed_requests: list[FailedRequest] = Field(default_factory=list)
+    api_calls: list[ApiCall] = Field(default_factory=list)  # run 10: same-site API traffic
     a11y_violations: list[A11yViolation] = Field(default_factory=list)
     error: str | None = None  # set when navigation itself failed or timed out
     load_ms: int | None = None  # time until the "load" event
