@@ -292,7 +292,7 @@ Measured (owner's Claude login, $0 charged; `docs/BENCHMARKS.md`, `docs/REAL_WOR
 0. **Run 10's calls: decided on 2026-12-06** ("do everything", D130): #37–#47 merged; shop N1, L1
    and the holdout's H1–H6 fixed as benchmark v4 (D131); N2 a false alarm; RA-1 "5 of 6, 4 by the
    agent's own reports"; rule b tightened and every result re-scored; console warnings once per
-   problem. Open as PRs: #48 onwards.
+   problem. Merged in #48–#51 on 2026-12-06.
 0. **Run 9, deep mode: decided by the owner on 2026-12-05 (D122).** The deep review's
    recommendations are accepted (the shop's unplanted bugs are real and get fixed as benchmark
    v3); matcher rules a–c (a report that also complains about something else counts; same root

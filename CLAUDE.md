@@ -108,15 +108,15 @@ Questions go to `docs/OPEN_QUESTIONS.md` with the choice made; each feature is i
 merged by the agent.
 
 ## Current phase
-**Run 10 done and merged (2026-12-06, PRs #37–#47).** The product is called **Shakedown** (PR
-#36). Principle D111, quality first: find as many real, verified bugs as possible; cost
+**Run 10 and the owner's calls after it, all merged (2026-12-06, PRs #37–#51).** The product is
+called **Shakedown** (PR #36). Principle D111, quality first: find as many real, verified bugs as possible; cost
 optimisation only where quality stays the same. Demo v1 and runs 2–10 are all merged into `main`.
 The license is FSL-1.1-ALv2 since PR #10; versions up to commit 5faa299 were MIT. Deep mode
 (Sonnet 5.5 through the Agent SDK), benchmark v3: shop recall 85% / AI-only 78%, precision 82%;
 holdout 100% (4/4 AI-only); real world, recognised 5 of 6 bugs (the loop 1 of 6). Haiku 5.5 stays
 the default agent of the loop (D91, D92, D104). The owner's calls after run 10 are D130: rule b
-tightened and every result re-scored, console warnings once per problem, benchmark v4 (D131).
+tightened and every result re-scored, console warnings once per problem, benchmark v4 (D131),
+merged in PRs #48–#51.
 
-**Next, when the owner resumes:** the stacked PRs #48–#51 (merge in order: judge rule b, console
-warnings, shop v4, holdout v4); then measure both engines on benchmark v4 (owner's login, needs
-the owner's OK). Rule-b matches stay hand-checked (OPEN_QUESTIONS 15).
+**Next, when the owner resumes:** measure both engines on benchmark v4 (owner's login, needs the
+owner's OK). Rule-b matches stay hand-checked (OPEN_QUESTIONS 15).
