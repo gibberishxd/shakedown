@@ -20,6 +20,14 @@ export function CheckoutPage() {
   usePageTitle("Checkout");
   const { cart, clearCart } = useStore();
   const [errors, setErrors] = useState<Errors>({});
+  // v4 (L1): fixing a field clears its error (and its aria-invalid) until the next submit.
+  const clearError = (field: keyof Errors) =>
+    setErrors((current) => {
+      if (!current[field]) return current;
+      const rest = { ...current };
+      delete rest[field];
+      return rest;
+    });
   const [orderNumber, setOrderNumber] = useState<number | null>(null);
 
   if (orderNumber) {
@@ -44,7 +52,13 @@ export function CheckoutPage() {
     if (!isValidEmail(email)) next.email = "Enter a valid email address.";
     if (card !== TEST_CARD) next.card = "Use the test card 4242 4242 4242 4242.";
     setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    // v4 (N1): after a failed submit, focus moves to the first field with an error, so a screen
+    // reader announces the field and its message (aria-describedby). The inputs always exist.
+    const first = (["name", "email", "card"] as const).find((field) => next[field]);
+    if (first) {
+      document.getElementById(first)?.focus();
+      return;
+    }
 
     clearCart();
     setOrderNumber(10_000 + Math.floor(Math.random() * 90_000));
@@ -56,9 +70,22 @@ export function CheckoutPage() {
       {cart.length === 0 && <p className="muted">Your cart is empty, but you can still try the form.</p>}
       {/* noValidate: our own validation decides, not the browser's built-in email check. */}
       <form className="form" onSubmit={submit} noValidate>
-        <Field id="name" label="Full name" error={errors.name} autoComplete="name" />
-        <Field id="email" label="Email" type="email" error={errors.email} autoComplete="email" />
-        <Field id="card" label="Card number" error={errors.card} autoComplete="cc-number" />
+        <Field id="name" label="Full name" error={errors.name} autoComplete="name" onEdit={() => clearError("name")} />
+        <Field
+          id="email"
+          label="Email"
+          type="email"
+          error={errors.email}
+          autoComplete="email"
+          onEdit={() => clearError("email")}
+        />
+        <Field
+          id="card"
+          label="Card number"
+          error={errors.card}
+          autoComplete="cc-number"
+          onEdit={() => clearError("card")}
+        />
         <button type="submit" className="button">
           Place order
         </button>
@@ -67,7 +94,14 @@ export function CheckoutPage() {
   );
 }
 
-function Field(props: { id: string; label: string; error?: string; type?: string; autoComplete?: string }) {
+function Field(props: {
+  id: string;
+  label: string;
+  error?: string;
+  type?: string;
+  autoComplete?: string;
+  onEdit: () => void;
+}) {
   const errorId = `${props.id}-error`;
   return (
     <div className="field">
@@ -79,6 +113,7 @@ function Field(props: { id: string; label: string; error?: string; type?: string
         autoComplete={props.autoComplete}
         aria-invalid={props.error ? true : undefined}
         aria-describedby={props.error ? errorId : undefined}
+        onChange={props.onEdit}
       />
       {props.error && (
         <p id={errorId} className="error">
