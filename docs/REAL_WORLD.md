@@ -356,6 +356,35 @@ recognise these bugs, not how often it does).
   reported the state it reached. Two runs can't say how much of that is the model and how much
   the harness: the loop with Sonnet found neither, so the harness matters at least.
 
+## Re-score with the owner's matcher rules (run 10, 2026-12-05)
+
+Every row of `results.jsonl` (23 rows) re-matched with the rules of D124 by `worker rescore-all`
+(judge gemma4:12b, pinned; each bug now carries a one-sentence root cause from its fix commit, so
+the judge can apply rule b). Read-only: `results.jsonl` keeps the outcomes recorded at the time;
+the decisions are in `docs/rescore-run10.json`. Every decision that moved was checked by hand.
+
+Rule b is the owner's answer to the "Judge" question above: a report with the same root cause and
+a different symptom counts when one fix clearly solves both. The tables above scored those reports
+strictly ("not found"); this one doesn't.
+
+| Agent | Found before (strict, hand-checked) | Found now (rules a–c, hand-checked) | What moved |
+|---|---|---|---|
+| Loop, Haiku 5.5 (18 runs) | 0 of 18 (0–18%) | **3 of 18** (Wilson 6–39%) | IT-1, all three runs: "Roman to arabic shows NaN for invalid input ABC" (fce7cc68, 1c7a377b, 98193f67). The fix 8930e139 adds the Roman-numeral check that also rejects `ABC`: rule b. The judge now says yes too |
+| Loop, Sonnet 5.5 (12 runs) | 0 of 12 (0–24%) | **1 of 12** (1–35%) | IT-1, 406ca352: the same `ABC` report (the judge had matched it already; the strict score had said no). **Not counted:** the judge now also matches IT-5's f2084e08, "OTP codes still shown for an invalid base32 secret" (`!!!invalid 1`), to the lower-case bug. Its fix (upper-case the secret before checking) doesn't change that behaviour, so by hand: no |
+| Loop, Opus 5.5 (1 run) | 0 of 1 | **1 of 1** | IT-1, fe2581ce: the `ABC` report, and "5000 → MMMMM" (the same fix adds the 1–3999 range check) |
+| Deep mode, Sonnet 5.5 (2 runs, run 9) | 2 of 2 | 2 of 2 | IT-1's a2840e6f also gets its `NaN` report matched; no change to the outcome |
+
+- **The loop's blind spot shrinks but stays:** all its new finds are one bug (IT-1) through one
+  report kind (no error for non-Roman input). Across both apps it still never reported IT-2, IT-4,
+  IT-5, RA-1 or RA-2.
+- **The judge with rule b is generous:** of the 6 decisions that moved, 5 are right and 1
+  (IT-5, f2084e08) is the judge reading "the same feature and a similar kind of failure" as "the same
+  cause" (OPEN_QUESTIONS 15). This is why these numbers are hand-checked.
+- **Rule a settles IT-5's deep run 65860fc7:** its matched report bundles the real bug (a
+  lower-case secret rejected) with a design complaint; a report that clearly describes the bug
+  counts even with another complaint, so "found" stands. It was verified when the run was resumed
+  in run 9 (no candidates left), so open question 9's new "pending" stage doesn't change it.
+
 ## Honest limits
 
 - **Small:** 18 runs over 6 bugs in 2 apps; 0 of 18 means "probably under ~18%", not "zero".

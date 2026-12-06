@@ -1260,5 +1260,496 @@
     "false_alarms": 5.0
    }
   }
+ ],
+ "realworld": [
+  {
+   "bug": "IT-1",
+   "date": "2026-11-17",
+   "engine": "loop",
+   "model": "claude-haiku-5-5",
+   "commit": "447c7fc",
+   "runs": [
+    {
+     "run": "fce7cc68-9097-4d90-9c2a-94b239aeb273",
+     "before": "reached",
+     "after": "found",
+     "changes": [
+      {
+       "run_id": "fce7cc68-9097-4d90-9c2a-94b239aeb273",
+       "report": "Roman to arabic shows \"NaN\" for invalid input \"ABC\" with no error message",
+       "stage": "verified",
+       "before": null,
+       "after": 1,
+       "rule": "same_cause",
+       "reason": "Both reports stem from the converter's failure to validate Roman numerals before processing, resulting in incorrect output values.",
+       "cause": "rules"
+      }
+     ]
+    },
+    {
+     "run": "1c7a377b-05ca-49f9-8dfd-326be3488902",
+     "before": "reached",
+     "after": "found",
+     "changes": [
+      {
+       "run_id": "1c7a377b-05ca-49f9-8dfd-326be3488902",
+       "report": "Roman-to-arabic shows 'NaN' for invalid input 'ABC' with no error message",
+       "stage": "verified",
+       "before": null,
+       "after": 1,
+       "rule": "same_cause",
+       "reason": "Both issues stem from the converter's failure to validate Roman numerals, resulting in incorrect or invalid outputs for non-compliant input.",
+       "cause": "rules"
+      }
+     ]
+    },
+    {
+     "run": "98193f67-5cae-49f3-8f93-3a1a154728db",
+     "before": "reached",
+     "after": "found",
+     "changes": [
+      {
+       "run_id": "98193f67-5cae-49f3-8f93-3a1a154728db",
+       "report": "Roman to arabic shows \"NaN\" for invalid input like \"ABC\" with no error message",
+       "stage": "verified",
+       "before": null,
+       "after": 1,
+       "rule": "same_cause",
+       "reason": "Both reports stem from the converter's lack of validation for invalid Roman numerals, resulting in incorrect output (a number vs. NaN) instead of an error message.",
+       "cause": "rules"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bug": "IT-2",
+   "date": "2026-11-17",
+   "engine": "loop",
+   "model": "claude-haiku-5-5",
+   "commit": "447c7fc",
+   "runs": [
+    {
+     "run": "6e35b438-1161-4685-8215-08893fbeea12",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    },
+    {
+     "run": "6432d4fb-7847-4bff-9b63-47c931d2a3af",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    },
+    {
+     "run": "dda4708f-ebac-4441-9f8d-61f61d867598",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-4",
+   "date": "2026-11-17",
+   "engine": "loop",
+   "model": "claude-haiku-5-5",
+   "commit": "447c7fc",
+   "runs": [
+    {
+     "run": "b423e246-f9cd-4027-abea-b36e863dcb0e",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    },
+    {
+     "run": "690f5197-0921-49d0-9c8e-10f5af58f64b",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    },
+    {
+     "run": "b32a317b-b844-41d7-9e6b-355f79513650",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-5",
+   "date": "2026-11-17",
+   "engine": "loop",
+   "model": "claude-haiku-5-5",
+   "commit": "447c7fc",
+   "runs": [
+    {
+     "run": "095fc4fb-6bd3-4b3d-ad6b-099bfd847ffa",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    },
+    {
+     "run": "4fa8afb1-31d7-4065-acff-640180ff0278",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    },
+    {
+     "run": "f9a39674-3dad-434e-93b3-22582ef17f10",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-5",
+   "date": "2026-11-17",
+   "engine": "loop",
+   "model": "claude-haiku-5-5",
+   "commit": "17bcee0",
+   "runs": [
+    {
+     "run": "2f138bb1-2c47-4ad3-b45a-5c93b8db2ff7",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    },
+    {
+     "run": "c9917786-b141-458d-94e7-c5c806a3f499",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "RA-1",
+   "date": "2026-11-17",
+   "engine": "loop",
+   "model": "claude-haiku-5-5",
+   "commit": "17bcee0",
+   "runs": [
+    {
+     "run": "c84bd568-acf4-4d1a-a97d-2189ec58c92d",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    },
+    {
+     "run": "f48e99de-1ac1-4aa3-ba24-97ed485e258e",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    },
+    {
+     "run": "64daac59-13e7-46d9-baa2-8af295f4490e",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "RA-2",
+   "date": "2026-11-17",
+   "engine": "loop",
+   "model": "claude-haiku-5-5",
+   "commit": "17bcee0",
+   "runs": [
+    {
+     "run": "889f8c03-2921-4172-a8ab-8e51ebb6a6d7",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    },
+    {
+     "run": "2f319364-05fd-4e02-9123-f990928125b0",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    },
+    {
+     "run": "c087ffdb-368a-410e-8664-ce82b34f49f7",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-1",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "96fa2403-be04-43e6-8f26-f503fc34c9ca",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-2",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "e5b817fe-4256-4955-b503-41e6a1578928",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-4",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "30895abc-eaf1-480b-9f0e-745268adbc4d",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-5",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "f2084e08-2fb5-4b97-9097-8d063fbb249e",
+     "before": "reached",
+     "after": "found",
+     "changes": [
+      {
+       "run_id": "f2084e08-2fb5-4b97-9097-8d063fbb249e",
+       "report": "OTP codes and derived values still shown for invalid base32 secret",
+       "stage": "verified",
+       "before": null,
+       "after": 1,
+       "rule": "same_cause",
+       "reason": "Both reports involve the validator failing to handle base32 secrets correctly, resulting in incorrect behavior when the secret is not in the expected format.",
+       "cause": "rules"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bug": "RA-1",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "24a5e302-4f43-4216-a57e-88e423bf096b",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "RA-2",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "5d5c5414-cdf6-4458-8fb4-13a56bcf9628",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-1",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "406ca352-09b4-4bd2-b589-0a4427fec561",
+     "before": "found",
+     "after": "found",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-2",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "9c691637-8a55-4c49-b32a-f6c612e999c7",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-4",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "06e06875-99b1-4a6a-bd63-29527ad7bd95",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-5",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "74ffdfb4-3bdc-42aa-af2c-f701a69f4d6a",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "RA-1",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "9aaf3549-96d6-4d2d-8e3a-3204c1929f5f",
+     "before": "reached",
+     "after": "reached",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "RA-2",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-sonnet-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "7962561f-deff-4b72-9cea-1194976c510b",
+     "before": "never",
+     "after": "never",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-1",
+   "date": "2026-11-18",
+   "engine": "loop",
+   "model": "claude-opus-5-5",
+   "commit": "152ef1c",
+   "runs": [
+    {
+     "run": "fe2581ce-2416-4dfd-9a31-72896e96cb03",
+     "before": "found",
+     "after": "found",
+     "changes": [
+      {
+       "run_id": "fe2581ce-2416-4dfd-9a31-72896e96cb03",
+       "report": "Arabic to roman accepts 5000 and returns \"MMMMM\" with no range error",
+       "stage": "verified",
+       "before": null,
+       "after": 1,
+       "rule": "same_cause",
+       "reason": "Both bugs stem from the converter's lack of validation logic for input values, and the fix to validate Roman numerals would prevent the conversion of 5000 to 'MMMMM'.",
+       "cause": "rules"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bug": "IT-1",
+   "date": "2026-11-26",
+   "engine": "deep",
+   "model": "claude-sonnet-5-5",
+   "commit": "ae3febe",
+   "runs": [
+    {
+     "run": "a2840e6f-c8c0-43b9-8f87-b5210433701d",
+     "before": "found",
+     "after": "found",
+     "changes": [
+      {
+       "run_id": "a2840e6f-c8c0-43b9-8f87-b5210433701d",
+       "report": "Roman to arabic shows \"NaN\" for lowercase or otherwise unrecognised input",
+       "stage": "verified",
+       "before": null,
+       "after": 1,
+       "rule": "same_cause",
+       "reason": "Both bugs stem from the converter's failure to validate input, resulting in incorrect outputs (NaN vs. incorrect numbers) instead of an error message.",
+       "cause": "rules"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bug": "IT-5",
+   "date": "2026-11-26",
+   "engine": "deep",
+   "model": "claude-sonnet-5-5",
+   "commit": "3ef4c28",
+   "runs": [
+    {
+     "run": "65860fc7-d3df-45af-a264-a956cfd555a5",
+     "before": "found",
+     "after": "found",
+     "changes": []
+    }
+   ]
+  },
+  {
+   "bug": "IT-5",
+   "date": "2026-11-26",
+   "engine": "deep",
+   "model": "claude-sonnet-5-5",
+   "commit": "3ef4c28",
+   "runs": [
+    {
+     "run": "65860fc7-d3df-45af-a264-a956cfd555a5",
+     "before": "found",
+     "after": "found",
+     "changes": []
+    }
+   ]
+  }
  ]
 }
