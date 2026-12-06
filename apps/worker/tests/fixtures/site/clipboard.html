@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Clipboard</title></head>
+<body>
+<main>
+  <h1>Copy a code</h1>
+  <p id="code">ABC-123</p>
+  <button id="copy" onclick="navigator.clipboard.writeText(document.getElementById('code').textContent).then(() => { document.getElementById('done').textContent = 'Copied'; })">Copy</button>
+  <button id="paste" onclick="navigator.clipboard.readText().then((t) => { document.getElementById('pasted').textContent = t; })">Paste</button>
+  <p id="done"></p>
+  <p id="pasted"></p>
+</main>
+</body>
+</html>

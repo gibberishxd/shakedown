@@ -1834,3 +1834,17 @@ The owner decided the open items from run 9 (`docs/DEEP_REVIEW_RUN9.md`, `docs/O
    green; everything else from run 10 stays an open PR for the owner.
 - **Alternatives:** the review's other options (skip axe on 4xx pages; keep 44 px and count B7;
   persist the cart) were offered and not chosen.
+
+## D123. The worker's browser allows the clipboard, as a user's browser does (2026-12-05, run 10)
+- **Context:** headless Chromium has no clipboard permission, so a site's "Copy" button throws
+  "NotAllowedError: Failed to execute 'writeText' on 'Clipboard'" in our browser only. Since D121
+  that error comes back as the site's bug (IT-Tools, run 9; OPEN_QUESTIONS 8).
+- **Decision:** `guarded_browser` opens every context with `clipboard-read` and `clipboard-write`
+  (`scan.BROWSER_PERMISSIONS`). Every engine's browser comes from there: the crawl, the loop,
+  deep mode, replay, re-measurement, flows and the login check.
+- **Alternatives:** filter the error out of the findings by its text (hides a real clipboard bug
+  of the site too, and is a rule about one message); grant write only (a site's "Paste" button
+  would raise the same false alarm on read).
+- **Tradeoffs:** a page under test can read the clipboard without asking. The clipboard is the
+  headless browser's own, in memory (checked: the Mac's clipboard is neither read nor changed),
+  so it only ever holds what the site itself wrote in that context.
