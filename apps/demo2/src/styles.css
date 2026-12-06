@@ -136,3 +136,14 @@ a {
   opacity: 0.6;
   cursor: default;
 }
+
+/* v4 (H1): the current page in the navigation. */
+.nav a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* v4 (H6): a long guest name wraps instead of widening the page. */
+.bookings li {
+  overflow-wrap: anywhere;
+}

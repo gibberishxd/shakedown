@@ -1971,3 +1971,26 @@ the owner's, the choice made:
    findings would be one. **Alternatives:** one finding per warning text (still four for IT-4's
    four missing keys); one per page (the old way).
 
+## D131. Benchmark v4: the next real bugs fixed, the holdout's included (2026-12-06, after run 10)
+- **Context:** D130.2. Run 10's hand check found two more real bugs in the shop (N1, L1) and six
+  real defects in the holdout (H1–H6), all in both builds, none planted.
+- **Decision:** fix them in both builds of each app, test first (`verify/fixed-v4.e2e.ts` in each
+  app, unit tests for the overlap rule and "1 night"), planted bugs untouched (`verify-bugs`: shop
+  61 passed, holdout 28 passed). `BENCHMARK_VERSION = "v4"`.
+  - Shop: a failed checkout moves focus to the first field with an error (N1); fixing a field
+    clears its error and `aria-invalid` (L1). Planted bug 6 (an invalid email accepted) is in the
+    validation rule, which is unchanged.
+  - Holdout: `NavLink` marks the current page (H1); booking errors get ids, `aria-invalid`,
+    `aria-describedby`, and focus moves to the first (H2); the shop's v3 metadata treatment (H3);
+    "1 night" (H4); a stay that overlaps another booking of the room is refused (H5); the guest
+    name is capped at 100 characters and the bookings list wraps (H6).
+- **Planted bug 5 and the overlap check (H5):** a double click on "Book now" must still book twice
+  on the buggy build. The overlap check leaves out bookings made from the same page visit, so the
+  double click stays bug 5, while a second visit can't book the same nights (both builds).
+- **The holdout changed because of what a run showed,** which the holdout rule normally forbids.
+  The owner decided it ("do everything", after reading the recommendations), the fixes are the
+  same kind as the shop's v2 and v3, and the agent's prompts and tools didn't change. Holdout
+  results on v4 don't compare directly with v1–v3.
+- **Measured:** the passive scan of both clean builds now reports 0 findings (the holdout's
+  metadata finding is gone); the buggy builds report only planted bugs.
+
