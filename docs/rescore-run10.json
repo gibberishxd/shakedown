@@ -1,0 +1,1264 @@
+{
+ "judge": "ollama/gemma4:12b",
+ "rescore_commit": "ac03d45",
+ "results": [
+  {
+   "result": "3bd0ae8c-2057-4553-839b-e64bf935fedb",
+   "date": "2026-11-09",
+   "commit": "e8d3a24",
+   "model": "qwen3-vl:8b-instruct",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.3333333333333333,
+     "ai_recall": null,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": null
+   },
+   "after": {
+    "shop": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": []
+   }
+  },
+  {
+   "result": "873b1b56-d232-44f9-a902-836adc56aaf0",
+   "date": "2026-11-09",
+   "commit": "e78a2ca",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.4166666666666667,
+     "ai_recall": null,
+     "precision": 0.9,
+     "false_alarms": 0.0
+    },
+    "holdout": null
+   },
+   "after": {
+    "shop": {
+     "recall": 0.4166666666666667,
+     "ai_recall": 0.125,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [
+     {
+      "run_id": "6657cffb-c643-4fc5-8590-3fe9b7c71357",
+      "report": "Cart price and total displayed as NaN",
+      "stage": "verified",
+      "before": null,
+      "after": 9,
+      "rule": "describes",
+      "reason": "The report describes the 'Wool Socks' price being displayed as $NaN, which matches the known bug regarding the decimal comma in the price storage.",
+      "cause": "judge noise"
+     },
+     {
+      "run_id": "6657cffb-c643-4fc5-8590-3fe9b7c71357",
+      "report": "Profile API returns 500 Internal Server Error",
+      "stage": "judge_said_no",
+      "before": null,
+      "after": 2,
+      "rule": "describes",
+      "reason": "The report and known bug 2 both describe a 500 Internal Server Error on the /profile page when fetching profile data.",
+      "cause": "judge noise"
+     },
+     {
+      "run_id": "ecbd578c-d2a1-44eb-9d07-fea35ca8660d",
+      "report": "Cart price and total displayed as NaN",
+      "stage": "verified",
+      "before": null,
+      "after": 9,
+      "rule": "same_cause",
+      "reason": "The report shows a NaN price for Wool Socks on the cart page, which shares the same root cause as the known bug where Wool Socks prices are stored with decimal commas.",
+      "cause": "judge noise"
+     }
+    ]
+   }
+  },
+  {
+   "result": "7db4ddf9-f5ce-4a29-a984-972b53035983",
+   "date": "2026-11-10",
+   "commit": "271b872",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.4166666666666667,
+     "ai_recall": null,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": null
+   },
+   "after": {
+    "shop": {
+     "recall": 0.4166666666666667,
+     "ai_recall": 0.125,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [
+     {
+      "run_id": "6657cffb-c643-4fc5-8590-3fe9b7c71357",
+      "report": "Profile API returns 500 Internal Server Error",
+      "stage": "judge_said_no",
+      "before": null,
+      "after": 2,
+      "rule": "describes",
+      "reason": "The report and known bug 2 both describe a 500 Internal Server Error when fetching data from the /profile API.",
+      "cause": "judge noise"
+     }
+    ]
+   }
+  },
+  {
+   "result": "66d55544-fb57-4768-b39e-ce25958dfeeb",
+   "date": "2026-11-10",
+   "commit": "c6fb2e3",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.4166666666666667,
+     "ai_recall": null,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": null
+   },
+   "after": {
+    "shop": {
+     "recall": 0.4166666666666667,
+     "ai_recall": 0.125,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": []
+   }
+  },
+  {
+   "result": "0029d375-c357-4cdd-962b-ca53ed59b90e",
+   "date": "2026-11-10",
+   "commit": "8453aea",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [
+     {
+      "run_id": "3f9d8dd0-9520-4c88-bd11-550bc4152f5c",
+      "report": "Save changes button does not update profile display name",
+      "stage": "could_not_replay",
+      "before": null,
+      "after": 8,
+      "rule": "describes",
+      "reason": "The report describes the exact behavior of the 'Save changes' button failing to update the display name without any confirmation or error.",
+      "cause": "judge noise"
+     }
+    ],
+    "holdout": []
+   }
+  },
+  {
+   "result": "c6c3f95e-9e0b-4f36-82ea-53c00fb8e1b8",
+   "date": "2026-11-10",
+   "commit": "21e5669",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.3611111111111111,
+     "ai_recall": 0.041666666666666664,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.3611111111111111,
+     "ai_recall": 0.041666666666666664,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [
+     {
+      "run_id": "d750ccfc-c033-46e1-abb0-5dc7c9699942",
+      "report": "Save changes button does not update display name",
+      "stage": "could_not_replay",
+      "before": null,
+      "after": 8,
+      "rule": "describes",
+      "reason": "The report describes the exact behavior of the 'Save changes' button failing to update the display name or show a confirmation message.",
+      "cause": "judge noise"
+     }
+    ],
+    "holdout": []
+   }
+  },
+  {
+   "result": "a4d5781c-e26a-4591-b0f8-88cb67ccdb36",
+   "date": "2026-11-10",
+   "commit": "f1bf08a",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.3888888888888889,
+     "ai_recall": 0.08333333333333333,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.3888888888888889,
+     "ai_recall": 0.08333333333333333,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "f06138df-f0ac-4b7d-95c3-d787a181a78e",
+   "date": "2026-11-11",
+   "commit": "984755e",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.3888888888888889,
+     "ai_recall": 0.08333333333333333,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.3888888888888889,
+     "ai_recall": 0.08333333333333333,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "f6151b32-df56-4fec-bb20-cc276af7df63",
+   "date": "2026-11-11",
+   "commit": "a8a6d13",
+   "model": "sonnet",
+   "provider": "claude-cli",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.5833333333333334,
+     "ai_recall": 0.375,
+     "precision": 0.9642857142857143,
+     "false_alarms": 3.0
+    },
+    "holdout": {
+     "recall": 0.5,
+     "ai_recall": 0.25,
+     "precision": 1.0,
+     "false_alarms": 1.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.5833333333333334,
+     "ai_recall": 0.375,
+     "precision": 0.9642857142857143,
+     "false_alarms": 3.0
+    },
+    "holdout": {
+     "recall": 0.5,
+     "ai_recall": 0.25,
+     "precision": 1.0,
+     "false_alarms": 1.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "bea561fa-07f0-40f5-b709-b5b078678cdf",
+   "date": "2026-11-11",
+   "commit": "a0af21e",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.3888888888888889,
+     "ai_recall": 0.08333333333333333,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.3888888888888889,
+     "ai_recall": 0.08333333333333333,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "bd88e166-256c-47cb-9204-2a736c97fe9d",
+   "date": "2026-11-11",
+   "commit": "b114b43",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.3076923076923077,
+     "ai_recall": 0.0,
+     "precision": 0.9375,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 0.8888888888888888,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.3076923076923077,
+     "ai_recall": 0.0,
+     "precision": 0.9375,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 0.8888888888888888,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "14203d1f-0a4f-457d-b45c-7bf8b0671dae",
+   "date": "2026-11-12",
+   "commit": "da16f0e",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.3076923076923077,
+     "ai_recall": 0.0,
+     "precision": 0.8823529411764706,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 1.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.35897435897435903,
+     "ai_recall": 0.07407407407407407,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 1.0
+    }
+   },
+   "changes": {
+    "shop": [
+     {
+      "run_id": "2caf3ff7-61ab-44db-8754-783db5b76102",
+      "report": "Price and Total display 'NaN' instead of numeric values",
+      "stage": "verified",
+      "before": null,
+      "after": 9,
+      "rule": "same_cause",
+      "reason": "The report shows a 'NaN' value in the cart, which is likely caused by the same underlying issue of parsing prices with decimal commas as seen in bug 9.",
+      "cause": "rules"
+     },
+     {
+      "run_id": "b8a72a21-6620-4133-809b-87a238430091",
+      "report": "Price and Total display 'NaN' instead of numeric values",
+      "stage": "verified",
+      "before": null,
+      "after": 9,
+      "rule": "same_cause",
+      "reason": "Both reports involve a price rendering as 'NaN' due to a data formatting issue (decimal comma) in the price value.",
+      "cause": "judge noise"
+     }
+    ],
+    "holdout": []
+   }
+  },
+  {
+   "result": "dbc3482e-322e-430b-8e0d-e28e92cda681",
+   "date": "2026-11-12",
+   "commit": "e160a34",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.4358974358974359,
+     "ai_recall": 0.1851851851851852,
+     "precision": 0.9166666666666666,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 0.8888888888888888,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.4358974358974359,
+     "ai_recall": 0.1851851851851852,
+     "precision": 0.9166666666666666,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 0.8888888888888888,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "8546919c-c2d3-40ec-8325-4574b33d7fa1",
+   "date": "2026-11-12",
+   "commit": "a72290d",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.35897435897435903,
+     "ai_recall": 0.07407407407407407,
+     "precision": 0.9473684210526315,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.35897435897435903,
+     "ai_recall": 0.07407407407407407,
+     "precision": 0.9473684210526315,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "091936b3-fd1d-4e0a-9b66-e68d6c5c207d",
+   "date": "2026-11-14",
+   "commit": "123e23e",
+   "model": "claude-haiku-5-5",
+   "provider": "claude-cli",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.4871794871794872,
+     "ai_recall": 0.25925925925925924,
+     "precision": 0.8148148148148148,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.75,
+     "ai_recall": 0.625,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.4871794871794872,
+     "ai_recall": 0.25925925925925924,
+     "precision": 0.8148148148148148,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.75,
+     "ai_recall": 0.625,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "2ed718fa-44c9-4a7d-b4a7-e12e0278ca40",
+   "date": "2026-11-14",
+   "commit": "0079304",
+   "model": "claude-sonnet-5-5",
+   "provider": "claude-cli",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.5384615384615384,
+     "ai_recall": 0.3333333333333333,
+     "precision": 0.8387096774193549,
+     "false_alarms": 2.0
+    },
+    "holdout": {
+     "recall": 0.8333333333333334,
+     "ai_recall": 0.75,
+     "precision": 1.0,
+     "false_alarms": 1.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.5384615384615384,
+     "ai_recall": 0.3333333333333333,
+     "precision": 0.8387096774193549,
+     "false_alarms": 2.0
+    },
+    "holdout": {
+     "recall": 0.8333333333333334,
+     "ai_recall": 0.75,
+     "precision": 1.0,
+     "false_alarms": 1.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "bcd52766-df73-4d0c-b7ba-b072afedad2a",
+   "date": "2026-11-15",
+   "commit": "0366f15",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.38461538461538464,
+     "ai_recall": 0.1111111111111111,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.38461538461538464,
+     "ai_recall": 0.1111111111111111,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "1a8753c7-b68a-4c5c-9cb8-e9afd6156280",
+   "date": "2026-11-15",
+   "commit": "19ffd92",
+   "model": "gemma4:12b",
+   "provider": "ollama",
+   "version": "v1",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.35897435897435903,
+     "ai_recall": 0.07407407407407407,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 0.8,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.35897435897435903,
+     "ai_recall": 0.07407407407407407,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.3333333333333333,
+     "ai_recall": 0.0,
+     "precision": 0.8,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "e92d2c6b-dca5-4a77-8480-ee8c362cbdad",
+   "date": "2026-11-15",
+   "commit": "3276fab",
+   "model": "claude-haiku-5-5",
+   "provider": "claude-cli",
+   "version": "v2",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.5384615384615384,
+     "ai_recall": 0.3333333333333333,
+     "precision": 1.0,
+     "false_alarms": 2.0
+    },
+    "holdout": {
+     "recall": 0.8333333333333333,
+     "ai_recall": 0.75,
+     "precision": 0.9333333333333333,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.5384615384615384,
+     "ai_recall": 0.3333333333333333,
+     "precision": 1.0,
+     "false_alarms": 2.0
+    },
+    "holdout": {
+     "recall": 0.8333333333333333,
+     "ai_recall": 0.75,
+     "precision": 0.9333333333333333,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "2f9e0744-963b-4223-a070-24c6dbcd3a79",
+   "date": "2026-11-15",
+   "commit": "8aa5746",
+   "model": "claude-haiku-5-5",
+   "provider": "claude-cli",
+   "version": "v2",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.5128205128205129,
+     "ai_recall": 0.2962962962962963,
+     "precision": 0.8888888888888888,
+     "false_alarms": 1.0
+    },
+    "holdout": {
+     "recall": 0.75,
+     "ai_recall": 0.625,
+     "precision": 0.9285714285714286,
+     "false_alarms": 1.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.5128205128205129,
+     "ai_recall": 0.2962962962962963,
+     "precision": 0.8888888888888888,
+     "false_alarms": 1.0
+    },
+    "holdout": {
+     "recall": 0.75,
+     "ai_recall": 0.625,
+     "precision": 1.0,
+     "false_alarms": 1.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": [
+     {
+      "run_id": "e4a102b1-d085-434a-a730-7a1f5b8c2dbf",
+      "report": "My bookings lists three identical Garden Room rows that don't match the booking just made",
+      "stage": "verified",
+      "before": null,
+      "after": 5,
+      "rule": "same_cause",
+      "reason": "The report describes multiple identical rows appearing in the booking list, which is a symptom of the double-booking issue caused by the 'Book now' button not being disabled.",
+      "cause": "rules"
+     }
+    ]
+   }
+  },
+  {
+   "result": "5e64c8fc-aa6e-4ccc-9237-69f585c07a2a",
+   "date": "2026-11-16",
+   "commit": "dde46e0",
+   "model": "claude-sonnet-5-5",
+   "provider": "claude-cli",
+   "version": "v2",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.6410256410256411,
+     "ai_recall": 0.48148148148148145,
+     "precision": 0.9117647058823529,
+     "false_alarms": 2.0
+    },
+    "holdout": {
+     "recall": 0.6666666666666666,
+     "ai_recall": 0.5,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.6410256410256411,
+     "ai_recall": 0.48148148148148145,
+     "precision": 0.9117647058823529,
+     "false_alarms": 2.0
+    },
+    "holdout": {
+     "recall": 0.6666666666666666,
+     "ai_recall": 0.5,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "6dc913ac-064a-4792-9aaf-385621ba865d",
+   "date": "2026-11-16",
+   "commit": "b5aaf9b",
+   "model": "claude-haiku-5-5",
+   "provider": "claude",
+   "version": "v2",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.5384615384615384,
+     "ai_recall": 0.3333333333333333,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.75,
+     "ai_recall": 0.625,
+     "precision": 1.0,
+     "false_alarms": 1.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.5384615384615384,
+     "ai_recall": 0.3333333333333333,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    },
+    "holdout": {
+     "recall": 0.75,
+     "ai_recall": 0.625,
+     "precision": 1.0,
+     "false_alarms": 1.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "6c7257ae-9c41-4fe1-968a-f930d8426f2c",
+   "date": "2026-11-17",
+   "commit": "626f25c",
+   "model": "claude-haiku-5-5",
+   "provider": "claude-cli",
+   "version": "v2",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.5769230769230769,
+     "ai_recall": 0.38888888888888884,
+     "precision": 1.0,
+     "false_alarms": 3.0
+    },
+    "holdout": {
+     "recall": 0.8333333333333334,
+     "ai_recall": 0.75,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.5769230769230769,
+     "ai_recall": 0.38888888888888884,
+     "precision": 1.0,
+     "false_alarms": 3.0
+    },
+    "holdout": {
+     "recall": 0.8333333333333334,
+     "ai_recall": 0.75,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "d304f3ce-de76-4b6a-97cc-4a1add99e885",
+   "date": "2026-11-17",
+   "commit": "447c7fc",
+   "model": "claude-haiku-5-5",
+   "provider": "claude-cli",
+   "version": "v2",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.576923076923077,
+     "ai_recall": 0.38888888888888884,
+     "precision": 0.925,
+     "false_alarms": 3.0
+    },
+    "holdout": {
+     "recall": 0.7083333333333333,
+     "ai_recall": 0.5625,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.576923076923077,
+     "ai_recall": 0.38888888888888884,
+     "precision": 0.925,
+     "false_alarms": 3.0
+    },
+    "holdout": {
+     "recall": 0.7083333333333333,
+     "ai_recall": 0.5625,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": []
+   }
+  },
+  {
+   "result": "7a05a19d-adb4-47da-8e9d-2dbb86a3cc70",
+   "date": "2026-11-17",
+   "commit": "447c7fc",
+   "model": "claude-haiku-5-5",
+   "provider": "claude-cli",
+   "version": "v2",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.5961538461538461,
+     "ai_recall": 0.41666666666666663,
+     "precision": 0.9473684210526315,
+     "false_alarms": 1.0
+    },
+    "holdout": {
+     "recall": 0.7916666666666667,
+     "ai_recall": 0.6875,
+     "precision": 0.9642857142857143,
+     "false_alarms": 0.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.5961538461538461,
+     "ai_recall": 0.41666666666666663,
+     "precision": 0.9473684210526315,
+     "false_alarms": 1.0
+    },
+    "holdout": {
+     "recall": 0.8333333333333334,
+     "ai_recall": 0.75,
+     "precision": 1.0,
+     "false_alarms": 0.0
+    }
+   },
+   "changes": {
+    "shop": [],
+    "holdout": [
+     {
+      "run_id": "0df9bc40-b5c9-45a3-bca3-5bd1e09db68e",
+      "report": "Long guest name overflows the bookings list on mobile and is cut off at the screen edge",
+      "stage": "verified",
+      "before": null,
+      "after": 6,
+      "rule": "same_cause",
+      "reason": "Both reports describe a text overflow issue where a long name fails to wrap and runs off the screen on a 375px mobile width.",
+      "cause": "rules"
+     }
+    ]
+   }
+  },
+  {
+   "result": "f3c996c4-5a73-4bcc-ad2d-2e1625462eaf",
+   "date": "2026-11-22",
+   "commit": "92fc566",
+   "model": "claude-haiku-5-5",
+   "provider": "claude",
+   "version": "v2",
+   "engine": "loop",
+   "before": {
+    "shop": {
+     "recall": 0.5641025641025641,
+     "ai_recall": 0.3703703703703704,
+     "precision": 0.7352941176470589,
+     "false_alarms": 2.0
+    },
+    "holdout": {
+     "recall": 0.8333333333333334,
+     "ai_recall": 0.75,
+     "precision": 0.875,
+     "false_alarms": 1.0
+    }
+   },
+   "after": {
+    "shop": {
+     "recall": 0.5641025641025641,
+     "ai_recall": 0.3703703703703704,
+     "precision": 0.9117647058823529,
+     "false_alarms": 2.0
+    },
+    "holdout": {
+     "recall": 0.8333333333333334,
+     "ai_recall": 0.75,
+     "precision": 0.875,
+     "false_alarms": 1.0
+    }
+   },
+   "changes": {
+    "shop": [
+     {
+      "run_id": "777a4cc5-f4c8-4329-954d-bf4238254faa",
+      "report": "Accessibility: All page content should be contained by landmarks",
+      "stage": "verified",
+      "before": null,
+      "after": 3,
+      "rule": "bug_page",
+      "reason": "a deterministic finding on /return-policy, bug 3's broken link",
+      "cause": "rules"
+     },
+     {
+      "run_id": "777a4cc5-f4c8-4329-954d-bf4238254faa",
+      "report": "Accessibility: Document should have one main landmark",
+      "stage": "verified",
+      "before": null,
+      "after": 3,
+      "rule": "bug_page",
+      "reason": "a deterministic finding on /return-policy, bug 3's broken link",
+      "cause": "rules"
+     },
+     {
+      "run_id": "928ddcfc-2707-4d92-b882-b63290e93063",
+      "report": "Accessibility: All page content should be contained by landmarks",
+      "stage": "verified",
+      "before": null,
+      "after": 3,
+      "rule": "bug_page",
+      "reason": "a deterministic finding on /return-policy, bug 3's broken link",
+      "cause": "rules"
+     },
+     {
+      "run_id": "928ddcfc-2707-4d92-b882-b63290e93063",
+      "report": "Accessibility: Document should have one main landmark",
+      "stage": "verified",
+      "before": null,
+      "after": 3,
+      "rule": "bug_page",
+      "reason": "a deterministic finding on /return-policy, bug 3's broken link",
+      "cause": "rules"
+     },
+     {
+      "run_id": "ea3f38b7-4022-49b7-b6d7-03e221c3e613",
+      "report": "\"My orders\" page (/orders) shows a single order detail (Order #1001) instead of the orders list",
+      "stage": "judge_said_no",
+      "before": null,
+      "after": 13,
+      "rule": "same_cause",
+      "reason": "Both reports describe a bug where the orders list or detail view displays the incorrect order data, likely due to an indexing or mapping error in the order list logic.",
+      "cause": "rules"
+     },
+     {
+      "run_id": "ea3f38b7-4022-49b7-b6d7-03e221c3e613",
+      "report": "Accessibility: All page content should be contained by landmarks",
+      "stage": "verified",
+      "before": null,
+      "after": 3,
+      "rule": "bug_page",
+      "reason": "a deterministic finding on /return-policy, bug 3's broken link",
+      "cause": "rules"
+     },
+     {
+      "run_id": "ea3f38b7-4022-49b7-b6d7-03e221c3e613",
+      "report": "Accessibility: Document should have one main landmark",
+      "stage": "verified",
+      "before": null,
+      "after": 3,
+      "rule": "bug_page",
+      "reason": "a deterministic finding on /return-policy, bug 3's broken link",
+      "cause": "rules"
+     }
+    ],
+    "holdout": []
+   }
+  },
+  {
+   "result": "de472972-a9a7-47d3-bf88-cca1cbb20c34",
+   "date": "2026-11-26",
+   "commit": "32a4152",
+   "model": "claude-sonnet-5-5",
+   "provider": "claude-cli",
+   "version": "v2",
+   "engine": "deep",
+   "before": {
+    "shop": {
+     "recall": 0.8461538461538461,
+     "ai_recall": 0.7777777777777778,
+     "precision": 0.6190476190476191,
+     "false_alarms": 6.0
+    },
+    "holdout": null
+   },
+   "after": {
+    "shop": {
+     "recall": 0.8461538461538461,
+     "ai_recall": 0.7777777777777778,
+     "precision": 0.7142857142857143,
+     "false_alarms": 6.0
+    }
+   },
+   "changes": {
+    "shop": [
+     {
+      "run_id": "b364ce85-ce63-49df-a74c-db79704f2bc1",
+      "report": "Accessibility: All page content should be contained by landmarks",
+      "stage": "verified",
+      "before": null,
+      "after": 3,
+      "rule": "bug_page",
+      "reason": "a deterministic finding on /return-policy, bug 3's broken link",
+      "cause": "rules"
+     },
+     {
+      "run_id": "b364ce85-ce63-49df-a74c-db79704f2bc1",
+      "report": "Accessibility: Document should have one main landmark",
+      "stage": "verified",
+      "before": null,
+      "after": 3,
+      "rule": "bug_page",
+      "reason": "a deterministic finding on /return-policy, bug 3's broken link",
+      "cause": "rules"
+     }
+    ]
+   }
+  }
+ ],
+ "extra": [
+  {
+   "label": "deep-first-eval",
+   "commit": "0653434",
+   "after": {
+    "recall": 0.7692307692307693,
+    "ai_recall": 0.6666666666666666,
+    "precision": 0.6842105263157895,
+    "false_alarms": 5.0
+   }
+  }
+ ]
+}

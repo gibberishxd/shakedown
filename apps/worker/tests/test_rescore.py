@@ -40,3 +40,10 @@ def test_a_result_is_scored_against_the_bugs_of_its_own_commit():
 
 def test_an_unknown_commit_falls_back_to_todays_bugs():
     assert len(planted_at("0000000", BUGS_JSON)) == 13
+
+
+def test_a_real_world_rows_reports_are_keyed_by_their_title():
+    # results.jsonl stores {"title": ...}; changed_decisions compares by "report".
+    stored = [{"title": "x", "matched": None, "stage": "verified", "run_id": "a"}]
+    rekeyed = [{**r, "report": r["title"]} for r in stored]
+    assert set(keyed(rekeyed)) == {("a", "x", 0)}

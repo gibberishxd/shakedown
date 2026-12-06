@@ -90,3 +90,11 @@ Format: the question, the choice made, and why. Newest last.
     if it knows the cause. Choice: each real-world bug in `apps/realworld/bugs.json` got a one-
     sentence `cause` written from its upstream fix commit (read in the local clones). The demo
     shops' descriptions already state their causes, so they got none.
+15. **The judge's rule b can be too loose.** In the re-score, gemma4:12b matched "a long guest name
+    overflows the bookings list" to the holdout's bug 6 (a `nowrap` on the room title) as "same
+    cause": the same kind of problem, a different element and a different fix. Choice: the table
+    shows the judge's number and the hand-checked one side by side; the prompt isn't changed after
+    seeing this (it would need another full re-score, and one case is thin evidence). Suggested
+    for later: add "the same kind of problem on a different element is not the same cause" to
+    rule b, and measure it with a re-score.
+

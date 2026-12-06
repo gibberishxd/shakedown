@@ -256,7 +256,8 @@ def rescore_realworld_row(session: Session, judge: LLMClient, row: dict, bugs: d
         after = "found" if found else ("reached" if before == "reached" else "never")
         if before == "found" and not found:
             after = "reached"  # a found run reached the bug's trigger by construction
-        old = keyed([{**r, "run_id": run["run"]} for r in run["reports"]])
+        # results.jsonl names a report's title "title"; decisions name it "report".
+        old = keyed([{**r, "report": r["title"], "run_id": run["run"]} for r in run["reports"]])
         new = keyed([{**d.__dict__} for d in decisions])
         changes = changed_decisions(list(old.values()), list(new.values()))
         classify(session, judge, changes, planted)
