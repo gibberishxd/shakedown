@@ -1867,3 +1867,18 @@ The owner decided the open items from run 9 (`docs/DEEP_REVIEW_RUN9.md`, `docs/O
   every changed decision with the old prompt's answer today, so noise and rule effects are told
   apart and a hand check is possible.
 
+## D125. Benchmark v3: the shop's unplanted bugs fixed in both builds (2026-12-05, run 10)
+- **Context:** D122.1: the owner accepted run 9's deep review; the reports that matched no planted
+  bug were the shop's own real bugs. They cost precision on the buggy build and counted as false
+  alarms on the clean one, so the benchmark punished the agent for being right.
+- **Decision:** fix them in both builds (C1/B5, C2, R1, C3, C4, C5, B8, B3; table in
+  `docs/BENCHMARKS.md`), test first (`verify/fixed-v3.e2e.ts` on both builds, unit tests for the
+  quantity and search rules), leave the 13 planted bugs and the holdout app alone, and call it
+  benchmark v3. C3 is fixed on the clean build only, because the buggy build's plain link is how
+  bug 3 reaches the server's real 404. `aria-controls` is only set while the search panel exists,
+  so axe doesn't flag a reference to a missing element on both builds.
+- **Alternatives:** plant them as bugs (the owner chose "real bugs, fixed"); leave the shop as
+  it is and subtract them in the scoring (hides the problem, and a new agent finds new ones).
+- **Tradeoffs:** v2 and v3 shop numbers can't be compared directly. A new agent may well find more
+  of the shop's real bugs; each one gets the same treatment (review, then fix or plant).
+

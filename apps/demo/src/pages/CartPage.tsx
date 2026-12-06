@@ -66,12 +66,23 @@ export function CartPage() {
 
       <div className="row">
         <label htmlFor="discount">Discount code</label>
-        <input id="discount" value={code} onChange={(event) => setCode(event.target.value)} />
+        <input
+          id="discount"
+          value={code}
+          aria-invalid={codeError ? true : undefined}
+          aria-describedby={codeError ? "discount-problem" : undefined}
+          onChange={(event) => setCode(event.target.value)}
+        />
         <button type="button" className="button secondary" onClick={apply}>
           Apply
         </button>
       </div>
-      {codeError && <p className="error">{codeError}</p>}
+      {/* v3 (B8): announced to screen readers, like "Added to your cart" (WCAG 4.1.3). */}
+      {codeError && (
+        <p className="error" id="discount-problem" role="alert">
+          {codeError}
+        </p>
+      )}
       {timesApplied > 0 && (
         <p data-testid="discount-line">
           Discount {DISCOUNT_CODE} applied ({DISCOUNT_PERCENT}% off){timesApplied > 1 ? ` ×${timesApplied}` : ""}

@@ -328,7 +328,7 @@ def test_a_benchmark_records_the_models_its_calls_reported(sessions, monkeypatch
 def test_saved_result_records_the_benchmark_version(sessions):
     with sessions() as session:
         row = save_scores(session, scores(), {"buggy": [], "clean": []})
-        assert row.benchmark_version == "v2"
+        assert row.benchmark_version == "v3"
 
 
 def test_the_leaderboard_keeps_benchmark_versions_apart(sessions):

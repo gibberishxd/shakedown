@@ -35,6 +35,29 @@ dates outside a room's availability. The planted bugs didn't change. Scores of d
 aren't directly comparable (v2 removes real behaviour that v1 counted as false alarms), so the
 leaderboard keeps them apart.
 
+**v3** (run 10, 2026-12-05) fixed, in both builds of the shop, the real but unplanted bugs that
+run 9's deep review found and the owner accepted as real (`docs/DEEP_REVIEW_RUN9.md`, D122):
+
+| Review # | What the shop did | v3 |
+|---|---|---|
+| C1, B5 | Add to cart accepted 999999, 1.5 and 99 although the input says 1–10 | refused with "Choose a quantity from 1 to 10."; at most 10 of one product in the cart |
+| C2 | The list ignored search text still shown in the box after visiting another page | the search lives in the store; the list applies what the box shows |
+| R1 | "lamp " (a trailing space) found nothing | the query is trimmed |
+| C3 | The clean footer's "Returns policy" link reloaded the app and emptied the cart | a router link on the clean build; the buggy build keeps the plain link to bug 3's 404 |
+| C4 | The search toggle had no open/closed state; Escape didn't close it | `aria-expanded`, `aria-controls` while open; Escape closes, clears and returns focus |
+| C5 | The order detail table had no style rule | the cart's table style |
+| B8 | The discount code's error wasn't announced | `role="alert"`, `aria-invalid` and `aria-describedby` |
+| B3 | No sharing or icon metadata (every run reported it on both builds) | Open Graph tags, `twitter:card`, a canonical link and `og:url` per page, a PNG share image and apple-touch-icon |
+
+The 13 planted bugs are unchanged (`npm run verify-bugs`: every planted bug present on 5173 and
+absent on 5174, plus `verify/fixed-v3.e2e.ts` for each fix on both builds), and so is the holdout
+app. **Shop results on v2 and v3 aren't directly comparable:** v3 removes real behaviour that v2
+counted against precision and as clean-build false alarms, so the same agent should score a
+higher precision and fewer false alarms on v3 without being any better. Holdout results stay
+comparable across v2 and v3. B4 and B6 (orders aren't saved, a reload empties the cart) stay
+deliberate demo behaviour (D122.5). The passive scan of the v3 clean shop reports 0 findings
+(11 pages), where v2 reported the metadata finding on every run.
+
 The judge (`JUDGE_PROVIDER` / `JUDGE_MODEL`) is kept the same while the agent model changes, so
 two models are graded by the same judge. `bench --rescore` re-matches the saved runs of the
 latest result: it keeps the commit the runs were made on and records its own commit separately.

@@ -41,7 +41,8 @@ export function OrderPage() {
       <p className="muted">
         Placed {order.date} · {order.status}
       </p>
-      <table className="order-lines">
+      {/* v3 (C5): the cart's table style; "order-lines" had no CSS rule. */}
+      <table className="table order-lines">
         <thead>
           <tr>
             <th>Item</th>
