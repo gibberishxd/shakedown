@@ -524,6 +524,16 @@ def test_the_judge_is_told_the_three_rules():
     assert "same page" in text  # c
 
 
+def test_rule_b_says_the_same_kind_of_problem_elsewhere_is_not_the_same_cause():
+    """OPEN_QUESTIONS 15: the judge took "a guest name overflows the bookings list" for "the room
+    title overflows" (a different element, a different fix)."""
+    from worker.benchmark import MATCH_SYSTEM
+
+    text = MATCH_SYSTEM.lower()
+    assert "same kind of problem" in text and "different element" in text
+    assert "name the fix" in text
+
+
 def test_the_judge_names_the_rule_it_matched_by():
     llm = FakeClient(texts=['{"match": 5, "rule": "same_cause", "reason": "one fix"}'])
     result = match_report(llm, "r", report("Cart shows NaN for 2.5 mugs", "/cart"), PLANTED)

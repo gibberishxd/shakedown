@@ -51,7 +51,9 @@ bugs. Decide which known bug (if any) the report describes. The rules:
 also complains about something else.
 2. "same_cause": the report shows a different symptom with the same root cause, so that one fix \
 to the known bug would clearly fix the reported symptom too. If you are not sure one fix solves \
-both, it does not count.
+both, it does not count. The same kind of problem on a different element, page or feature (another \
+text that overflows, another field without validation) is not the same cause. When you use this \
+rule, name the fix that solves both in the reason.
 3. A different problem that is only on the same page, or in the same feature, does not count.
 Answer with only JSON:
 {"match": <known bug id or null>, "rule": "describes" | "same_cause" | null, \
