@@ -688,3 +688,19 @@ def test_a_click_that_changes_nothing_visible_is_still_reported_as_such(agent):
     )
     result = run.run()
     assert result.steps[0].result == "ok, but nothing on the page changed"
+
+
+def test_the_apps_api_answers_are_shown_to_the_model_and_kept_per_page(agent):
+    """Run 10, step 6: the model sees what the app's own API answered (to compare with the
+    page); the calls are kept as page evidence for the deterministic API checks."""
+    run, _, _ = agent([call("finish", summary="done")], target="/api-calls.html")
+    result = run.run()
+    events = result.steps[0].events
+    assert any(
+        e.startswith("api: GET /api/orders.json 200") and "orders[0].total=24.0" in e
+        for e in events
+    )
+    assert any(e.startswith("api: GET /api/broken.json") and "stack-trace" in e for e in events)
+    assert not any("/api-calls.html" in e for e in events if e.startswith("api:"))
+    [page] = result.pages.values()
+    assert {c.url.rsplit("/", 1)[-1] for c in page.api_calls} >= {"orders.json", "broken.json"}

@@ -130,3 +130,16 @@ Benchmark scores go here too, once Phase 2 exists.
   paused on the usage limit needs re-scoring after its verification; `DEEP_AUTH` defaults to the
   API path, so the login has to be chosen explicitly.
 
+
+## 2026-12-06 (run 10, the owner away; stacked PRs #37–#47)
+- Decided by the owner (D122) and built: matcher rules a–c plus "bug 3's 404 page is bug 3"; a
+  re-score of every saved result (21 of 27 unchanged, 6 up; real world, hand-checked, the loop
+  goes from 0 to 3/18, 1/12, 1/1, all IT-1); benchmark v3 (the shop's real unplanted bugs fixed in
+  both builds); tap targets at WCAG AA; open questions 7–9 (7 was never a bug).
+- Measured on the owner's login ($0): shop v3 deep mode 85% / AI-only 78% / precision 82% / 3.0
+  clean reports (all deliberate), the loop 58% / 39% / 100% / 2.0; holdout deep 100% / 100% (4/4);
+  real world, deep mode recognised 5 of 6 (RA-1 weakly, RA-2 never reached). Passive API checks
+  for every engine: no new false alarm on either clean build, the holdout's 503 now one finding.
+- Learned: the judge's rule b is generous (2 loose matches in the re-score, both caught by hand);
+  a test that reads `git show` passes locally and fails in CI's shallow clone; one warning per page
+  can mean one problem 49 times; a protocol-relative URL fails over plain-http localhost.

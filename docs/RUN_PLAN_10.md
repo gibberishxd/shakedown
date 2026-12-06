@@ -71,3 +71,17 @@ In both, a report the model makes from it goes through verification like any oth
 API calls (`/api/profile`, `/api/availability`), so this shows the checks stay quiet on clean
 traffic; it doesn't show how often they fire on real apps. The unit tests cover every rule's
 positive and negative cases.
+
+## Measured (PR 3, 2026-12-06)
+The model now sees the API's answers. One run per clean build (owner's login, $0 charged):
+
+| Run | API answers the model saw | Reports from them | All reports |
+|---|---|---|---|
+| Loop, Haiku 5.5, clean shop (`cfa2e939`) | 6 "APP'S API ANSWERS" lines (`/api/profile`) | 0 | 1, dismissed by verification (the demo's "Save" sends no request, as B4) |
+| Loop, Haiku 5.5, clean holdout (`08c9381e`) | 4 lines (`/api/availability`) | 0 | the known metadata finding |
+| Deep mode, Sonnet 5.5, clean holdout (`6d8b12b6`) | 2 `api_responses` calls | 0 | the holdout's real defects already reviewed (H1–H6 in `docs/DEEP_REVIEW_RUN10.md`) |
+
+**No false alarm from the API view.** The demo apps' answers agree with their pages, so this shows
+the view doesn't make the model invent contradictions; it can't show yet that it finds real ones
+(none is planted). Development mode fetches some endpoints twice (React's strict mode), so the
+loop sometimes sees the same line twice.

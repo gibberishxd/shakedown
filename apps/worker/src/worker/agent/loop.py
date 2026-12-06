@@ -959,6 +959,7 @@ class AgentRun:
         warnings are kept as page evidence (they become findings) but not shown to the model."""
         events = [f"{e.kind} error: {e.text[:200]}" for e in self._console]
         events += [f"network: {r.method} {r.url} → {r.status or r.failure}" for r in self._failed]
+        events += api_lines(self._api)
         if self._console or self._failed or self._warnings or self._api:
             page = self.result.pages.setdefault(url, PageResult(url=url, status=200))
             page.console_errors += self._console
@@ -976,6 +977,26 @@ class AgentRun:
         if not self.save_screenshot or png is None:
             return None
         return self.save_screenshot(png, f"step-{index:03d}")
+
+
+MAX_API_LINES = 5  # per step: enough for a page's own calls, not a polling flood
+MAX_API_LINE = 300
+
+
+def api_lines(calls: list[ApiCall]) -> list[str]:
+    """Run 10, step 6: the app's own API answers this step, for the model to compare with the
+    page (documents left out: they are pages, not answers)."""
+    lines = []
+    for call in [c for c in calls if c.resource_type != "document"][:MAX_API_LINES]:
+        parts = urlsplit(call.url)
+        path = parts.path + (f"?{parts.query}" if parts.query else "")
+        took = f" ({call.duration_ms} ms)" if call.duration_ms is not None else ""
+        line = f"api: {call.method} {path} {call.status}{took}"
+        if call.excerpt:
+            line += f": {call.excerpt}"
+        line += "".join(f"; ! {p['kind']}: {p['detail']}" for p in call.problems)
+        lines.append(line[:MAX_API_LINE])
+    return lines
 
 
 NUMBER = re.compile(r"\d[\d.,]*")

@@ -1934,3 +1934,22 @@ The owner decided the open items from run 9 (`docs/DEEP_REVIEW_RUN9.md`, `docs/O
   (medium, and only while signed out). Grouping by endpoint merges two different broken ids of one
   endpoint into one finding (usually one bug).
 
+## D129. The model sees what the app's API answered; a contradiction is a candidate (2026-12-06, run 10, step 6)
+- **Context:** "the API said `total: 24`, the page shows `$12`" needs judgement (formats,
+  rounding, fields the page doesn't show on purpose), so it can't be a deterministic finding.
+- **Decision:** deep mode gets a read-only tool, `api_responses` (the same-site API calls since a
+  mark: method, path, status, time, the JSON body's scalar fields, and the problems part 2's
+  checks saw), named in the system prompt and in the checklist's "Console and network" area. The
+  loop's observation gets a block, "APP'S API ANSWERS THIS STEP", with at most five such lines a
+  step, and one prompt sentence: compare it with the page and report if the page is wrong. A
+  report made from it is verified like any other.
+- **Safety:** API bodies are the site's own text, so the loop's block is fenced as untrusted
+  content like the page text (rule 6.4; it would otherwise sit unfenced next to the console
+  lines), and deep mode's tool returns it inside `<page_content>` like every evidence tool.
+  Sensitive keys never reach an excerpt (D127).
+- **Alternatives:** a deterministic "response vs page" diff (matching JSON fields to formatted
+  text on a page has no reliable general rule); showing whole bodies (long, and full of user data).
+- **Tradeoffs:** more tokens per loop step when a page makes API calls (at most 5 × 300
+  characters). Whether it finds new bugs isn't measured on the demo apps, whose planted bugs don't
+  show in their API answers.
+

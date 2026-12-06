@@ -67,7 +67,8 @@ AREAS = (
         "console_network",
         "Console and network",
         "Errors and warnings in the console; failed, slow or repeated requests; error responses "
-        "behind a success message; requests that should happen but don't.",
+        "behind a success message; requests that should happen but don't; what the app's own "
+        "API answered (api_responses) against what the page shows.",
     ),
     Area(
         "promises",
