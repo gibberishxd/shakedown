@@ -132,3 +132,103 @@ limit and was resumed after the reset.
 every unmatched report a real defect of the app (none invented). The holdout's precision and
 false-alarm numbers are low for the same reason the shop's were on v2: the holdout has real
 unplanted bugs.
+
+## 4. Deep mode, the remaining real-world bugs (IT-2, IT-4, RA-1, RA-2)
+
+One deep run per bug, each starting on the feature's page with no description of the bug (as in
+run 9): Sonnet 5.5 at effort high, the owner's login. Here the "planted bug" is the one real bug
+from the app's tracker; every other verified report was checked by hand at the app's pre-fix
+commit with [`deep-review-run10/repro_realworld.py`](deep-review-run10/repro_realworld.py) (no
+screenshots in the repo: the pages are third-party content). Recommendations only: these are
+upstream apps, nothing of theirs is ours to change.
+
+### IT-2 (run `d8726814`): **found**
+"IPv4 address converter: the address input is read-only, so the tool cannot convert any address".
+It names the `readonly` attribute, the exact cause the fix removes. The other verified agent reports:
+
+| Report | Reproduced | Recommendation |
+|---|---|---|
+| The converted output fields (decimal, hex, binary, IPv6) are editable, and editing one doesn't update the others | yes: all five have `readOnly = false` | **Real, minor** (UX): outputs that look like inputs and silently go out of sync |
+| The collapsed sidebar keeps 60 invisible links in the tab order | yes: width 0, `visibility: visible`, no `aria-hidden` or `inert`, 60 focusable | **Real** (accessibility, WCAG 2.4.3 / 2.4.7) |
+| Typo "or event in ipv6" in the tool's description | yes | **Real, cosmetic** |
+| "Ipv4" / "IPv4" capitalised inconsistently | yes: the heading says "Ipv4 address converter", neighbouring tools "IPv4" | **Real, cosmetic** |
+
+Deterministic findings: 12 axe rules (buttons and toggles without names, no `main` landmark, colour
+contrast, missing `h1`, unlabeled form elements and others) and one console warning. **Real**
+accessibility issues of IT-Tools at that commit, found by axe itself, not judged.
+
+### IT-4 (run `b7e7f788`): **found**
+"Heart/favorite button on a tool page doesn't favorite the tool and saves null": the stored
+`null` is the missing `path` the fix adds. Other verified agent reports:
+
+| Report | Reproduced | Recommendation |
+|---|---|---|
+| The case converter drops digits ("version2 release 10" → camelCase "versionRelease") | yes | **Real functional bug** (data loss in the output) |
+| The URL parser's description promises an "origin" field it doesn't show | yes | **Real, minor** (text doesn't match the tool) |
+| "the the" on the About page | yes | **Real, cosmetic** |
+| `<html lang>` stays "en" with the interface in French | yes | **Real** (accessibility, WCAG 3.1.1) |
+| At 768 px the header icons stack and "Buy me a coffee" wraps and runs past the screen edge | yes (from a screenshot) | **Real layout bug** |
+| At 390 px the token generator's switches overlap the "Numbers" and "Symbols" labels | yes (from a screenshot) | **Real layout bug** |
+
+Deterministic findings:
+- **49 "Console warnings on /…" findings, one per page, all the same few `[intlify] Not found
+  'tools.…' key` warnings** (missing translations for two tools). Real, but **one problem reported
+  49 times**: per-page console-warning findings should be grouped by their text across pages, as
+  errors are (OPEN_QUESTIONS 16).
+- "Uncaught exception: TypeError: Failed to fetch", "Console error: Access to fetch at
+  'https://unpkg.com/…' blocked by CORS" and "GET /figlet@1.6.0/fonts//Standard.flf fails": **false
+  alarms caused by the local setup.** The ASCII-art tool loads fonts from the protocol-relative
+  `//unpkg.com/…`; on our `http://localhost` that becomes `http://unpkg.com`, which redirects to
+  https without a CORS header. On the real https site the same code works. Not our network guard,
+  not the app's bug as users see it.
+- 10 axe rules: **real** accessibility issues, as for IT-2.
+
+### RA-1 (run `a291dd63`): **recognised, through a deterministic finding (rule b)**
+The agent's own reports didn't name the empty list. But the run recorded **"Console error: MUI: The
+`value` provided to the Tabs component is invalid. None of the Tabs' children match with
+"undefined""** on `/#/orders?filter={}`, the URL "clear all filters" leaves. The upstream fix
+(`value={filterValues.status ?? 'ordered'}`, and showing the list when no status is set) is
+exactly what removes that error: one fix solves both, so by the owner's rule b and a hand check it
+counts. The judge said no; this is a hand-checked match, and it's the weakest of the six: a
+developer reading the console error would find the bug, a QA reader of the agent's text wouldn't.
+
+Its verified agent reports: none (the 9 agent reports were kept apart as unverified or dismissed
+at replay; not counted). Deterministic findings:
+- "GET https://source.unsplash.com/featured/1600x900 (and /a.jpg, /t.jpg) fails with
+  ERR_BLOCKED_BY_ORB": **real today, not then.** The demo's background images come from
+  source.unsplash.com, a service Unsplash has since shut down; Chrome's opaque-response blocking
+  rejects what it returns now. A user would see the missing images too.
+- Axe (no `main`, contrast, no `h1`, content outside landmarks) and "Sharing and icon metadata
+  incomplete": **real**, the demo's own.
+
+### RA-2 (run `1c9acbb4`): **not found, never reached**
+The run paused once on the five-hour usage limit (303 steps), was resumed after the reset and used
+its 400 steps. It never paged a list and then opened a record, so it never saw the wrong
+"N / total" position (the reach rule agrees). Its verified agent reports (after logging in as
+demo / demo, as the agent did):
+
+| Report | Reproduced | Recommendation |
+|---|---|---|
+| At 390 px the app bar title is cut to "Orde" / "Cust" | yes: "Orders" 75 px wide in a 43 px box | **Real layout bug** |
+| `#/invoices` scrolls sideways at 390 px (Total and Export cut off) | yes: page 426 px wide | **Real layout bug** |
+| An order's detail page scrolls sideways at 390 px | yes: `#/orders/1` is 610 px wide | **Real layout bug** |
+| A poster's edit page scrolls sideways at 390 px | yes: `#/products/1` is 416 px wide | **Real layout bug** |
+| The dashboard's Pending Orders show "82.33$" where the rest of the app writes "$…" | yes | **Real, minor** (inconsistent currency format) |
+
+Deterministic findings: the same source.unsplash.com images, axe rules and metadata as RA-1 (the
+same demo): real, as there.
+
+### Summary: recognised the bug in 5 of 6 (deep mode, real world)
+| Bug | Run | Recognised? | How |
+|---|---|---|---|
+| IT-1 | `a2840e6f` (run 9) | yes | the agent's own report, confirmed by replay |
+| IT-2 | `d8726814` | yes | the agent's own report, names the `readonly` attribute |
+| IT-4 | `b7e7f788` | yes | the agent's own report, names the stored `null` |
+| IT-5 | `65860fc7` (run 9) | yes | the agent's own report, bundled with a design complaint (rule a) |
+| RA-1 | `a291dd63` | yes, weakly | a deterministic console error with the same fix (rule b, hand-checked; the judge said no) |
+| RA-2 | `1c9acbb4` | no | never paged and then opened a record |
+
+Across these four runs, **none of the other verified agent reports was an invention**: 15 of 15 that
+were checked reproduce at the pre-fix commit and describe a real defect of the upstream app (two
+by screenshot). The false alarms were deterministic: IT-4's unpkg fonts over plain http (our local
+setup) and its 49-fold console warning (a grouping problem, OPEN_QUESTIONS 16).
