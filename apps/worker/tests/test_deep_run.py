@@ -320,3 +320,62 @@ def test_a_failed_request_to_a_known_broken_link_is_not_reported_again(sessions,
         titles = [b.title for b in session.query(Bug).filter_by(run_id=run.id)]
     assert "GET /missing-page.html fails with HTTP 404" not in titles
     assert "GET /status/500 fails with HTTP 500" in titles
+
+
+def test_errors_seen_before_a_pause_survive_the_pause_and_resume(
+    sessions, settings, site_url, browser, tmp_path
+):
+    """Open question 7: what the toolbox logged before a usage limit isn't lost."""
+    storage = LocalStorage(tmp_path)
+    run_id = queue(sessions, site_url)
+    turns = script()
+    mapping = [["navigate", {"url": "/problems.html"}], ["snapshot", {}], ["save_map", MAP]]
+
+    def first(session, run, llm):
+        run_deep(session, run, llm, settings, storage, browser, driver=LimitDriver([mapping]))
+
+    process_next(sessions, FakeClient(texts=[NO_DUPLICATES]), first, only=[run_id])
+    with sessions() as session:
+        run = session.get(Run, run_id)
+        assert run.status == "paused", run.error
+        titles = [b.title for b in session.query(Bug).filter_by(run_id=run.id)]
+        assert "Console error: boom from console" in titles  # saved at the pause
+        resume(session, run_id)
+    # The resumed segment doesn't visit the page again.
+    elsewhere = [c for c in turns[2] if c[1].get("url") != "/problems.html"]
+
+    def second(session, run, llm):
+        driver = ScriptedDriver([turns[1], elsewhere, turns[3]])
+        run_deep(session, run, llm, settings, storage, browser, driver=driver)
+
+    process_next(sessions, FakeClient(texts=[NO_DUPLICATES] * 3), second, only=[run_id])
+    with sessions() as session:
+        run = session.get(Run, run_id)
+        assert run.status == "done", run.error
+        titles = [b.title for b in session.query(Bug).filter_by(run_id=run.id)]
+        assert titles.count("Console error: boom from console") == 1
+        assert any(t.startswith("Uncaught exception") and "uncaught boom" in t for t in titles)
+
+
+def test_errors_seen_before_and_after_a_pause_are_reported_once(
+    sessions, settings, site_url, browser, tmp_path
+):
+    storage = LocalStorage(tmp_path)
+    run_id = queue(sessions, site_url)
+    turns = script()
+    mapping = [["navigate", {"url": "/problems.html"}], ["snapshot", {}], ["save_map", MAP]]
+
+    def first(session, run, llm):
+        run_deep(session, run, llm, settings, storage, browser, driver=LimitDriver([mapping]))
+
+    process_next(sessions, FakeClient(texts=[NO_DUPLICATES]), first, only=[run_id])
+    with sessions() as session:
+        resume(session, run_id)
+
+    def second(session, run, llm):  # visits /problems.html again (step 18)
+        run_deep(session, run, llm, settings, storage, browser, driver=ScriptedDriver(turns[1:]))
+
+    process_next(sessions, FakeClient(texts=[NO_DUPLICATES] * 3), second, only=[run_id])
+    with sessions() as session:
+        titles = [b.title for b in session.query(Bug).filter_by(run_id=run_id)]
+        assert titles.count("Console error: boom from console") == 1
