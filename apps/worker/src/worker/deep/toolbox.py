@@ -227,6 +227,7 @@ class Toolbox:
         self._failed: list[FailedRequest] = []
         self._warnings: list[ConsoleError] = []
         self._api: list[ApiCall] = []  # run 10: same-site API calls, filed like the errors
+        self._api_seen: list[tuple[int, ApiCall]] = []  # every one filed, for api_responses
         self._handlers = {
             "navigate": self._navigate,
             "click": self._click,
@@ -245,6 +246,7 @@ class Toolbox:
             "read_script": self._read_script,
             "console": self._console,
             "network": self._network,
+            "api_responses": self._api_responses,
             "run_axe": self._run_axe,
             "check_layout": self._check_layout,
             "check_meta": self._check_meta,
@@ -325,6 +327,7 @@ class Toolbox:
             page.console_errors += self._errors
             page.failed_requests += self._failed
             page.api_calls += self._api
+            self._api_seen += [(self._logs.next(), call) for call in self._api]
             known = {w.text for w in page.console_warnings}
             page.console_warnings += [w for w in self._warnings if w.text not in known]
         self._drop_errors()
@@ -609,6 +612,22 @@ class Toolbox:
         body = "\n".join(lines) or "(no requests)"
         return ToolResult(f"<page_content>\n{self._safe(body)}\n</page_content>")
 
+    def _api_responses(self, args: dict, action: Action) -> ToolResult:
+        """Run 10: the app's own API answers since a mark (documents left out: pages, not
+        answers), each with its JSON fields and any problem its body showed."""
+        since = _int(args, "since", 0)
+        lines = []
+        for seq, call in [(s, c) for s, c in self._api_seen if s > since][-MAX_EVENTS:]:
+            if call.resource_type == "document":
+                continue
+            took = f" ({call.duration_ms} ms)" if call.duration_ms is not None else ""
+            lines.append(f"#{seq} {call.method} {_path_of(call.url)} {call.status}{took}")
+            if call.excerpt:
+                lines.append(f"    {call.excerpt}")
+            lines += [f"    ! {p['kind']}: {p['detail']}" for p in call.problems]
+        body = "\n".join(lines) or "(no API responses)"
+        return ToolResult(f"<page_content>\n{self._safe(body)}\n</page_content>")
+
     def _on_console(self, message) -> None:
         if message.type not in ("error", "warning"):
             return
@@ -748,3 +767,9 @@ def _first_line(error: Exception) -> str:
 
 def _first_line_of(text: str) -> str:
     return text.splitlines()[0][:300] if text else ""
+
+
+def _path_of(url: str) -> str:
+    """The path and query of a URL, as the network tool's readers expect to see an endpoint."""
+    parts = urlsplit(url)
+    return parts.path + (f"?{parts.query}" if parts.query else "")

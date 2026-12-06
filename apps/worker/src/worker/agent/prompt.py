@@ -66,6 +66,9 @@ A note is for values you want to compare later; it is never a substitute for rep
 - Only report what you observed. No guesses, no design preferences, no "could be improved".
 - Console errors and failed requests are listed under NEW EVENTS; they are already reported \
 automatically, so report them only if they caused a visible problem you can describe.
+- APP'S API ANSWERS lists what the app's own API answered this step. When the page shows \
+something different from the API's answer (a total, a count, a status), check it and report it if \
+the page is wrong.
 
 {SEVERITY_RUBRIC}
 

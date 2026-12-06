@@ -131,6 +131,13 @@ BROWSER_TOOLS = [
         "Requests the page made: method, URL, status, type, time; failed ones too.",
         since=SINCE,
     ),
+    _tool(
+        "api_responses",
+        "What the app's own API answered (same-site fetch/XHR): status, time, the JSON "
+        "response's fields, and problems in it (a stack trace, a secret). Compare it with what "
+        "the page shows.",
+        since=SINCE,
+    ),
     # --- our deterministic checks ---
     _tool("run_axe", "Run the axe-core accessibility checks (WCAG A/AA) on the page as it is now."),
     _tool(

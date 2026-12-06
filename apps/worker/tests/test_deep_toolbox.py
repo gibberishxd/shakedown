@@ -258,6 +258,21 @@ def test_console_and_network_since_a_mark(toolbox):
     assert "500" in network and "/status/500" in network
 
 
+def test_api_responses_show_what_the_apps_api_answered(toolbox):
+    """Run 10, step 6: the model compares the API's answer with what the page shows."""
+    box, _ = toolbox()
+    mark = box.mark
+    box.call("navigate", {"url": "/api-calls.html"})
+    box.call("snapshot", {})  # files what arrived after the navigation settled
+    text = box.call("api_responses", {"since": mark}).text
+    assert "GET /api/orders.json 200" in text
+    assert "orders[0].total=24.0" in text and "count=1" in text
+    assert "stack-trace" in text  # /api/broken.json's problem is shown too
+    assert "/api-calls.html" not in text  # documents aren't API answers
+    later = box.call("api_responses", {"since": box.mark}).text
+    assert "(no API responses)" in later
+
+
 def test_errors_are_logged_per_page_for_deterministic_findings(toolbox):
     box, _ = toolbox()
     box.call("navigate", {"url": "/problems.html"})

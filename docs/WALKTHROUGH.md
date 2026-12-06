@@ -1684,3 +1684,39 @@ its own "symptom page" would need its own field.
    If it now agrees with the new answer, the rules didn't cause the change; the judge just
    answered differently this time.
 
+## Run 10: passive API checks (`api_watch.py`, `findings.py: _slow_api, _api_bodies, _cors, _failed_requests`, `deep/toolbox.py: api_responses`, `agent/loop.py: api_lines`, D127–D129)
+
+**What.** While a run clicks through an app, the app calls its own API. Every same-site fetch,
+XHR or page load is recorded (status, time, content type, what its body shows), and turned into
+deterministic findings: slow endpoints, stack traces and raw database errors in responses, secrets
+in responses, other people's email addresses while signed out, and CORS failures, each once per
+problem across pages. A 401 while signed out is no longer a finding. The model also sees the API's
+answers, to notice when the page shows something else.
+
+**How.** `browser.listen` attaches `api_watch.watch_api` to the page: on `requestfinished`, a
+same-site request of type fetch, xhr or document becomes an `ApiCall`. Its duration is Playwright's
+request timing; its body is read once (text types, up to 256 KB), scanned by `scan_body` (regexes
+for the *shape* of a trace or a secret, and decoded JSON strings, because a trace usually sits in
+an `"error"` field), and dropped. The crawl, the loop and deep mode file the calls per page, and
+`findings_from_pages(pages, signed_in)` groups them: by endpoint (`endpoint_of` folds numeric,
+UUID and long hex segments into `:id`), by problem kind, by blocked origin.
+
+**Why.** It costs no steps and no model calls, and API problems often show before the screen does
+(the shop's bug 2 is a 500 behind a polite "We couldn't load your orders"). Grouping matters as much
+as detecting: the holdout's one broken endpoint used to be three findings.
+
+**Weak spots.** "Same-site" is the page's origin, so an API on `api.example.com` isn't watched. The
+secret and trace patterns are a list: a framework with an unusual trace format slips through. The
+email rule can fire on a public staff page. Timing includes our safety proxy, so a slow proxy
+makes the app look slow (the 3 s line leaves room). On the demo apps the checks add no false alarm,
+but those apps make few API calls, so their real-world rate is unmeasured.
+
+**Interview Q&A**
+1. *Why not store the bodies and check later?* They're full of user data and can be large; the
+   checks need only a few regexes and a short excerpt, so the body is scanned in place and dropped.
+2. *Why is a 401 while signed out not a bug, but a 401 while signed in is?* Signed out, "401 on
+   /api/me" is how most apps say "not logged in". Signed in, it means the session broke.
+3. *Why is "the API says 24, the page says 12" not a deterministic finding?* There's no general
+   rule that maps a JSON field to formatted page text (currency, rounding, fields hidden on
+   purpose). The model gets both and decides; verification then checks its report.
+

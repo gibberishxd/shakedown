@@ -56,6 +56,7 @@ def test_the_system_prompt_names_every_tool():
         "read_script",
         "console",
         "network",
+        "api_responses",
         "run_axe",
         "check_layout",
         "check_meta",

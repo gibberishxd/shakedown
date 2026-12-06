@@ -26,6 +26,8 @@ use it to click, type or submit: use the browser tools, so what you did can be r
 - page_source and read_script show the code the app shipped: use them to understand what a \
 control is meant to do, then check it does that in the browser.
 - console and network show evidence since a mark (every result ends with "(mark N)").
+- api_responses shows what the app's own API answered. When the page shows something different
+  from the API's answer (a total, a count, a status), that is a candidate: check it like any other.
 - run_axe, check_layout, check_meta and keyboard_probe are deterministic checks.
 - Every tool result starts with its step number (#N). Bug reports refer to these numbers.
 
