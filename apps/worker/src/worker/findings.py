@@ -242,8 +242,8 @@ def _layout(pages: list[PageResult]) -> list[BugReport]:
                 _deterministic(
                     title=f"Small tap targets on {path} at {width} px",
                     severity="low",
-                    expected=f"Controls are at least {MIN_TARGET_PX}×{MIN_TARGET_PX} px on a phone "
-                    "(WCAG 2.5.5, Apple's guidelines).",
+                    expected=f"Controls are at least {MIN_TARGET_PX}×{MIN_TARGET_PX} px on a "
+                    "phone, or have that much room around them (WCAG 2.2 SC 2.5.8, AA).",
                     actual=f"{layout.small_target_count} control(s) are smaller: {listed}",
                     evidence={
                         "check": "small-targets",

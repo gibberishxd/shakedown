@@ -19,6 +19,9 @@
     .hidden-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
     .card-label { display: block; padding: 16px; min-height: 48px; }
     .offcanvas { position: absolute; left: -500px; top: 0; width: 300px; }
+    .pager { display: flex; gap: 0; margin: 40px 0; }
+    .pager button { width: 20px; height: 20px; padding: 0; border: 0; }
+    .mid { width: 30px; height: 30px; padding: 0; margin: 40px 0; display: block; }
   </style>
 </head>
 <body>
@@ -33,6 +36,8 @@
     <p>Read our <a href="/terms">terms</a> before you buy anything from this shop today.</p>
     <label class="card-label"><input type="checkbox" class="hidden-input"> Gift wrap</label>
     <nav class="offcanvas"><a href="/menu" class="tiny">m</a></nav>
+    <div class="pager"><button aria-label="Prev">&lt;</button><button aria-label="Next">&gt;</button></div>
+    <button class="mid" aria-label="Mid">m</button>
     <p class="fine">Small print under the price.</p>
     <p>Use <code>npm test</code> to run it.</p>
     <span class="sr-only">Only for screen readers</span>

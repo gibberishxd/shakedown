@@ -4,9 +4,11 @@ Three problems, each against a published threshold (none from any one site):
 - the page is wider than the screen: it scrolls sideways (WCAG 2.1 SC 1.4.10 Reflow). The
   elements that stick out are named, outermost first, skipping ones inside their own scroll
   box or fixed to the screen (they don't widen the page);
-- tap targets smaller than 44×44 CSS px on screens under 768 px wide (WCAG 2.2 SC 2.5.5 Target
-  Size, and Apple's Human Interface Guidelines: 44×44 pt). WCAG's exceptions are kept: a link
-  inside a sentence, a disabled control. A hidden checkbox counts as big as its label;
+- tap targets smaller than 24×24 CSS px on screens under 768 px wide (WCAG 2.2 SC 2.5.8 Target
+  Size (Minimum), level AA: the owner's bar, D122.4; 44 px is AAA and only best practice).
+  WCAG's exceptions are kept: a link inside a sentence, a disabled control, and spacing: a small
+  target passes when a 24 px circle centred on it touches no other target and no other small
+  target's circle. A hidden checkbox counts as big as its label;
 - visible text under 12 px, outside code blocks (Lighthouse's "legible font sizes" audit uses
   the same 12 px line).
 
@@ -19,7 +21,7 @@ from playwright.sync_api import Page
 from worker.agent.observe import CSS_PATH_JS
 from worker.report import LayoutCheck
 
-MIN_TARGET_PX = 44  # WCAG 2.5.5 (AAA) and Apple HIG
+MIN_TARGET_PX = 24  # WCAG 2.2 SC 2.5.8 (AA), D122.4; 44 px (2.5.5) is AAA
 SMALL_SCREEN_MAX_PX = 768  # tap targets are checked below this width (phones, small tablets)
 MIN_FONT_PX = 12  # Lighthouse's legible-font-size line
 MAX_LISTED = 10  # examples kept per problem; the count says how many there are
@@ -100,6 +102,7 @@ LAYOUT_JS = """(opts) => {
       const top = Math.min(...r.map((b) => b.top)), bottom = Math.max(...r.map((b) => b.bottom));
       return { left, right, width: right - left, height: bottom - top };
     };
+    const targets = [];
     for (const el of body.querySelectorAll(selector)) {
       if (el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
       if (el.closest('[aria-hidden="true"], [inert]')) continue;
@@ -112,9 +115,29 @@ LAYOUT_JS = """(opts) => {
       if (!box) continue;  // not shown at all
       if (box.right <= 0 || box.left >= vw) continue;  // an off-screen menu, not reachable yet
       if (inSentence(el)) continue;
-      if (Math.round(box.width) >= opts.minTarget && Math.round(box.height) >= opts.minTarget) {
-        continue;
-      }
+      const rect = { ...box, top: Math.min(...parts.map((b) => b.top)) };
+      rect.bottom = rect.top + box.height;
+      const small = Math.round(box.width) < opts.minTarget
+        || Math.round(box.height) < opts.minTarget;
+      targets.push({ el, labels, rect, small });
+    }
+    // WCAG 2.5.8's spacing exception: a 24 px circle on a small target's centre must not touch
+    // another target, nor another small target's circle.
+    const radius = opts.minTarget / 2;
+    const centre = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    const distanceToRect = (p, r) => Math.hypot(
+      Math.max(r.left - p.x, 0, p.x - r.right), Math.max(r.top - p.y, 0, p.y - r.bottom));
+    const crowded = (t) => targets.some((o) => {
+      if (o === t) return false;
+      const c = centre(t.rect);
+      if (distanceToRect(c, o.rect) < radius) return true;
+      if (!o.small) return false;
+      const d = centre(o.rect);
+      return Math.hypot(c.x - d.x, c.y - d.y) < 2 * radius;
+    });
+    for (const t of targets) {
+      if (!t.small || !crowded(t)) continue;
+      const { el, labels, rect: box } = t;
       out.small_target_count++;
       if (out.small_targets.length < opts.maxListed) {
         const name = (el.getAttribute('aria-label') || (labels[0] && labels[0].innerText)
