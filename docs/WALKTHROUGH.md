@@ -1622,8 +1622,8 @@ evidence, and a benchmark to compare the two engines on.
 
 **Weak spots.** A deep run costs far more than a loop run (quality first, D111; the customer's
 own key). A measuring snippet can still change the page (told, not prevented). A resumed run
-starts the browser fresh and must rebuild state (a cart, a sign-in), and the errors logged before
-the pause are lost unless the model saw them. The keyboard probe's
+starts the browser fresh and must rebuild state (a cart, a sign-in); the errors logged before
+the pause are saved as findings at the pause (checked in run 10). The keyboard probe's
 results are evidence but not replayed steps. The SDK's transport protocol is internal, so the
 fake CLI in the tests can break on an SDK upgrade (the version is pinned). Not measured yet: the
 evaluation runs need the owner's go-ahead.
@@ -1642,3 +1642,45 @@ evaluation runs need the owner's go-ahead.
    login path?* `options.env` can only add variables, so the CLI is started through a small
    wrapper script that unsets the API credentials before it starts; a test runs the wrapper and
    checks the key isn't in the environment it passes on.
+
+## Run 10: the owner's matcher rules (`benchmark.py: MATCH_SYSTEM, ask_judge, bug_page_match, match_report`, `rescore.py`, `main.py: rescore-all`, D122, D124)
+
+**What.** The benchmark's judge now applies three written rules, and says which one it used:
+(a) *describes*: the report clearly describes the planted bug, even if it also complains about
+something else; (b) *same cause*: a different symptom counts when one fix to the planted bug would
+clearly fix it too; (c) a different bug that only shares the page doesn't count. One more rule
+needs no model: a deterministic finding on a planted broken link's target page (axe on bug 3's
+404 page, a failed request to it) is that bug. `worker rescore-all` re-matches every saved result
+and real-world row with these rules and writes what changed.
+
+**How.** `MATCH_SYSTEM` spells out the rules and asks for `{"match", "rule", "reason"}`; a match
+with a missing or unknown rule is recorded as "describes", a non-match has no rule. bugs.json may
+give a bug a `cause` (the real-world bugs, written from the fix commit) so the judge can apply
+rule b, and a `link_target` (bug 3: `/return-policy`) for the no-model rule, which runs first and
+saves a judge call. The re-score scores each result against the bugs.json of its own commit (bug
+13 didn't exist before run 4), so only the matching moves; for every decision that changed, it
+asks the *old* prompt once more: if the old prompt now gives the new answer too, the change is the
+judge's own noise, not the rules.
+
+**Why.** The owner owns matching (D122). Two real cases forced the rules: IT-5's matched report
+bundled the real bug with a design complaint, and IT-1's `ABC → NaN` had the same fix as the
+planted `IVX → 4` but was judged "no". Bug 3's 404 page kept costing precision with findings
+that were the broken link seen again.
+
+**Weak spots.** "One fix clearly solves both" is a judgement the local judge makes from a
+sentence about the cause; without a `cause` it guesses from the description. Rule b can make the
+judge more generous everywhere, not only where it should; the re-score's "judge noise" check
+separates noise from the rules but not a good rule-b match from a loose one, so changed decisions
+are listed for a hand check. The no-model rule only knows broken links; another kind of bug with
+its own "symptom page" would need its own field.
+
+**Interview Q&A**
+1. *Why ask the judge which rule it used?* It makes a match auditable: a "same_cause" match is the
+   one to spot-check, a "describes" match rarely needs it. It also lets the re-score table say why
+   a number moved.
+2. *Why re-score against the bugs.json of each result's commit?* Otherwise adding bug 13 in run 4
+   would change every older recall, and the table would blame the matcher for a denominator change.
+3. *How do you tell a rule change from judge noise?* Ask the old prompt the same question today.
+   If it now agrees with the new answer, the rules didn't cause the change; the judge just
+   answered differently this time.
+

@@ -70,6 +70,7 @@
       "page": "/roman-numeral-converter",
       "title": "Roman numeral converter accepts invalid numerals",
       "description": "Roman to Arabic: entering an invalid Roman numeral such as 'IVX' (or 'IXX') shows a number ('4') instead of rejecting it as invalid.",
+      "cause": "The converter turns any input into a number without checking that it is a valid Roman numeral; the fix adds that check and an error message.",
       "reach": {
         "path": "/roman-numeral-converter",
         "any_text": [
@@ -91,6 +92,7 @@
       "page": "/ipv4-address-converter",
       "title": "IPv4 address converter input can't be edited",
       "description": "On the IPv4 address converter, the IPv4 address input is read-only: the user can't change the example address.",
+      "cause": "The address input is marked read-only in the page's markup; the fix removes the readonly attribute.",
       "reach": {
         "path": "/ipv4-address-converter",
         "any_text": [
@@ -134,6 +136,7 @@
       "page": "/token-generator",
       "title": "Favorite button on a tool page does nothing",
       "description": "On a tool's page, clicking the favorite button does not add the tool to the favorites (it works from the home page only).",
+      "cause": "The favorite button on a tool's page is given the tool's name but not its path, and the favorites list stores the path; the fix passes the path.",
       "reach": {
         "path": "",
         "any_text": [
@@ -155,6 +158,7 @@
       "page": "/otp-generator",
       "title": "OTP generator rejects a lower-case secret",
       "description": "OTP code generator: a lower-case base32 secret (e.g. 'abcd', as some services give them) is rejected with 'Secret should be a base32 string' and a wrong hexadecimal secret; the same secret in upper case works. Base32 is case-insensitive, so lower case should be accepted.",
+      "cause": "The secret's validator accepts only upper-case base32 characters and the secret isn't converted to upper case first; the fix upper-cases it.",
       "reach": {
         "path": "/otp-generator",
         "any_text": [
@@ -196,6 +200,7 @@
       "page": "/",
       "title": "Clearing all filters on the orders list empties the list",
       "description": "Orders list: choosing 'clear all filters' (in the 'add filter' menu) shows no orders at all instead of all orders.",
+      "cause": "Clearing all filters removes the status filter, and the orders list shows a tab and a list only for a set status; the fix treats no status as 'ordered'.",
       "reach": {
         "path": "orders",
         "any_text": [
@@ -218,6 +223,7 @@
       "page": "/",
       "title": "Previous/next buttons show the wrong position after paging",
       "description": "Opening a record from the second (or a later) page of a paginated list: the previous/next navigation on the record page shows the wrong index (it ignores the page number).",
+      "cause": "The record's position is counted within the current page only, without the rows of the earlier pages; the fix adds them.",
       "reach": {
         "path": "orders/",
         "any_text": [

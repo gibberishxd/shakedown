@@ -81,3 +81,20 @@ Format: the question, the choice made, and why. Newest last.
 12. **Run 10's PRs are stacked.** Every PR updates `docs/PROGRESS.md` and this file, so
     independent branches from `main` would conflict with each other. Choice: each branch starts
     from the one before (as run 9 did); merge them in order.
+13. **Saving the re-scored results.** `bench --rescore` saves a new database row per re-score;
+    re-scoring every saved result that way would put a copy of each one on the leaderboard.
+    Choice: `worker rescore-all` is read-only; it writes a JSON file (committed as
+    `docs/rescore-run10.json`), and BENCHMARKS.md and REAL_WORLD.md show before and after side by
+    side. New benchmark runs are scored with the new rules as usual.
+14. **The real-world bugs' root cause for rule b.** The judge can only apply "one fix solves both"
+    if it knows the cause. Choice: each real-world bug in `apps/realworld/bugs.json` got a one-
+    sentence `cause` written from its upstream fix commit (read in the local clones). The demo
+    shops' descriptions already state their causes, so they got none.
+15. **The judge's rule b can be too loose.** In the re-score, gemma4:12b matched "a long guest name
+    overflows the bookings list" to the holdout's bug 6 (a `nowrap` on the room title) as "same
+    cause": the same kind of problem, a different element and a different fix. Choice: the table
+    shows the judge's number and the hand-checked one side by side; the prompt isn't changed after
+    seeing this (it would need another full re-score, and one case is thin evidence). Suggested
+    for later: add "the same kind of problem on a different element is not the same cause" to
+    rule b, and measure it with a re-score.
+

@@ -29,7 +29,7 @@
       "title": "Footer 'Returns policy' link leads to a 404 page",
       "description": "The footer link on every page points to /return-policy, which returns HTTP 404. The real page is /returns.",
       "detection": "deterministic",
-      "how_to_detect": "Following the same-origin link /return-policy returns status 404."
+      "how_to_detect": "Following the same-origin link /return-policy returns status 404.", "link_target": "/return-policy"
     },
     {
       "id": 4,
