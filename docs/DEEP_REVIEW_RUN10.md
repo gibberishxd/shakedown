@@ -232,3 +232,10 @@ Across these four runs, **none of the other verified agent reports was an invent
 were checked reproduce at the pre-fix commit and describe a real defect of the upstream app (two
 by screenshot). The false alarms were deterministic: IT-4's unpkg fonts over plain http (our local
 setup) and its 49-fold console warning (a grouping problem, OPEN_QUESTIONS 16).
+
+## Decided (2026-12-06, the owner: "do everything")
+- **N1, L1** (shop): real bugs, fixed in both builds in benchmark v4 (D131).
+- **H1–H6** (holdout): real defects, fixed in both builds in benchmark v4 (D131).
+- **N2**: stays a false alarm (`bugs.json`'s `not_bugs`).
+- **RA-1**: reported both ways, "recognised 5 of 6, 4 of them by the agent's own reports" (D130).
+

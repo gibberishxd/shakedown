@@ -17,6 +17,11 @@ export function nights(checkIn: string, checkOut: string): number {
   return Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / DAY_MS);
 }
 
+/** "1 night", "3 nights" (v4, H4: it said "1 nights"). */
+export function nightsLabel(count: number): string {
+  return count === 1 ? "1 night" : `${count} nights`;
+}
+
 /** What the stay costs. */
 export function stayTotal(rate: number, nightCount: number): number {
   // Bug 3: the number of nights is ignored.
@@ -41,7 +46,8 @@ export function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export type DateRules = { today?: string; open?: OpenWindow | null };
+/** `taken` (v4, H5): the room's other bookings; a stay that overlaps one is refused. */
+export type DateRules = { today?: string; open?: OpenWindow | null; taken?: Booking[] };
 
 export function validate(form: BookingForm, rules: DateRules = {}): FormErrors {
   const errors: FormErrors = {};
@@ -63,6 +69,12 @@ export function validate(form: BookingForm, rules: DateRules = {}): FormErrors {
     const message = "This room is open from " + rules.open.from + " to " + rules.open.to + ".";
     if (form.checkIn && !errors.checkIn && form.checkIn < rules.open.from) errors.checkIn = message;
     if (form.checkOut && !errors.checkOut && form.checkOut > rules.open.to) errors.checkOut = message;
+  }
+  // v4 (H5), both builds: the same room can't be sold twice for the same night. Check-out day is
+  // free for the next guest's check-in.
+  const clash = (rules.taken ?? []).some((b) => form.checkIn < b.checkOut && b.checkIn < form.checkOut);
+  if (form.checkIn && form.checkOut && !errors.checkIn && !errors.checkOut && clash) {
+    errors.checkIn = "This room is already booked for some of these dates.";
   }
   return errors;
 }

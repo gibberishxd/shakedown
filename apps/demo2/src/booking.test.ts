@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearError, nights, openWindow, stayTotal, validate } from "./booking";
+import { clearError, nights, nightsLabel, openWindow, stayTotal, validate } from "./booking";
 
 // Vitest runs in "test" mode, so bug(n) is on here: these tests pin the buggy behaviour
 // (verify-bugs then checks both builds in a browser) and the parts no bug touches.
@@ -54,5 +54,27 @@ describe("booking dates (benchmark v2)", () => {
   it("parses the availability API's answer", () => {
     expect(openWindow({ openFrom: "2027-01-05", openTo: "2027-03-31" })).toEqual({ from: "2027-01-05", to: "2027-03-31" });
     expect(openWindow({ error: "Service Unavailable" })).toBeNull();
+  });
+});
+
+describe("benchmark v4 (holdout H4, H5): both builds", () => {
+  const taken = [{ id: "a", roomId: 2, guest: "Ada", checkIn: "2027-03-01", checkOut: "2027-03-03", total: 1 }];
+  const form = (checkIn: string, checkOut: string) => ({ guest: "Grace", email: "g@b.co", checkIn, checkOut });
+  const rules = { today: "2027-01-01", taken };
+
+  it("refuses dates that overlap another booking of the room", () => {
+    expect(validate(form("2027-03-02", "2027-03-04"), rules).checkIn).toBe(
+      "This room is already booked for some of these dates.",
+    );
+  });
+
+  it("allows a stay that starts the day the other one ends", () => {
+    expect(validate(form("2027-03-03", "2027-03-05"), rules).checkIn).toBeUndefined();
+  });
+
+  it("says night for one night", () => {
+    expect(nightsLabel(1)).toBe("1 night");
+    expect(nightsLabel(0)).toBe("0 nights");
+    expect(nightsLabel(3)).toBe("3 nights");
   });
 });

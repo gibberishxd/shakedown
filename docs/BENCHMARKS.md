@@ -58,6 +58,15 @@ comparable across v2 and v3. B4 and B6 (orders aren't saved, a reload empties th
 deliberate demo behaviour (D122.5). The passive scan of the v3 clean shop reports 0 findings
 (11 pages), where v2 reported the metadata finding on every run.
 
+**v4** (after run 10, 2026-12-06) fixed the next real but unplanted bugs from
+`docs/DEEP_REVIEW_RUN10.md`, in both builds of **both apps** (D131): the shop's checkout errors
+(focus moves to the first field with an error; fixing a field clears its error), and the holdout's
+H1–H6 (the navigation marks the current page; booking errors are linked to their fields; sharing
+and icon metadata; "1 night"; overlapping bookings refused; long guest names capped and wrapped).
+The planted bugs are unchanged in both apps. **Neither app compares directly with v3:** the
+holdout changed for the first time, by the owner's decision. Both clean builds pass the crawl
+with 0 findings.
+
 The judge (`JUDGE_PROVIDER` / `JUDGE_MODEL`) is kept the same while the agent model changes, so
 two models are graded by the same judge. `bench --rescore` re-matches the saved runs of the
 latest result: it keeps the commit the runs were made on and records its own commit separately.

@@ -244,6 +244,9 @@ into bug reports.
 while the page loads. axe-core (vendored, pinned 4.14.0) is injected with `page.evaluate`, which
 a site's Content Security Policy can't block. Findings are grouped by problem (same error text,
 same failing URL, same axe rule), keep every page they were seen on, and carry the raw evidence.
+Console warnings seen on exactly the same pages are one low finding titled by the warnings, not by
+the pages (D130), so the crawl and a later run name it the same way: IT-4's missing translation,
+logged on 49 pages, is one finding, not 49.
 
 **Why:** these checks are free and never hallucinate, so they run first and on every page. Grouping
 turns per-page noise into a report a developer can act on.
@@ -1671,7 +1674,10 @@ that were the broken link seen again.
 sentence about the cause; without a `cause` it guesses from the description. Rule b can make the
 judge more generous everywhere, not only where it should; the re-score's "judge noise" check
 separates noise from the rules but not a good rule-b match from a loose one, so changed decisions
-are listed for a hand check. The no-model rule only knows broken links; another kind of bug with
+are listed for a hand check. Rule b was tightened after the first re-score (D130): the same kind
+of problem on another element, page or feature isn't the same cause, and the judge must name the
+one fix. That removed the real-world loose match (IT-5) but not the holdout's guest-name overflow,
+where the judge names a generic fix ("make text wrap"); rule-b matches stay hand-checked. The no-model rule only knows broken links; another kind of bug with
 its own "symptom page" would need its own field.
 
 **Interview Q&A**
