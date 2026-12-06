@@ -200,6 +200,40 @@ errors seen during the run as deterministic findings (D121). Saved as a benchmar
   None on the clean build.
 - No usage limit in this benchmark.
 
+## Re-score with the owner's matcher rules (run 10, 2026-12-05)
+
+Every saved result (27 rows on the leaderboard's list, plus run 9's first deep evaluation, which
+has no row) re-matched with the rules of D124: a report that clearly describes a bug counts even
+with another complaint (a); a different symptom counts if one fix clearly solves both (b); a
+different bug on the same page doesn't (c); a deterministic finding on bug 3's 404 page is bug 3.
+`worker rescore-all`, judge gemma4:12b (pinned, local, $0), each result against the `bugs.json` of
+its own commit; read-only (no new rows; the numbers in the table above are the ones saved at the
+time). For each decision that moved, the old prompt was asked again: if it now gives the new answer
+too, the move is **judge noise**, not the rules. Every decision: `docs/rescore-run10.json`.
+
+**21 of the 27 results keep their scores.** The 6 that move, and run 9's first deep evaluation, old → new:
+
+| Result | Run, agent, app | AI-only recall | Recall | Precision | Why it moved (hand-checked) |
+|---|---|---|---|---|---|
+| `873b1b56` | run 1, Gemma 4 12B, shop v1 | not recorded then | 42% → 42% | 90% → **100%** | judge noise: "Cart price and total displayed as NaN" now matched to bug 9 by the old prompt too (it is bug 9's `$NaN` in the cart) |
+| `14203d1f` | run 5, Gemma 4 12B, shop v1 | 0% → **7%** | 31% → **36%** | 88% → **100%** | rule b: "Price and Total display 'NaN'" in the cart is bug 9 (same decimal-comma price, one fix); one run's copy also by noise. Hand check: correct |
+| `2f9e0744` | run 7, Haiku 5.5, holdout v2 | 62% → 62% | 75% → 75% | 93% → **100%** | rule b: "My bookings lists three identical rows" is bug 5's double booking (no guard on Book now). Hand check: correct |
+| `7a05a19d` | run 8, Haiku 5.5, holdout v2 | 69% → 75% judge, **69% hand-checked** | 79% → 83% judge, **79% hand-checked** | 96% → 100% judge, **96% hand-checked** | rule b, **wrongly**: a long *guest name* overflowing the bookings list was matched to bug 6, a `nowrap` on the *room title* only (`RoomPage.tsx`); one fix doesn't solve both. Hand check: no match, numbers unchanged (OPEN_QUESTIONS 15) |
+| `f3c996c4` | six check improvements, Haiku 5.5 (API), shop v2 | 37% → 37% | 56% → 56% | 74% → **91%** | bug-page rule: 6 axe findings on `/return-policy` (3 runs × 2) are bug 3. Plus one rule-b match on a report replay had dismissed (no effect on the scores) |
+| `de472972` | run 9, deep mode, Sonnet 5.5, shop v2 | 78% → 78% | 85% → 85% | 62% → **71%** | bug-page rule: the 2 axe findings on `/return-policy` are bug 3 |
+| (no row) | run 9, deep mode first evaluation, shop v2 (`75a366f0`, `e2f17518`) | 67% → 67% | 77% → 77% | 58% → **68%** | bug-page rule: the same 2 axe findings |
+
+- Four more results had a decision move only on reports verification had discarded (`7db4ddf9`,
+  `0029d375`, `c6c3f95e`: the profile 500 or "Save changes" reports, judge noise), so their scores
+  don't change; only their "correct but discarded" counts would.
+- **No result lost a match.** Rule c removed nothing that had been counted. Rule a changed nothing
+  on the demo apps: their reports rarely bundle two complaints.
+- **Where the rules matter most is bug 3's 404 page:** it lifts precision for every engine that
+  runs axe on that page (the loop since the six check improvements, deep mode always).
+- **Rule b is where the judge needs watching:** of the 4 rule-b matches that counted, 3 were right
+  and 1 confused "the same kind of overflow" with "the same cause".
+- False alarms per clean run don't depend on matching, so none changed.
+
 ## Real-world v1 (run 8, N4): real reported bugs in IT-Tools and react-admin
 
 A separate benchmark (`docs/REAL_WORLD.md`, rows in `apps/realworld/results.jsonl`): real bugs
