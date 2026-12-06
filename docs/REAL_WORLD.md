@@ -385,6 +385,40 @@ strictly ("not found"); this one doesn't.
   counts even with another complaint, so "found" stands. It was verified when the run was resumed
   in run 9 (no candidates left), so open question 9's new "pending" stage doesn't change it.
 
+## Deep mode on all six bugs (run 10, 2026-12-06)
+
+Run 9 measured deep mode on IT-1 and IT-5. Run 10 adds one deep run on each of the other four
+(IT-2, IT-4, RA-1, RA-2), set up as before: each starts on the feature's page with no description
+of the bug, Sonnet 5.5 at effort high on the owner's Claude login (`DEEP_AUTH=cli`, $0 charged),
+400 steps / 60 minutes, replays and duplicates judged by claude-cli Haiku 5.5, matching by
+gemma4:12b with the owner's rules a–c (D124), and **every outcome checked by hand** (each report
+in `docs/DEEP_REVIEW_RUN10.md`, section 4).
+
+**Recognised the bug: 5 of 6** (Wilson 95%: 44–97%; one run per bug).
+
+| Bug | Deep mode, Sonnet 5.5 (1 run) | How | Steps, est. cost | Loop, best of Haiku/Sonnet/Opus (run 8, re-scored) |
+|---|---|---|---|---|
+| IT-1 Roman numerals accept invalid numerals | **found** (run 9) | its own report, confirmed by replay | 250, $1.39 | found (rule b: `ABC` → NaN) |
+| IT-2 IPv4 input can't be edited | **found** (`d8726814`) | its own report names the `readonly` attribute | 178, $1.12 | reached, not reported |
+| IT-4 favorite button on a tool page | **found** (`b7e7f788`) | its own report names the stored `null` | 432, $3.08 | never |
+| IT-5 lower-case OTP secret rejected | **found** (run 9) | its own report, bundled with a design complaint (rule a) | 270, $1.97 | reached, not reported |
+| RA-1 "clear all filters" empties the orders list | **recognised, weakly** (`a291dd63`) | a deterministic console error on `/#/orders?filter={}`, "MUI: The `value` provided to the Tabs component is invalid … "undefined"", which the upstream fix removes (rule b, hand-checked; the judge said no). The agent's own reports didn't mention the empty list | 405, $4.11 | never |
+| RA-2 prev/next position wrong after paging | **not found** (`1c9acbb4`) | never paged and then opened a record; paused once on the usage limit and was resumed | 402, $3.13 | never |
+
+- **Against the loop on the same bugs:** the loop, re-scored with the owner's rules, found only
+  IT-1 (3 of 18 Haiku runs, 1 of 12 Sonnet, 1 of 1 Opus). Deep mode recognised IT-2, IT-4 and
+  IT-5, which no loop run reported, and RA-1 through its error log.
+- **What else it reported was real:** every other verified agent report in the four new runs (15)
+  reproduces at the pre-fix commit as a real defect of IT-Tools or the react-admin demo (layout at
+  390 and 768 px, data loss in the case converter, focus order, typos). Deterministic false alarms:
+  IT-4's fonts from `//unpkg.com` over plain http (our local setup, not the app) and one console
+  warning reported once per page, 49 times (OPEN_QUESTIONS 16).
+- **RA-1 is a borderline call:** a developer reading the console error would find the bug; a QA
+  reader of the agent's text wouldn't. Counted under rule b because the owner's rule is about the
+  fix, and labelled "weakly" so nobody reads it as the agent noticing the empty list.
+- Rows in `apps/realworld/results.jsonl` (measure.py's own classification: IT-2 and IT-4 "found",
+  RA-1 "reached", RA-2 "never"; RA-2's paused row is followed by a row for the resumed run).
+
 ## Honest limits
 
 - **Small:** 18 runs over 6 bugs in 2 apps; 0 of 18 means "probably under ~18%", not "zero".

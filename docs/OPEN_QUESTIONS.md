@@ -99,3 +99,9 @@ Format: the question, the choice made, and why. Newest last.
     for later: add "the same kind of problem on a different element is not the same cause" to
     rule b, and measure it with a re-score.
 
+16. **Console warnings are one finding per page.** In IT-4's deep run, the same missing-translation
+    warnings came back as 49 findings, one per page visited (errors are already grouped across
+    pages by their text, D14). Choice: not changed in run 10 (it's a findings change outside the
+    steps); recommended: group console warnings across pages by their text like errors, so this
+    is one finding listing 49 pages. Precision on the demo apps doesn't move (their pages have no
+    warnings).
