@@ -259,6 +259,21 @@ too, the move is **judge noise**, not the rules. Every decision: `docs/rescore-r
   and 1 confused "the same kind of overflow" with "the same cause".
 - False alarms per clean run don't depend on matching, so none changed.
 
+### Rule b tightened, re-scored again (2026-12-06, OPEN_QUESTIONS 15, D130)
+Rule b now also says "the same kind of problem on a different element, page or feature is not the
+same cause", and the judge names the fix that solves both. Every result re-scored again (same
+judge, `docs/rescore-run10b.json`), compared with the table above:
+
+| Result | Moved | Why (hand-checked) |
+|---|---|---|
+| `8546919c` (run 5, Gemma 4 12B, shop v1) | AI-only 7% → 11%, recall 36% → 38%, precision 95% → 100% | a new, correct rule-b match: "Price and Total are NaN in Cart" is bug 9's decimal-comma price |
+| `7a05a19d` (run 8, Haiku, holdout v2) | unchanged: the judge still matches the guest-name overflow to bug 6 | **still wrong by hand**: it now names a generic fix ("make text wrap") instead of the one fix; the hand-checked numbers above stand |
+
+Every other result, the v3 rows and run 9's first deep evaluation keep the numbers of the table
+above. **The tightening fixed the real-world case and not this one** (`docs/REAL_WORLD.md`): a
+12B judge can still talk itself into "one fix" for a similar symptom, so rule-b matches stay
+listed for a hand check.
+
 ## Benchmark v3: both engines on the fixed shop (run 10, 2026-12-05)
 
 The shop with its unplanted bugs fixed (v3, D125), scored with the owner's matcher rules (D124:
