@@ -160,7 +160,7 @@ def test_layout_fingerprint_is_the_check_not_the_numbers():
     assert fingerprint(overflow(120)) == fingerprint(overflow(300))
 
 
-def test_a_pages_console_warnings_are_one_low_finding():
+def test_the_same_console_warnings_on_two_pages_are_one_low_finding():
     warnings = [
         ConsoleError(kind="warning", text="Deprecated option"),
         ConsoleError(kind="warning", text="Missing translation"),
@@ -173,7 +173,8 @@ def test_a_pages_console_warnings_are_one_low_finding():
         ]
     )
     found = [b for b in bugs if b.category == "console-warning"]
-    assert [b.page_url for b in found] == [HOME, CART]  # per page
+    # Run 10 (OPEN_QUESTIONS 16): the same warnings on two pages are one finding listing both.
+    assert [b.evidence["pages"] for b in found] == [[HOME, CART]]
     assert found[0].severity == "low"
     assert found[0].evidence["console_warnings"] == [w.model_dump() for w in warnings]
     assert "Deprecated option" in found[0].actual and "Missing translation" in found[0].actual
