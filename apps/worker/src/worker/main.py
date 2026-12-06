@@ -129,6 +129,9 @@ def main(argv: list[str] | None = None) -> None:
         "--realworld-only", action="store_true", help="only the real-world rows (results.jsonl)"
     )
     rescore.add_argument(
+        "--resume", action="store_true", help="keep what --out already holds, do the rest"
+    )
+    rescore.add_argument(
         "--extra",
         action="append",
         default=[],
@@ -210,7 +213,9 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     if args.command == "rescore-all":
-        rescore_all(settings, args.out, args.extra, realworld_only=args.realworld_only)
+        rescore_all(
+            settings, args.out, args.extra, realworld_only=args.realworld_only, resume=args.resume
+        )
         return
 
     if args.command == "export":
@@ -649,7 +654,11 @@ if __name__ == "__main__":
 
 
 def rescore_all(
-    settings: Settings, out: Path, extra: list[str], realworld_only: bool = False
+    settings: Settings,
+    out: Path,
+    extra: list[str],
+    realworld_only: bool = False,
+    resume: bool = False,
 ) -> None:
     """Run 10: re-match every saved result and real-world row with today's matcher and write
     before, after and every changed decision to `out`. Read-only: nothing is saved in the
@@ -669,6 +678,9 @@ def rescore_all(
     check_pinned_models([judge])
     sessions = make_session_factory(make_engine(settings, admin=True))
     report: dict = {"judge": judge_name(judge), "rescore_commit": git_commit(), "results": []}
+    if resume and out.exists():  # a run cut short (the database went away): keep what it did
+        report["results"] = json.loads(out.read_text(encoding="utf-8")).get("results", [])
+    done = {r["result"] for r in report["results"]}
 
     def save() -> None:
         out.write_text(json.dumps(report, indent=1, default=str) + "\n", encoding="utf-8")
@@ -678,8 +690,8 @@ def rescore_all(
         if realworld_only:
             results, extra = [], []
         for result in results:
-            if result.details.get("invalid") or result.rescore_commit:
-                continue  # never on the leaderboard; or itself a rescore of another row
+            if result.details.get("invalid") or result.rescore_commit or str(result.id) in done:
+                continue  # never on the leaderboard; a rescore of another row; or done already
             log.info("rescoring %s (%s, %s)", str(result.id)[:8], result.model, result.git_commit)
             report["results"].append(rescore_result(session, judge, result))
             save()
