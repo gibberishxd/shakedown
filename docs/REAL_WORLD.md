@@ -385,6 +385,15 @@ strictly ("not found"); this one doesn't.
   counts even with another complaint, so "found" stands. It was verified when the run was resumed
   in run 9 (no candidates left), so open question 9's new "pending" stage doesn't change it.
 
+### Rule b tightened, re-scored again (2026-12-06, D130)
+With rule b's new sentence ("the same kind of problem elsewhere is not the same cause; name the
+fix"), the judge **no longer matches IT-5's f2084e08** (an invalid `!!!invalid 1` secret, not a
+lower-case one): that run goes back to "reached", as the hand check said. The correct rule-b
+matches stay (IT-1's `ABC` → NaN in all three Haiku runs, Sonnet's 406ca352, Opus's fe2581ce), so
+**the judge now agrees with the hand check on every real-world row**: the loop 3 of 18 (Haiku),
+1 of 12 (Sonnet), 1 of 1 (Opus); deep mode unchanged. Tonight's four deep rows (IT-2, IT-4,
+RA-1, RA-2) score as before; RA-1 stays a hand-checked match. Decisions: `docs/rescore-run10b.json`.
+
 ## Deep mode on all six bugs (run 10, 2026-12-06)
 
 Run 9 measured deep mode on IT-1 and IT-5. Run 10 adds one deep run on each of the other four
