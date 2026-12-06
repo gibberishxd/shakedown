@@ -116,6 +116,8 @@ the API-equivalent estimate ("est."), computed from the CLI's token counts at li
 | claude · claude-sonnet-5-5 (API) | not run (run 8: no Sonnet, Opus or Fable runs) | | | | | | | |
 | **claude (API)** · claude-haiku-5-5, benchmark v2 after the **six check improvements** (PRs #20–#25), shop (real charge; 2026-11-23) | 37% (22–56) | 56% | 74% | 2.0 (1 new metadata finding + 1 real behaviour) | $0.017 | 154 s | gemma4:12b (pinned) | 92fc566 |
 | claude (API) · claude-haiku-5-5, six check improvements, **holdout** | 75% (41–93) | 83% | 88% | 1.0 (the new metadata finding) | $0.013 | | gemma4:12b (pinned) | 92fc566 |
+| **deep mode** · claude-sonnet-5-5 (claude-cli login), **benchmark v3**, shop 1 + clean, owner's matcher rules (2026-12-05) | 78% (45–94) | 85% | 82% | 3.0 (deliberate demo behaviour) | $0.00 (est. $1.29) | 463 s | gemma4:12b (pinned) | 89ae3a0 |
+| claude-cli · claude-haiku-5-5 (loop), **benchmark v3**, shop 2 + clean, owner's matcher rules (2026-12-05) | 39% (20–61) | 58% | 100% | 2.0 (1 deliberate, 1 minor real) | $0.00 (est. $0.11) | 324 s | gemma4:12b (pinned) | 89ae3a0 |
 
 ## Six check improvements (2026-11-23): regression against run 8's API row
 
@@ -256,6 +258,51 @@ too, the move is **judge noise**, not the rules. Every decision: `docs/rescore-r
 - **Rule b is where the judge needs watching:** of the 4 rule-b matches that counted, 3 were right
   and 1 confused "the same kind of overflow" with "the same cause".
 - False alarms per clean run don't depend on matching, so none changed.
+
+## Benchmark v3: both engines on the fixed shop (run 10, 2026-12-05)
+
+The shop with its unplanted bugs fixed (v3, D125), scored with the owner's matcher rules (D124:
+a report that also complains about something else counts; same root cause and one fix counts; a
+different bug on the same page doesn't; a deterministic finding on bug 3's 404 page is bug 3).
+Both engines on the owner's Claude login, $0 charged (costs are API-equivalent estimates),
+replays and duplicates judged by claude-cli Haiku 5.5, matching by the pinned judge gemma4:12b,
+commit 89ae3a0. **Not directly comparable with v2** (see "Benchmark versions" above): v3 no
+longer counts the shop's own real bugs against precision or as clean-build false alarms.
+
+| | Deep mode, Sonnet 5.5 (`64ee3aa7`) | Loop, Haiku 5.5 (`48090f28`) | For reference: deep mode on v2 (`de472972`, run 9) |
+|---|---|---|---|
+| Runs | 1 buggy + 1 clean | 2 buggy + 1 clean | 1 buggy + 1 clean |
+| Shop AI-only recall | **78%** (7/9; Wilson 45–94%) | 39% (7/18; 20–61%) | 78% (7/9) |
+| Shop recall | **85%** (11/13; 58–96%) | 58% (15/26; 39–74%) | 85% (11/13) |
+| Precision | 82% (14/17) | **100%** (22/22) | 62% (13/21) |
+| False alarms per clean run | 3.0 | **2.0** | 6.0 |
+| Verification, buggy runs | 23 reported → 17 verified (5 duplicates, 1 dismissed) | 28 → 22 (4 duplicates, 2 dismissed) | |
+| Est. cost per run | $1.29 | $0.11 | $1.44 |
+| Time per run | 463 s (392 + 361 steps) | 324 s (40-step budget) | 446 s |
+
+- **Deep mode found** planted bugs 1–10 and 13, as on v2; missed 11 (logout is denied in the
+  signed-in shop runs) and 12 (the wrong-password message), as on v2. **The loop found** 1–4, 8,
+  9 and 13 in both runs and 5 in one; it never reported 6, 7, 10, 11 or 12.
+- **Precision and false alarms, deep mode:** its 3 unmatched buggy reports and 3 clean reports are
+  checked in `docs/DEEP_REVIEW_RUN10.md`: the clean reports are the shop's deliberate demo
+  behaviour (B4, B6, R2); the buggy ones are R2 again, a real accessibility gap (N1: checkout
+  errors aren't announced) and the prompt-injection review (N2), which `bugs.json` lists as not a
+  bug. With your call on N1, deep mode's v3 precision would be 88%.
+- **The loop's clean reports:** B6 (deliberate) and L1, a stale checkout error (a minor real issue
+  or a design choice, `docs/DEEP_REVIEW_RUN10.md`).
+- **The bug-page rule** matched the two axe findings on `/return-policy` to bug 3 in the deep run
+  without a judge call.
+- One run per build for deep mode: its intervals are wide.
+
+**Holdout, deep mode (the app nothing is tuned on; run 10, 2026-12-06).** One buggy and one clean
+run (`96157e61`, `5c93059b`) through `run-local`, scored with `worker score-runs --holdout` (same
+judge and rules; read-only, no leaderboard row): **AI-only recall 100% (4/4; Wilson 51–100%),
+recall 100% (6/6)**, precision 79% (11/14), 6.0 reports on the clean build, est. $0.83 a run. The
+clean run paused once on the five-hour usage limit and was resumed. Every unmatched report is a
+real, unplanted defect of the holdout, checked by hand in `docs/DEEP_REVIEW_RUN10.md` (section 3);
+nothing was changed because of them. For comparison, the loop's best holdout rows: Haiku 75%
+AI-only (API, six check improvements), Sonnet 50% (run 7). The holdout is the same in v2 and v3,
+so these compare directly.
 
 ## Real-world v1 (run 8, N4): real reported bugs in IT-Tools and react-admin
 
