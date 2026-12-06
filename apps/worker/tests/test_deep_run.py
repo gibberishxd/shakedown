@@ -176,7 +176,7 @@ def test_errors_seen_during_a_deep_run_become_deterministic_findings(
         assert "GET /status/500 fails with HTTP 500" in by_title
         # The crawl already reported the start page's warning: not reported twice.
         titles = [b.title for b in bugs]
-        assert titles.count("Console warnings on /deep.html") == 1
+        assert titles.count("Console warning: deep.js loaded") == 1  # titled by the warning (OQ 16)
 
 
 class LimitDriver(ScriptedDriver):

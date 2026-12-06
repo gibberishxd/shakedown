@@ -98,6 +98,7 @@ Format: the question, the choice made, and why. Newest last.
     seeing this (it would need another full re-score, and one case is thin evidence). Suggested
     for later: add "the same kind of problem on a different element is not the same cause" to
     rule b, and measure it with a re-score.
+    **Done (D130):** rule b says so, the judge names the fix, and every result was re-scored.
 
 16. **Console warnings are one finding per page.** In IT-4's deep run, the same missing-translation
     warnings came back as 49 findings, one per page visited (errors are already grouped across
@@ -105,3 +106,4 @@ Format: the question, the choice made, and why. Newest last.
     steps); recommended: group console warnings across pages by their text like errors, so this
     is one finding listing 49 pages. Precision on the demo apps doesn't move (their pages have no
     warnings).
+    **Done (D130):** warnings seen on the same pages are one finding, titled by the warnings.

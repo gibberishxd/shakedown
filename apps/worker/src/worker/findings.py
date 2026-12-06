@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 from worker.api_watch import endpoint_of
 from worker.layout import MIN_FONT_PX, MIN_TARGET_PX
-from worker.report import BugReport, PageResult
+from worker.report import BugReport, ConsoleError, PageResult
 
 SLOW_PAGE_MS = 3000
 
@@ -83,27 +83,44 @@ def _console_errors(pages: list[PageResult]) -> list[BugReport]:
 
 
 def _console_warnings(pages: list[PageResult]) -> list[BugReport]:
-    """A page's console warnings, as one low finding per page (errors are reported apiece)."""
-    bugs = []
+    """Console warnings, low. Run 10 (OPEN_QUESTIONS 16): warnings seen on exactly the same pages
+    are one finding, so a missing translation logged on every page is one finding listing them
+    all, not one per page. The title comes from the warnings, not the pages, so the crawl and a
+    later run that see the same warnings name it the same way."""
+    seen: dict[str, ConsoleError] = {}
+    pages_of: dict[str, list[str]] = defaultdict(list)
     for page in pages:
-        warnings = list({w.text: w for w in page.console_warnings}.values())
-        if not warnings:
-            continue
+        for warning in page.console_warnings:
+            seen.setdefault(warning.text, warning)
+            if page.url not in pages_of[warning.text]:
+                pages_of[warning.text].append(page.url)
+    groups: dict[tuple[str, ...], list[ConsoleError]] = defaultdict(list)
+    for text, warning in seen.items():
+        groups[tuple(pages_of[text])].append(warning)
+    bugs = []
+    for urls, warnings in groups.items():
+        first = _short(warnings[0].text, 80)
+        title = (
+            f"Console warning: {first}"
+            if len(warnings) == 1
+            else f"Console warnings: {first} (and {len(warnings) - 1} more)"
+        )
         listed = "; ".join(_short(w.text, 120) for w in warnings[:10])
         more = f" (and {len(warnings) - 10} more)" if len(warnings) > 10 else ""
+        where = _path(urls[0]) if len(urls) == 1 else f"{len(urls)} pages"
         bugs.append(
             _deterministic(
-                title=f"Console warnings on {_path(page.url)}",
+                title=title,
                 severity="low",
                 category="console-warning",
-                page_url=page.url,
+                page_url=urls[0],
                 expected="The page runs without console warnings.",
-                actual=f"{len(warnings)} console.warn message(s): {listed}{more}",
-                repro_steps=[f"Open {page.url}", "Open the browser's developer console"],
+                actual=f"{len(warnings)} console.warn message(s) on {where}: {listed}{more}",
+                repro_steps=[f"Open {urls[0]}", "Open the browser's developer console"],
                 evidence={
                     "check": "console-warnings",
                     "console_warnings": [w.model_dump() for w in warnings],
-                    "pages": [page.url],
+                    "pages": list(urls),
                 },
             )
         )
