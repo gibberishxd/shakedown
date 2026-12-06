@@ -55,3 +55,13 @@ Format: the question, the choice made, and why. Newest last.
    `apps/realworld/results.jsonl` is marked as such in `docs/REAL_WORLD.md`. A one-line fix would
    be `if bug.status == "candidate": return "candidate", None`.
 
+
+## Run 10 (2026-12-05, the owner away)
+
+10. **Does decision 4 (tap targets at 24 px) change the layout check?** The check flags targets
+    under 44 px on small screens (D105, WCAG AAA). Choice: yes, it flags under 24 px (WCAG 2.2 AA,
+    2.5.8, with its spacing exception) as part of benchmark v3, test first. A best-practice note
+    for 24–44 px isn't added: the owner said "at most", and a note nobody acts on is noise.
+11. **R1 (search with a trailing space finds nothing) in benchmark v3.** The owner's list of fixes
+    names C1–C5, B3 and B8 but not R1, which the review also recommended as a real bug.
+    Choice: fixed in both builds too, since decision 1 accepts every recommendation.

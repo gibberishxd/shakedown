@@ -99,15 +99,21 @@ for deep mode (the owner's go-ahead); every PR explains itself in plain language
 aren't the owner's to answer go to [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) with the
 choice made. Paid or real evaluation runs always need the owner's OK first.
 
-## Current phase
-**Run 9 in progress (2026-11-24): deep mode** (see above). Before that, paused since 2026-11-17.
-Demo v1 and runs 2–8 are all merged into `main` (run 8: PR #13), and so is the real-world model
-comparison (PR #15, 2026-11-18). The license is FSL-1.1-ALv2 since PR #10; versions up to
-commit 5faa299 were MIT. The normal "How to work with me" rules apply. Haiku 5.5 is the default
-agent (D91, D92); on the real bugs Sonnet 5.5 (0 of 12) and Opus 5.5 (0 of 1) did no better than
-Haiku (0 of 18), so the default stays (D104).
+## Run 10 (branch per feature, 2026-12-05)
+The owner's decisions after run 9 are D122 in `docs/DECISIONS.md` (deep review accepted, matcher
+rules a–c, bug 3's 404 page, tap targets at WCAG AA 24 px, B4 and B6 deliberate). Steps: open
+questions 7–9, the matcher rules and a re-score, demo shop benchmark v3, evaluation runs on the
+owner's Claude login (never the API key), then passive API checks (`docs/RUN_PLAN_10.md`).
+Questions go to `docs/OPEN_QUESTIONS.md` with the choice made; each feature is its own PR, not
+merged by the agent.
 
-**Next, when the owner resumes:** study the real-world runs where the agent reached a real bug
-and didn't report it (`docs/REAL_WORLD.md`: "What happened, run by run" and "Stronger models")
-before changing the agent. The blind spots are the same for every model. Other open items are
-under "Needs me" in `docs/PROGRESS.md`.
+## Current phase
+**Run 10 in progress (2026-12-05).** The product is called **Shakedown** (PR #36). Principle
+D111, quality first: find as many real, verified bugs as possible; cost optimisation only where
+quality stays the same. Demo v1 and runs 2–9 are all merged into `main` (run 9, deep mode: PRs
+#26–#34 on 2026-11-29). The license is FSL-1.1-ALv2 since PR #10; versions up to commit 5faa299
+were MIT. Deep mode (Sonnet 5.5 through the Agent SDK) recognised the real-world bug in 2 of 2
+runs where the loop found 0 of 18; on the demo shop it reached recall 85% (benchmark v2). Haiku
+5.5 stays the default agent of the loop (D91, D92, D104).
+
+**Next, when the owner resumes:** the run 10 PRs and "Needs me" in `docs/PROGRESS.md`.
