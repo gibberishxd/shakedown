@@ -3,7 +3,9 @@ import { Link, useParams } from "react-router";
 import { usePageTitle } from "../App";
 import {
   clearError,
+  loadBookings,
   nights,
+  nightsLabel,
   openWindow,
   saveBooking,
   stayTotal,
@@ -16,6 +18,17 @@ import { bug } from "../bugs";
 import { formatMoney, ROOMS } from "../rooms";
 
 const EMPTY: BookingForm = { guest: "", email: "", checkIn: "", checkOut: "" };
+const FIELDS: [keyof BookingForm, string][] = [
+  ["guest", "guest"],
+  ["email", "email"],
+  ["checkIn", "check-in"],
+  ["checkOut", "check-out"],
+];
+
+/** v4 (H2): a field with an error says so and points at its message. */
+function describedBy(id: string, error?: string) {
+  return error ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {};
+}
 
 export function RoomPage() {
   const { id } = useParams();
@@ -27,6 +40,9 @@ export function RoomPage() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [booked, setBooked] = useState(false);
   const saving = useRef(false);
+  // v4 (H5): bookings made from this visit. The overlap check leaves them out, so a double click
+  // is still planted bug 5 (two bookings), while another visit can't book the same nights.
+  const madeHere = useRef(new Set<string>());
 
   useEffect(() => {
     fetch("/api/availability?room=" + id)
@@ -51,11 +67,19 @@ export function RoomPage() {
     event.preventDefault();
     // Bug 5: no guard against a second submit while the first is being saved.
     if (!bug(5) && saving.current) return;
-    const found = validate(form, { open });
+    const taken = loadBookings().filter((b) => b.roomId === room!.id && !madeHere.current.has(b.id));
+    const found = validate(form, { open, taken });
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    // v4 (H2): focus moves to the first field with an error, so it is announced with its message.
+    const first = FIELDS.find(([field]) => found[field]);
+    if (first) {
+      document.getElementById(first[1])?.focus();
+      return;
+    }
     saving.current = true;
-    saveBooking({ id: crypto.randomUUID(), roomId: room!.id, ...form, total });
+    const id = crypto.randomUUID();
+    madeHere.current.add(id);
+    saveBooking({ id, roomId: room!.id, ...form, total });
     setBooked(true);
   }
 
@@ -73,16 +97,40 @@ export function RoomPage() {
       <form className="form" onSubmit={submit} noValidate>
         <h2>Book this room</h2>
         <Field label="Guest name" id="guest" error={errors.guest}>
-          <input id="guest" value={form.guest} onChange={set("guest")} />
+          <input
+            id="guest"
+            maxLength={100}
+            value={form.guest}
+            onChange={set("guest")}
+            {...describedBy("guest", errors.guest)}
+          />
         </Field>
         <Field label="Email" id="email" error={errors.email}>
-          <input id="email" type="email" value={form.email} onChange={set("email")} />
+          <input
+            id="email"
+            type="email"
+            value={form.email}
+            onChange={set("email")}
+            {...describedBy("email", errors.email)}
+          />
         </Field>
         <Field label="Check-in" id="check-in" error={errors.checkIn}>
-          <input id="check-in" type="date" value={form.checkIn} onChange={set("checkIn")} />
+          <input
+            id="check-in"
+            type="date"
+            value={form.checkIn}
+            onChange={set("checkIn")}
+            {...describedBy("check-in", errors.checkIn)}
+          />
         </Field>
         <Field label="Check-out" id="check-out" error={errors.checkOut}>
-          <input id="check-out" type="date" value={form.checkOut} onChange={set("checkOut")} />
+          <input
+            id="check-out"
+            type="date"
+            value={form.checkOut}
+            onChange={set("checkOut")}
+            {...describedBy("check-out", errors.checkOut)}
+          />
         </Field>
         {bug(2) ? (
           // Bug 2: the caption isn't connected to the input, so the field has no name.
@@ -97,7 +145,7 @@ export function RoomPage() {
         )}
 
         <p className="summary">
-          {Math.max(nightCount, 0)} nights × {formatMoney(room.rate)}
+          {nightsLabel(Math.max(nightCount, 0))} × {formatMoney(room.rate)}
           <br />
           Total: <strong data-testid="total">{formatMoney(total)}</strong>
         </p>
@@ -119,7 +167,11 @@ function Field(props: { label: string; id: string; error?: string; children: Rea
     <div className="field">
       <label htmlFor={props.id}>{props.label}</label>
       {props.children}
-      {props.error && <p className="field-error">{props.error}</p>}
+      {props.error && (
+        <p className="field-error" id={`${props.id}-error`}>
+          {props.error}
+        </p>
+      )}
     </div>
   );
 }
