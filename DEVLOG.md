@@ -143,3 +143,13 @@ Benchmark scores go here too, once Phase 2 exists.
 - Learned: the judge's rule b is generous (2 loose matches in the re-score, both caught by hand);
   a test that reads `git show` passes locally and fails in CI's shallow clone; one warning per page
   can mean one problem 49 times; a protocol-relative URL fails over plain-http localhost.
+
+## 2026-12-06 (after run 10, the owner's "do everything"; PRs #48–#51)
+- Merged run 10 (#37–#47). Rule b tightened ("the same kind of problem elsewhere is not the same
+  cause; name the fix") and every result re-scored: the real-world loose match is gone, the
+  holdout's guest-name one isn't, so rule-b matches stay hand-checked.
+- Console warnings are one finding per problem, not per page (IT-4: 49 → 1). Benchmark v4: the
+  shop's N1 and L1 and the holdout's H1–H6 fixed in both builds; both clean builds crawl with 0
+  findings. README results brought up to date (deep mode first, with its wide intervals).
+- Learned: a tightened prompt fixes the case it was written for, not every case like it; a
+  README that stops at an old run undersells the product more than any bad number.

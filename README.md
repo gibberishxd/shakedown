@@ -5,25 +5,32 @@
 **An AI QA tester for web apps that measures its own accuracy.** Paste a URL and an AI agent
 explores the app like a manual tester: it clicks through flows, tries invalid input, checks totals
 and layouts, and reports bugs with steps, expected vs. actual, screenshots and console/network
-evidence. Every report is replayed before you see it. Any model plugs in (Claude, a local Ollama
-model, an OpenAI-compatible API), and a benchmark with planted bugs, a holdout app and real bugs
-from open-source projects says how far to trust it. Next.js, Python, Playwright, Postgres.
+evidence. Every report is replayed before you see it. Two engines: **deep mode**, built for
+quality (a strong model that maps the app, writes a test plan, measures and re-checks before
+it reports), and a fast, low-cost **loop** that runs on any model (Claude, a local Ollama model,
+an OpenAI-compatible API). A benchmark with planted bugs, a holdout app and real bugs from
+open-source projects says how far to trust each. Next.js, Python, Playwright, Postgres.
 
-**Status: paused research project (2026-11-17).** Nothing is in progress; the open problem is
-below.
+**Status: active (2026-12-06).** Deep mode and passive API checks are built and measured; the
+demo apps' remaining real bugs are fixed as benchmark v4, not measured yet.
 
 ### Key results
 
-| Benchmark | Claude Haiku 5.5 (default agent) | Claude Sonnet 5.5 |
+| Benchmark | **Deep mode** (Claude Sonnet 5.5) | Loop (Claude Haiku 5.5, low cost) |
 |---|---|---|
-| Demo shop, planted bugs that need judgement (recall, 95% interval) | 40% (30–52%), 8 runs | 48% (31–66%), 3 runs |
-| Holdout app, never used for tuning | 62% (45–77%), 8 runs | 50% (22–78%), 2 runs |
-| Real reported bugs in IT-Tools and react-admin (run locally) | **0 of 18 runs (0–18%)**; reached the bug in 6 and didn't report it | **0 of 12 runs (0–24%)**; reached it in 2 ($0.18 a run charged, real API). Opus 5.5: 0 of 1 ($0.78) |
-| Cost per benchmark run | **$0.016 charged** (real Claude API) | est. $1.4–1.7 (CLI, list-price estimate) |
+| Demo shop, planted bugs that need judgement (recall, 95% interval) | **78% (45–94%)**; 85% of all planted bugs | 39% (20–61%); 58% of all |
+| Holdout app, never used for tuning | **100% (51–100%)**; 6 of 6 planted bugs | 62% (45–77%); 75% of all |
+| Real bugs that users reported in IT-Tools and react-admin (run locally, no hint) | **5 of 6 bugs recognised** (44–97%) | 1 of 6 bugs (IT-1), in 3 of 18 runs |
+| Precision on the shop (verified reports that are planted bugs) | 82%; the other 3: a real unplanted bug (fixed in v4), deliberate demo behaviour, an injection test | 100% |
+| Cost per run | est. $0.83–1.29 on the demo apps, $1.1–4.1 on real apps (list price; $0 on a Claude login) | **$0.016 charged** (real Claude API) |
 
-On the demos the differences between Claude setups are within noise; on real bugs exploration
-doesn't work yet, and a stronger model doesn't fix it. Details: [Real-world results](#real-world-results),
-[Results at a glance](#results-at-a-glance), [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+Deep mode finds most planted bugs, every holdout bug and 5 of 6 real bugs. Under the same rules
+the loop recognises 1 of the 6 real bugs. Moving the loop to a stronger model didn't help (run 8).
+Deep mode, a harness built for quality, scores higher on every benchmark. It ran once per build
+and once per real bug, though, so its intervals are wide and still overlap the loop's; more deep
+runs would settle it. Details:
+[Real-world results](#real-world-results), [Results at a glance](#results-at-a-glance),
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 | A verified report | Watching the agent work |
 |---|---|
@@ -44,6 +51,14 @@ More in [Run it locally](#run-it-locally).
 ## Highlights
 
 **Finds bugs like a tester**
+- **Deep mode:** a strong model drives a real browser with general tools (screenshots it sees,
+  JavaScript to measure, the page's source, console and network). It maps the app, writes a test
+  plan from a QA checklist, works through it at phone, tablet and desktop sizes, and re-checks
+  each candidate before reporting. A usage limit pauses the run, and it resumes later.
+- **Passive API checks:** while a run clicks through the app, its own API calls are watched for
+  slow endpoints, stack traces, raw database errors, secrets, other users' emails and CORS
+  failures. The model also sees what the API answered, so a page that contradicts its data is a
+  candidate.
 - Free deterministic checks first (console errors, failed requests, broken links, WCAG A/AA and
   best-practice rules via axe-core, layout at the run's screen size, sharing metadata), then an agent that follows a QA charter: boundary values, invalid input,
   arithmetic, doing things twice, sessions, small screens, list → detail pages.
@@ -95,6 +110,9 @@ whatever the model). The holdout app is never used to tune the agent. Full histo
 
 | Setup | Shop: judgement-only / all bugs | Holdout: judgement-only / all bugs | False alarms per clean run |
 |---|---|---|---|
+| **Deep mode, Claude Sonnet 5.5** (run 10, benchmark v3, 1 run per build; est. $1.29 shop, $0.83 holdout a run) | **78% (45–94%) / 85%** | **100% (51–100%) / 100%** | 3.0 shop (deliberate demo behaviour), 6.0 holdout (real unplanted defects, fixed in v4) |
+| Loop, Claude Haiku 5.5 (run 10, benchmark v3, 2 shop runs; est. $0.11 a run) | 39% (20–61%) / 58% | the holdout didn't change in v3: see run 8 below | 2.0 shop (1 deliberate, 1 minor real) |
+| Deep mode, Claude Sonnet 5.5 (run 9, benchmark v2) | 78% / 85% | not run | 6.0 shop (real unplanted behaviour, fixed in v3) |
 | **Claude Haiku 5.5 agent, 8 runs per app** (run 8, benchmark v2, the default; est. ~$0.10 a run via CLI) | **40% (30–52%)** / 59% | **62% (45–77%)** / 75% | 2.0 shop (real behaviour), 0 holdout |
 | Claude Haiku 5.5 agent through the **Claude API** (run 8; **$0.016 a run, charged**) | 33% (19–52%) / 54% | 62% (31–86%) / 75% | 0 shop, 1.0 holdout |
 | Claude Sonnet 5.5 agent, benchmark v2 + critical flows (run 7; est. $1.4–1.7 a run) | **48% / 64%** | 50% / 67% | 2.0 shop (real behaviour), 0 holdout |
@@ -108,13 +126,21 @@ whatever the model). The holdout app is never used to tune the agent. Full histo
 | Gemma 4 12B + qwen3 14B reviewer (local, 16 GB laptop) | 19% / 44% | 0% / 33% | 0 |
 | Gemma 4 12B alone (local) | 7% / 36% | 0% / 33% | 0 |
 
+Run 10's rows are **benchmark v3** (the shop's real but unplanted bugs fixed in both builds, so
+they no longer count as false alarms), scored with the owner's matcher rules (D124). Deep mode's
+false alarms on the clean builds were all checked by hand. None were invented: they are the demo
+apps' deliberate behaviour, or real defects that weren't planted (the holdout's are fixed in
+v4). Re-scoring every older result with those rules moved 6 of 27 results up and none down
+([docs/BENCHMARKS.md](docs/BENCHMARKS.md#re-score-with-the-owners-matcher-rules-run-10-2026-12-05)).
+
 Small local models reach most bug states but rarely recognise them; a reviewer on the flagged
 steps helps on the shop, and the holdout shows how far that generalises. Every run but the API row
 cost $0: local models, or a Claude subscription through the CLI.
 
-Brackets are 95% intervals (Wilson, over bug×run slots; run 8). With 8 runs per app Haiku's numbers
-are shop 40% (30–52%) and holdout 62% (45–77%). **Every difference between Claude setups in this
-table is within noise**, Sonnet vs. Haiku included (Sonnet's 48% shop is 31–66%); the gap between
+Brackets are 95% intervals (Wilson, over bug×run slots; since run 8). With 8 runs per app Haiku's numbers
+are shop 40% (30–52%) and holdout 62% (45–77%). **Every difference between the loop's Claude
+setups is within noise**, Sonnet vs. Haiku included (Sonnet's 48% shop is 31–66%). Deep mode is
+ahead of every loop row, but with one run per build its intervals still overlap theirs. The gap between
 Claude and the local Gemma model is not (shop 7% is 2–23%, holdout 0% is 0–32%). Details:
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md#noise-which-differences-are-real-run-8-n3).
 
@@ -135,8 +161,27 @@ runs per setup): see [docs/DECISIONS.md](docs/DECISIONS.md) (D91) and
 Planted bugs only go so far, so run 8 pointed the agent at **real bugs that users reported in real
 open-source apps** ([IT-Tools](https://github.com/CorentinTh/it-tools) and
 [react-admin](https://github.com/marmelab/react-admin)'s demo, run locally at the commit before
-each fix; method and answer key in [`docs/REAL_WORLD.md`](docs/REAL_WORLD.md)). Haiku 5.5, 40
-steps, starting on the feature's page with no hint of the bug:
+each fix; method and answer key in [`docs/REAL_WORLD.md`](docs/REAL_WORLD.md)). Every run starts
+on the feature's page with no hint of the bug, and every outcome is checked by hand.
+
+**Deep mode (runs 9 and 10): recognised 5 of the 6 bugs** (95% interval 44–97%), one run per bug,
+Sonnet 5.5, est. $1.1–4.1 a run ($0 charged on a Claude login).
+
+| Bug | Deep mode | The loop (Haiku, Sonnet, Opus; 31 runs) |
+|---|---|---|
+| IT-1 Roman numerals accept invalid numerals | **found** | found (3 of 18 Haiku runs, 1 of 12 Sonnet, 1 of 1 Opus) |
+| IT-2 IPv4 input can't be edited | **found**: names the `readonly` attribute | reached, not reported |
+| IT-4 the favorite button on a tool page stores nothing | **found**: names the stored `null` | never |
+| IT-5 a lower-case OTP secret is rejected | **found** | reached, not reported |
+| RA-1 "clear all filters" empties the orders list | recognised weakly, through a console error the fix removes | never |
+| RA-2 prev/next position wrong after paging | not found (never paged and then opened a record) | never |
+
+Its other 15 verified reports in these apps were **all real defects** at the tested commit
+(layout at 390 and 768 px, data loss in the case converter, focus order, typos).
+
+**The loop (run 8):** 40 steps per run. The table below is how it was scored at the time
+(strictly). Under the owner's matcher rules (run 10), the `ABC` → NaN reports count as IT-1,
+because one fix solves both. That makes it 3 of 18 Haiku runs, all on IT-1:
 
 | | Runs | Real bug found | Reached the bug, didn't report it |
 |---|---|---|---|
@@ -144,8 +189,8 @@ steps, starting on the feature's page with no hint of the bug:
 | react-admin demo (2 bugs) | 6 | 0 | 0 |
 | **Total** | **18** | **0 (95% interval 0–18%)** | **6** |
 
-Against 40% and 62% on our own demo apps, this is the honest result: **exploration doesn't yet
-find real bugs.** In a third of the runs the agent got to the bug and didn't report it: it typed
+Against 40% and 62% on our own demo apps, this was run 8's honest result: **the loop's
+exploration doesn't find real bugs**, and that is why deep mode exists. In a third of the runs the agent got to the bug and didn't report it: it typed
 `IIII`, saw `4` and noted it "should be rejected"; it took a read-only input for its own tool
 failing; it trusted the app's wrong error message. On react-admin it never did the trigger. That
 "reached but not reported" gap is the main open problem.
@@ -184,11 +229,14 @@ flowchart LR
    service.
 2. **The worker** claims the run with `SELECT … FOR UPDATE SKIP LOCKED` and:
    - **crawls** same-origin pages and runs **deterministic checks** on each: console errors and
-     uncaught exceptions, console warnings (one low finding per page), failed and 4xx/5xx requests, broken links, axe-core WCAG A/AA and
+     uncaught exceptions, console warnings (one low finding per problem, listing its pages), the app's own API calls (slow endpoints, stack traces, secrets, CORS), failed and 4xx/5xx requests, broken links, axe-core WCAG A/AA and
      best-practice rules, slow loads, a screenshot, and a **layout check** at the run's screen
      size (a page wider than the screen, crowded tap targets under 24×24 px below 768 px wide (WCAG AA), text
      under 12 px outside code), and a **meta check** (Open Graph tags with a real, loading
      og:image, twitter:card, canonical link, favicon, apple-touch-icon);
+   - in **deep mode**, hands the browser to a strong model through the Claude Agent SDK, locked
+     down to our tools: map → plan → execute at three viewports → review, with the harness
+     gating each phase, measuring every report itself and saving coverage after every call;
    - in **interactive** mode, runs the **agent loop**: observe (numbered interactive elements,
      page text as untrusted data, a screenshot only when needed) → the model picks exactly one
      tool → the worker checks it against the safety rules → runs it → logs it;
