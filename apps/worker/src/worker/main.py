@@ -679,8 +679,11 @@ def rescore_all(
     sessions = make_session_factory(make_engine(settings, admin=True))
     report: dict = {"judge": judge_name(judge), "rescore_commit": git_commit(), "results": []}
     if resume and out.exists():  # a run cut short (the database went away): keep what it did
-        report["results"] = json.loads(out.read_text(encoding="utf-8")).get("results", [])
+        earlier = json.loads(out.read_text(encoding="utf-8"))
+        report["results"] = earlier.get("results", [])
+        report["realworld"] = earlier.get("realworld", [])
     done = {r["result"] for r in report["results"]}
+    done_rows = {(r["bug"], r["runs"][0]["run"]) for r in report.get("realworld", []) if r["runs"]}
 
     def save() -> None:
         out.write_text(json.dumps(report, indent=1, default=str) + "\n", encoding="utf-8")
@@ -703,8 +706,10 @@ def rescore_all(
             report["extra"].append({"label": label, "commit": commit, "after": scores})
             save()
         bugs = realworld_bugs()
-        report["realworld"] = []
+        report["realworld"] = report.get("realworld", [])
         for row in realworld_rows():
+            if row["runs"] and (row["bug"], row["runs"][0]["run"]) in done_rows:
+                continue
             log.info("rescoring real-world %s (%s)", row["bug"], row["date"][:10])
             report["realworld"].append(rescore_realworld_row(session, judge, row, bugs))
             save()
