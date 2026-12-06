@@ -1896,3 +1896,21 @@ The owner decided the open items from run 9 (`docs/DEEP_REVIEW_RUN9.md`, `docs/O
 - **Tradeoffs:** a real phone user still finds a 30 px target fiddly; that's a design judgement the
   agent can still raise from a screenshot, not a deterministic finding.
 
+## D127. Passive API checks: one capture layer for every engine (2026-12-06, run 10, step 6)
+- **Context:** ROADMAP item 10. A UI run already sees every request the app makes; checking them
+  costs no steps and no model calls (`docs/RUN_PLAN_10.md`).
+- **Decision:** `browser.listen` takes an optional `api` list and `api_watch.watch_api` fills it
+  with an `ApiCall` per finished same-site `fetch`, `xhr` or `document` request (method, URL,
+  status, duration from Playwright's request timing, content type, body problems, and a short JSON
+  excerpt for the model). The crawl, the loop and deep mode file the calls per page next to their
+  console errors (`PageResult.api_calls`), so the three see the same traffic. Bodies are read once
+  (text-like types, at most 256 KB), scanned and dropped; only redacted snippets and counts are
+  kept, and a JSON excerpt leaves out keys that look sensitive. JSON string values are scanned
+  decoded, because a stack trace usually arrives inside an `"error"` string.
+- **Alternatives:** a HAR recording per run (the whole traffic, bodies included: too much to keep
+  and full of user data); capturing in the safety proxy (it sees bytes, not the browser's notion
+  of resource type or timing, and HTTPS is tunnelled); third-party calls too (their slowness and
+  errors aren't the app's API).
+- **Tradeoffs:** "same-site" is the page's origin (and its https upgrade), so an API on another
+  subdomain (`api.example.com`) isn't watched yet. Reading a body costs a round trip per call.
+

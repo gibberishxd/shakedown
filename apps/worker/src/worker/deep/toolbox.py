@@ -36,7 +36,7 @@ from worker.browser import from_extension, listen, parse_viewport, run_axe, wait
 from worker.keyboard_probe import opened_by, probe, snapshot
 from worker.layout import check_layout
 from worker.meta import check_meta
-from worker.report import ConsoleError, FailedRequest, PageResult
+from worker.report import ApiCall, ConsoleError, FailedRequest, PageResult
 from worker.safety.actions import check_mode
 from worker.safety.network import NetworkGuard
 from worker.safety.secrets import redact
@@ -226,6 +226,7 @@ class Toolbox:
         self._errors: list[ConsoleError] = []
         self._failed: list[FailedRequest] = []
         self._warnings: list[ConsoleError] = []
+        self._api: list[ApiCall] = []  # run 10: same-site API calls, filed like the errors
         self._handlers = {
             "navigate": self._navigate,
             "click": self._click,
@@ -274,7 +275,7 @@ class Toolbox:
         self.page.on("request", self._on_request)
         self.page.on("response", self._on_response)
         self.page.on("requestfailed", self._on_request_failed)
-        listen(self.page, self._errors, self._failed, self._warnings)
+        listen(self.page, self._errors, self._failed, self._warnings, self._api)
         self.page.route("**/*", self._route)
 
     # --- the one entry point -------------------------------------------------------------------
@@ -319,10 +320,11 @@ class Toolbox:
         return result
 
     def _file_errors(self, url: str) -> None:
-        if self._errors or self._failed or self._warnings:
+        if self._errors or self._failed or self._warnings or self._api:
             page = self.pages.setdefault(url, PageResult(url=url, status=200))
             page.console_errors += self._errors
             page.failed_requests += self._failed
+            page.api_calls += self._api
             known = {w.text for w in page.console_warnings}
             page.console_warnings += [w for w in self._warnings if w.text not in known]
         self._drop_errors()
@@ -330,6 +332,7 @@ class Toolbox:
     def _drop_errors(self) -> None:
         self._errors.clear()
         self._failed.clear()
+        self._api.clear()
         self._warnings.clear()  # listen() de-duplicates against this list, so per call
 
     def _with_mark(self, text: str) -> str:

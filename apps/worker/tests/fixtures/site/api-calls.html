@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>API calls</title></head>
+<body>
+<main>
+  <h1>Orders</h1>
+  <p id="out">loading</p>
+  <script>
+    Promise.all([fetch('/api/orders.json').then(r => r.json()), fetch('/api/broken.json')])
+      .then(([data]) => { document.getElementById('out').textContent = data.count + ' order'; });
+  </script>
+</main>
+</body>
+</html>

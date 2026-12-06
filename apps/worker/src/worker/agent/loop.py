@@ -38,7 +38,7 @@ from worker.keyboard_probe import Opened, opened_by, snapshot
 from worker.llm import LLMClient, ModelTimeout, ToolCall, Usage, UsageLimitReached
 from worker.login import LoginConfig, SignInResult, on_login_page
 from worker.page_state import WATCH_JS, visible_now, wait_for_animations
-from worker.report import BugReport, ConsoleError, FailedRequest, PageResult
+from worker.report import ApiCall, BugReport, ConsoleError, FailedRequest, PageResult
 from worker.safety.actions import check_mode
 from worker.safety.network import NetworkGuard
 from worker.safety.secrets import redact
@@ -154,6 +154,7 @@ class AgentRun:
         self._console: list[ConsoleError] = []
         self._failed: list[FailedRequest] = []
         self._warnings: list[ConsoleError] = []  # evidence only: not shown to the model
+        self._api: list[ApiCall] = []  # run 10: same-site API calls, filed per page
         self._want_screenshot = True
         self._seen_urls: set[str] = set()
         self._shown_specs: list[RetrievedChunk] = []  # the requirements in the last observation
@@ -163,7 +164,7 @@ class AgentRun:
         self._lists = ListTracker()  # list pages and whether an item of each was opened
         self._lists.seed(config.known_lists or {})
         page.set_viewport_size(viewport_size(self._viewport))
-        listen(page, self._console, self._failed, self._warnings)
+        listen(page, self._console, self._failed, self._warnings, self._api)
         self._requests: list[Request] = []  # every request the page sends, in order
         page.on("request", self._on_request)
         page.on("response", self._on_response)
@@ -958,14 +959,16 @@ class AgentRun:
         warnings are kept as page evidence (they become findings) but not shown to the model."""
         events = [f"{e.kind} error: {e.text[:200]}" for e in self._console]
         events += [f"network: {r.method} {r.url} → {r.status or r.failure}" for r in self._failed]
-        if self._console or self._failed or self._warnings:
+        if self._console or self._failed or self._warnings or self._api:
             page = self.result.pages.setdefault(url, PageResult(url=url, status=200))
             page.console_errors += self._console
             page.failed_requests += self._failed
+            page.api_calls += self._api
             known = {w.text for w in page.console_warnings}
             page.console_warnings += [w for w in self._warnings if w.text not in known]
         self._console.clear()
         self._failed.clear()
+        self._api.clear()
         self._warnings.clear()  # listen() de-duplicates against this list, so per step
         return events
 

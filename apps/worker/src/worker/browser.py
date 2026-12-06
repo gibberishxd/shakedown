@@ -21,7 +21,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from worker.layout import check_layout
 from worker.meta import check_meta
-from worker.report import A11yViolation, ConsoleError, FailedRequest, PageResult
+from worker.report import A11yViolation, ApiCall, ConsoleError, FailedRequest, PageResult
 from worker.safety.secrets import redact
 
 NAVIGATION_TIMEOUT_MS = 15_000
@@ -98,7 +98,8 @@ def visit_page(
     console: list[ConsoleError] = []
     failed: list[FailedRequest] = []
     warnings: list[ConsoleError] = []
-    listen(page, console, failed, warnings)
+    api: list[ApiCall] = []
+    listen(page, console, failed, warnings, api)
     try:
         started = time.monotonic()
         try:
@@ -118,6 +119,7 @@ def visit_page(
             console_warnings=warnings,
             failed_requests=[f for f in failed if f.url != response.url] if response else failed,
             soft_404=_looks_like_not_found(page),
+            api_calls=api,
         )
         if options.run_axe:
             result.a11y_violations = run_axe(page)
@@ -142,9 +144,15 @@ def listen(
     console: list[ConsoleError],
     failed: list[FailedRequest],
     warnings: list[ConsoleError] | None = None,
+    api: list[ApiCall] | None = None,
 ) -> None:
-    """Collect the page's console errors, uncaught exceptions and failed requests, and (with
-    `warnings`) its console warnings, each distinct text once."""
+    """Collect the page's console errors, uncaught exceptions and failed requests, (with
+    `warnings`) its console warnings, each distinct text once, and (with `api`, run 10) its
+    same-site API calls (worker/api_watch.py)."""
+    if api is not None:
+        from worker.api_watch import watch_api
+
+        watch_api(page, api)
 
     def on_console(message: ConsoleMessage) -> None:
         loc = message.location

@@ -286,7 +286,7 @@ Measured (owner's Claude login, $0 charged; `docs/BENCHMARKS.md`, `docs/REAL_WOR
 | 3 Matcher rules a–c, re-score | done (#41) | Rules a–c in the judge's prompt, bug 3's 404 page matched without a judge (D124). 21 of 27 saved results keep their scores, 6 move up (deep mode's precision 62% → 71%); real world, hand-checked: the loop 3 of 18 (Haiku), 1 of 12 (Sonnet), 1 of 1 (Opus) instead of none. Two loose rule-b matches rejected by hand (OPEN_QUESTIONS 15) |
 | 4 Demo shop benchmark v3 | done (PR below) | C1/B5, C2, R1, C3, C4, C5, B8, B3 fixed in both builds; `verify-bugs` 57 passed (13 planted bugs unchanged); passive scan of the clean shop: 0 findings (D125) |
 | 5 Evaluation runs (owner's login) | done (#44) | Shop v3: deep mode recall 85%, AI-only 78%, precision 82%, 3.0 clean reports (all deliberate); the loop 58% / 39% / 100% / 2.0. Holdout, deep mode: 100% / 100% (4/4), precision 79%, 6.0 clean reports (all real holdout defects). Real world, deep mode: **recognised 5 of 6** (RA-1 weakly, through a console error; RA-2 never reached). Private target A: `results-deep` already existed, skipped. Two pauses on the five-hour limit, both resumed. Hand check: `docs/DEEP_REVIEW_RUN10.md` |
-| 6 Passive API checks | todo | |
+| 6 Passive API checks | in progress | Plan: `docs/RUN_PLAN_10.md`. PR 1 (`api-capture`): the capture layer for all engines (D127) |
 
 ## Needs me
 0. **Run 9, deep mode: decided by the owner on 2026-12-05 (D122).** The deep review's

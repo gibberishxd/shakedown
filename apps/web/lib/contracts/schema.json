@@ -185,6 +185,86 @@
         "title": "A11yViolation",
         "type": "object"
       },
+      "ApiCall": {
+        "description": "A same-site fetch, xhr or document request the page made, and what its response showed\n(run 10, passive API checks: worker/api_watch.py). The body itself is never kept.",
+        "properties": {
+          "content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Content Type"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Duration Ms"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Excerpt"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "resource_type": {
+            "title": "Resource Type",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "method",
+          "resource_type"
+        ],
+        "title": "ApiCall",
+        "type": "object"
+      },
       "BrokenLink": {
         "description": "A same-origin link whose target returned 4xx/5xx or could not be loaded.",
         "properties": {
@@ -524,6 +604,13 @@
               "$ref": "#/$defs/A11yViolation"
             },
             "title": "A11Y Violations",
+            "type": "array"
+          },
+          "api_calls": {
+            "items": {
+              "$ref": "#/$defs/ApiCall"
+            },
+            "title": "Api Calls",
             "type": "array"
           },
           "blocked_requests": {
