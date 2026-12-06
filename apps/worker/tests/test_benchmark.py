@@ -426,11 +426,11 @@ def test_a_claude_cli_benchmark_refuses_a_bare_alias():
 def test_scores_carry_the_benchmark_version_and_print_it(capsys):
     from worker.benchmark import BENCHMARK_VERSION, print_scores
 
-    assert BENCHMARK_VERSION == "v3"  # run 10: the shop's unplanted bugs fixed
+    assert BENCHMARK_VERSION == "v4"  # after run 10: shop N1, L1 and the holdout's H1-H6
     scores = score({"a": [decision("a", 1)]}, {}, PLANTED, [], [], "fake", "m", "abc")
-    assert scores.benchmark_version == "v3"
+    assert scores.benchmark_version == "v4"
     print_scores(scores)
-    assert "benchmark v3" in capsys.readouterr().out.lower()
+    assert "benchmark v4" in capsys.readouterr().out.lower()
 
 
 # Run 8, N3: confidence intervals on recall.
