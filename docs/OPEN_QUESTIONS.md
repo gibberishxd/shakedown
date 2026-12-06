@@ -99,6 +99,9 @@ Format: the question, the choice made, and why. Newest last.
     for later: add "the same kind of problem on a different element is not the same cause" to
     rule b, and measure it with a re-score.
     **Done (D130):** rule b says so, the judge names the fix, and every result was re-scored.
+    Result: the IT-5 case is fixed, the holdout's guest-name case isn't (the judge names a generic
+    fix). Left as is: rule-b matches stay hand-checked. A next step, if wanted: a stronger judge
+    for rule-b decisions only (the pinned judge stays for the rest, so results stay comparable).
 
 16. **Console warnings are one finding per page.** In IT-4's deep run, the same missing-translation
     warnings came back as 49 findings, one per page visited (errors are already grouped across
