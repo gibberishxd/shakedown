@@ -37,6 +37,8 @@ A release is the same command with new images: migrations run before any new cod
 | `DEV_MODE` | web, worker | **false in production.** True allows the local demo shops on private addresses and the local claude-cli provider. |
 | `WORKERS` | compose | Number of worker containers. |
 | `MAX_RUN_SECONDS`, `MAX_STEPS`, `MAX_RUN_COST_USD` | worker | Hard limits per run (API callers can only lower them). |
+| `DEEP_AUTH` | worker | **`api` in production**: deep runs use the workspace's Anthropic key, or the worker's `ANTHROPIC_API_KEY` when it has none. `cli` (this machine's Claude login) is for the owner's local evaluation only and needs `DEV_MODE=true`. |
+| `DEEP_MODEL`, `DEEP_EFFORT`, `DEEP_MAX_STEPS`, `DEEP_MAX_SECONDS` | worker | Deep mode's defaults: Sonnet 5.5 (Opus 5.5 per run), effort `high`, 400 steps, 60 minutes. A workspace can set its own limits and a run can only lower them; there is no cost cap (quality first, D111). |
 
 GitHub/email sign-in providers are configured as in the README (`AUTH_GITHUB_*`, `EMAIL_*`).
 

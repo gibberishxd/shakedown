@@ -72,8 +72,9 @@ export default async function BenchmarkPage() {
           </h2>
           <p className="text-sm text-muted-foreground">
             Bring any model, and see how it performs here before you trust it. One row per model and benchmark
-            version (its newest result), newest benchmark first, then ranked by AI-only recall. Benchmark v2 (run 7)
-            fixed four unplanted behaviours of the demo apps, so v1 and v2 scores aren&apos;t directly comparable.
+            version (its newest result), newest benchmark first, then ranked by AI-only recall. Each new version
+            fixed real but unplanted bugs of the demo apps (v2 in run 7, v3 and v4 after run 9&apos;s and run
+            10&apos;s reviews), so scores of different versions aren&apos;t directly comparable.
           </p>
         </div>
         <div className="overflow-x-auto rounded-xl border">
@@ -317,7 +318,8 @@ function Intro() {
         none. <b className="font-medium text-foreground">AI-only recall</b> counts only the bugs that need
         judgement (the free deterministic checks find the others whatever the model), so it is the number
         to compare models by. <b className="font-medium text-foreground">Recall</b> is the share of all planted bugs found;{" "}
-        <b className="font-medium text-foreground">precision</b> is the share of its reports that are real;
+        <b className="font-medium text-foreground">precision</b> is the share of its reports that match a planted
+        bug (a real but unplanted bug counts against it);
         every report on the clean copy is a <b className="font-medium text-foreground">false alarm</b>.
         Reports are matched to planted bugs by page and a model judgement (the judge is shown with each
         result), and every match is listed below for spot checks. A separate holdout app, never used to

@@ -17,7 +17,7 @@ const STEPS = [
   {
     icon: ScanSearch,
     title: "The agent tests it",
-    text: "Automatic checks on every page, then an AI agent walks your flows like a QA tester.",
+    text: "Automatic checks on every page, then an AI agent walks your flows like a QA tester. Deep mode plans a full test pass and checks phone, tablet and desktop.",
   },
   {
     icon: CheckCircle2,
@@ -33,11 +33,11 @@ const FAQ = [
   },
   {
     q: "What does a run cost?",
-    a: "Automatic checks are free. The AI model reads a compact text view of each page and sees screenshots only when needed, with prompt caching. Every run has a hard cost cap (default $1.00), and cost per run is shown on every report and on the benchmark page.",
+    a: "Automatic checks are free. The standard agent reads a compact text view of each page and sees screenshots only when needed, with prompt caching, and has a hard cost cap (default $1.00). Deep mode, the most thorough pass, uses a stronger Claude model and typically costs $1–4 a run, within step and time limits. Cost per run is shown on every report and on the benchmark page.",
   },
   {
     q: "How do you know the bugs are real?",
-    a: "Automatic checks come with hard evidence: console errors, failed requests, accessibility violations. Bugs the model reports are replayed step by step in a fresh browser and dismissed if they don't reproduce. The benchmark page shows how often the agent finds planted bugs and how often it raises false alarms.",
+    a: "Automatic checks come with hard evidence: console errors, failed requests, the app's own API responses, accessibility violations. Bugs the model reports are replayed step by step in a fresh browser and dismissed if they don't reproduce. The benchmark page shows how often the agent finds planted bugs and how often it raises false alarms.",
   },
   {
     q: "Can the site I test take over the agent?",
@@ -101,13 +101,14 @@ export default async function LandingPage() {
           <h2 className="text-2xl font-semibold tracking-tight">Measured, not promised</h2>
           <p className="max-w-2xl text-muted-foreground">
             The agent is benchmarked against a demo shop with 13 planted bugs and a clean copy with
-            none. These are the latest numbers.
+            none, a holdout app it is never tuned on, and real bugs that users reported in
+            open-source apps. These are the latest demo-shop numbers.
           </p>
         </div>
         {benchmark ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Metric label="Recall" value={`${Math.round(benchmark.recall * 100)}%`} hint="planted bugs found" />
-            <Metric label="Precision" value={`${Math.round(benchmark.precision * 100)}%`} hint="reports that were real" />
+            <Metric label="Precision" value={`${Math.round(benchmark.precision * 100)}%`} hint="reports that match a planted bug" />
             <Metric label="False alarms" value={benchmark.falseAlarms.toFixed(1)} hint="per run on the clean shop" />
             <Metric label="Cost per run" value={formatCost(benchmark.avgCostUsd)} hint={`${benchmark.provider} · ${benchmark.model}`} />
           </div>
