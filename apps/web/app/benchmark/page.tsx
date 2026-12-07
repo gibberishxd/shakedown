@@ -317,7 +317,8 @@ function Intro() {
         none. <b className="font-medium text-foreground">AI-only recall</b> counts only the bugs that need
         judgement (the free deterministic checks find the others whatever the model), so it is the number
         to compare models by. <b className="font-medium text-foreground">Recall</b> is the share of all planted bugs found;{" "}
-        <b className="font-medium text-foreground">precision</b> is the share of its reports that are real;
+        <b className="font-medium text-foreground">precision</b> is the share of its reports that match a planted
+        bug (a real but unplanted bug counts against it);
         every report on the clean copy is a <b className="font-medium text-foreground">false alarm</b>.
         Reports are matched to planted bugs by page and a model judgement (the judge is shown with each
         result), and every match is listed below for spot checks. A separate holdout app, never used to

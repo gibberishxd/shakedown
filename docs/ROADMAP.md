@@ -1,6 +1,6 @@
 # Roadmap: from portfolio project to a product teams pay for
 
-Honest status after run 5 (2026-11-12). "Code" means something this repo can do by itself;
+Honest status, updated after run 10 (2026-12-07). "Code" means something this repo can do by itself;
 the last column is what code alone can't do: it needs money, people or legal work.
 
 | Phase | What it adds | Done already | Needs money, people or legal work |
@@ -10,7 +10,7 @@ the last column is what code alone can't do: it needs money, people or legal wor
 | 2. Hosted beta | A public instance a team can sign up for | Ready to deploy: images, `docker-compose.prod.yml`, `docs/DEPLOY.md` (run 4). Missing: every web query through the RLS client, email for invitations | Hosting for web, workers, Postgres and object storage (money, ~$50–200/month at beta scale); model costs per run, which decide pricing; transactional email for invites and magic links (small cost); error tracking and uptime monitoring; on-call by someone |
 | 3. Trust | Companies let it touch their staging apps and test accounts | Credentials encrypted, secrets never shown or logged, threat model (run 4); non-superuser app roles, every query under row-level security, audit log written and protected by the database (run 5) | Terms of service, privacy policy and a DPA (a lawyer); an external security review or pen test (money); backups tested by restore drills; SOC 2 Type I, then Type II (money + months, usually with a compliance platform) |
 | 4. Sellable | Plans, billing, support | Plans with limits enforced by Postgres, usage events per run (explorer and reviewer cost apart), usage and admin pages (run 5); see "Billing" below for Stripe | Pricing (owner's decision, from measured model cost per run); Stripe billing; a support channel and docs site; SSO/SAML for larger customers; a company or legal entity to sign contracts |
-| 5. Better than a manual pass | Recall high enough that a team trusts a clean report | Benchmark proves where models stand: Sonnet 38% (run 3); Gemma alone 7%, Gemma + local 14B reviewer 19% AI-only on the shop (run 5); verification measures changes, not screenshots | More planted-bug apps (other domains), larger and more varied benchmarks, model spend to measure frontier models (money), and real customer triage data to learn precision on real sites |
+| 5. Better than a manual pass | Recall high enough that a team trusts a clean report | **Deep mode** (runs 9–10): 78% of the shop's judgement bugs, 100% of the holdout's, 5 of 6 real reported bugs in IT-Tools and react-admin, with every unmatched report checked by hand. The loop with Haiku: 40% / 62% / 1 of 6. Verification measures changes, not screenshots | More deep runs to narrow the intervals (one run per build so far), more planted-bug apps (other domains) and real apps, and real customer triage data to learn precision on real sites |
 
 ## What moves the product most, in order
 1. Recall on judgement bugs (phase 5): a clean report is only worth something if it's
@@ -169,12 +169,14 @@ L = 3–6 weeks.
 - **How we measure it:** the security review passes with its findings fixed; a restore drill
   works; one pilot team uses it for a month without our help.
 
-### 9. Deep mode (being built, run 9)
+### 9. Deep mode (built in run 9, measured in runs 9 and 10)
 - **Why a customer pays:** the current loop finds few real bugs, whatever the model (D104). A
   strong model with general browser tools, a test plan and verified evidence is the bet for
   quality first (D111). See `docs/RUN_PLAN_9.md`.
+- **Result:** shop 78% AI-only, holdout 100%, real world 5 of 6 (one run per build or bug; see
+  "What moved in runs 8–10").
 
-### 10. Passive API checks during UI runs (M), after deep mode
+### 10. Passive API checks during UI runs (M): built in run 10 (D127–D129)
 - **Why a customer pays:** many bugs show in the app's own API traffic before they show on the
   screen. A UI run already sees every request; checking them costs no extra steps.
 - **What it needs:** checks on the requests a run makes anyway: 4xx and 5xx responses, slow
@@ -183,6 +185,10 @@ L = 3–6 weeks.
   count, a status).
 - **How we measure it:** planted API bugs in the demo apps, found without lowering UI recall or
   adding false alarms on the clean builds.
+- **Result:** every engine captures the app's API calls; slow endpoints, stack traces, raw
+  database errors, secrets, other users' emails and CORS failures are findings, and the model sees
+  the API's answers. No new false alarm on either clean build; the holdout's API bug went from
+  three findings to one.
 
 ### 11. Active API testing from a spec (M–L), after deep mode
 - **Why a customer pays:** teams with an API want it tested directly, not only through the UI.
@@ -237,6 +243,21 @@ benchmark; customers may put 4 or 5 first.
 - Not started: 4 (GitHub integration), 5 (issue tracker export), 7 (evaluations in CI and
   tracing), 8 (hosting). "Before building" still applies: talk to QA leads first.
 
+## What moved in runs 8–10
+- **8. The real API path and a real-world benchmark.** The first charged Claude API runs: $0.016
+  a Haiku run. Confidence intervals on every recall. Six real bugs that users reported in IT-Tools
+  and react-admin: the loop found none in 18 runs, and stronger models (Sonnet, Opus) didn't help.
+- **9. Deep mode, the answer to that.** A second engine built for quality: Sonnet 5.5 through
+  the Claude Agent SDK maps the app, plans from a QA checklist, tests at three screen sizes and
+  re-checks each candidate; the harness measures every report itself. Dashboard, API and MCP can
+  start it, and a usage limit pauses and resumes it.
+- **10. Measured and sharpened.** The owner's matcher rules and a re-score of every saved result
+  (6 of 27 up, none down). Benchmark v3 and v4 fixed the demo apps' real but unplanted bugs. Deep
+  mode on v3: shop 85% of all planted bugs (78% AI-only), holdout 100%, real world 5 of 6. Passive
+  API checks (item 10) for every engine.
+- **Still open:** measure both engines on benchmark v4, and more deep runs per app, so the
+  intervals narrow; then "Before building" (talk to QA leads) before items 4, 5, 7 and 8.
+
 ## Competitors (the owner's notes, 2026-11-17)
 
 | Product | What it does | Price |
@@ -246,9 +267,10 @@ benchmark; customers may put 4 or 5 first.
 
 Both help teams write and maintain **tests for what they already know to check**. Neither does
 autonomous exploratory bug finding. Our edge is exploration (no test cases to write) plus measured
-accuracy (a public benchmark with planted bugs, a holdout app and intervals). The honest caveat:
-the real-world benchmark (run 8, `docs/REAL_WORLD.md`) found 0 of 6 real reported bugs in 18
-runs, so exploration doesn't yet work on real bugs.
+accuracy (a public benchmark with planted bugs, a holdout app, real reported bugs and
+intervals). On real bugs the picture changed with deep mode: the loop found 0 of 6 in run 8,
+deep mode recognised 5 of 6 in runs 9 and 10 (`docs/REAL_WORLD.md`), one run per bug, so the
+interval is still wide (44–97%).
 
-**Next step when the project resumes:** study the 6 runs where the agent reached a real bug
-without reporting it, and fix that before anything else on this roadmap.
+**Next step:** measure both engines on benchmark v4 (the owner's OK first), then more deep runs
+on the real-world bugs, so that "5 of 6" rests on more than one run each.

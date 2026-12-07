@@ -153,3 +153,6 @@ Benchmark scores go here too, once Phase 2 exists.
   findings. README results brought up to date (deep mode first, with its wide intervals).
 - Learned: a tightened prompt fixes the case it was written for, not every case like it; a
   README that stops at an old run undersells the product more than any bad number.
+- Merged #48–#52 into main in order, each with CI green; nothing open.
+- Learned: git here has no GitHub login, so pushes go through the `gh` CLI's login;
+  `gh auth setup-git` would make plain `git push` work.

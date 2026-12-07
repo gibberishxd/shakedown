@@ -404,6 +404,24 @@ on the shop Sonnet triggers more (double clicks, the $NaN price every run), on t
 runs per model are inside the noise. Journeys learned once were checked by replay with no model
 call in every later run. Specs aren't measured yet (they wait for the owner's holdout specs).
 
+**Run 8.** With 8 runs per app and 95% intervals, Haiku is shop 40% (30–52%) and holdout 62%
+(45–77%), and most earlier "differences" between Claude setups were noise. The first charged API
+runs cost $0.016 each at the same recall. The real-world benchmark gave the hard lesson: the loop
+found 0 of 6 real reported bugs in 18 runs, and in 6 of them reached the bug without reporting it.
+Sonnet and Opus, tried the next day, missed the same way, so the limit was the harness, not
+the model.
+
+**Run 9.** Deep mode, a harness built for quality (a plan, measuring tools, three screen sizes, a
+review of each candidate), took the shop to 85% of all planted bugs and 78% AI-only, and
+recognised both real-world bugs it was pointed at. Its "false alarms" were mostly the shop's own
+real but unplanted bugs (`DEEP_REVIEW_RUN9.md`), which is why benchmark v3 fixed them.
+
+**Run 10.** The owner's matcher rules (a report that also complains about something else counts;
+the same root cause and one fix counts) re-scored every saved result: 6 of 27 up, none down. On
+v3, deep mode kept 85% / 78% with precision up to 82%, found every holdout bug (100%), and
+recognised 5 of the 6 real-world bugs. The loop recognises 1 of them. The judge's
+"same cause" rule needed tightening and still needs a hand check.
+
 \* The v2 baseline's shop lost bug 5 three times to a guard of mine in the demo app (D96).
 
 **Note on the first three rows.** AI-only recall for them is computed from their per-bug results (bug 9, "$NaN" price, was
