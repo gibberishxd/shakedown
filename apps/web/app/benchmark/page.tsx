@@ -72,8 +72,9 @@ export default async function BenchmarkPage() {
           </h2>
           <p className="text-sm text-muted-foreground">
             Bring any model, and see how it performs here before you trust it. One row per model and benchmark
-            version (its newest result), newest benchmark first, then ranked by AI-only recall. Benchmark v2 (run 7)
-            fixed four unplanted behaviours of the demo apps, so v1 and v2 scores aren&apos;t directly comparable.
+            version (its newest result), newest benchmark first, then ranked by AI-only recall. Each new version
+            fixed real but unplanted bugs of the demo apps (v2 in run 7, v3 and v4 after run 9&apos;s and run
+            10&apos;s reviews), so scores of different versions aren&apos;t directly comparable.
           </p>
         </div>
         <div className="overflow-x-auto rounded-xl border">
