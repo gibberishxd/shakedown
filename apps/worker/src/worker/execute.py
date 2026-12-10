@@ -48,7 +48,14 @@ from worker.specs import OllamaEmbedder
 from worker.storage import Storage
 from worker.triage import suppressed_count
 from worker.urls import normalize
-from worker.verify import ReplayStep, Verdict, find_duplicates, size_or_desktop, verify_bug
+from worker.verify import (
+    ReplayStep,
+    Verdict,
+    compared_action,
+    find_duplicates,
+    size_or_desktop,
+    verify_bug,
+)
 
 log = logging.getLogger(__name__)
 
@@ -933,6 +940,7 @@ def _replay_bug(
     themselves rebuild the state the agent had (they include its sign-in and its cart).
     """
     verdict, start_url = Verdict(False, "nothing to replay", replayed=False), run.target_url
+    tried: list[dict] = []
     for start_url, replay_steps in plans or replay_plans(bug, steps, run.target_url):
         context = new_context()
         try:
@@ -951,9 +959,26 @@ def _replay_bug(
         finally:
             context.close()
         _log_model_step(session, run, "verify_bug", {"bug": bug.title}, verdict.usage)
+        tried.append(plan_verdict(start_url, replay_steps, verdict))
         if verdict.reproduced or (budgeted and over_budget(settings, run)):
             break
+    # Every plan's verdict, not only the last one's (benchmark v4: bug 8's dismissal described a
+    # fallback plan, and why the report's own steps failed was lost).
+    bug.evidence = {**(bug.evidence or {}), "replay_plans": tried}
     return verdict, start_url
+
+
+def plan_verdict(start_url: str, replay_steps: list[ReplayStep], verdict: Verdict) -> dict:
+    """One replay plan and what came of it, as stored on the bug."""
+    return {
+        "start": start_url,
+        "steps": len(replay_steps),
+        "last_action": compared_action(replay_steps),
+        "replayed": verdict.replayed,
+        "reproduced": verdict.reproduced,
+        "reason": verdict.reason,
+        "failure": verdict.failure,
+    }
 
 
 def replay_viewport(bug, run) -> str:
@@ -1032,7 +1057,12 @@ def replay_indexes(bug: Bug) -> list[int]:
     """
     evidence = bug.evidence or {}
     if "reported_at" in evidence and "replay_from" in evidence:
-        return list(range(evidence["replay_from"], evidence["reported_at"]))
+        end = evidence["reported_at"]
+        if is_deep_finding(bug) and bug.step_indexes:
+            # Deep mode files reports in batches, long after their last step (benchmark v4: bug
+            # 8's came 190 steps later): what happened after that step isn't how it was reached.
+            end = min(end, max(bug.step_indexes) + 1)
+        return list(range(evidence["replay_from"], end))
     return list(bug.step_indexes or [])
 
 

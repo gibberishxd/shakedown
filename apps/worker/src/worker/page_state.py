@@ -624,17 +624,24 @@ def _requests_that_count(earlier: list[str], during: list[str], ignored: list[st
 
 def side_by_side(before: bytes, after: bytes) -> bytes:
     """One PNG: the page before the action on the left, after it on the right, labelled."""
-    left, right = (_scaled(Image.open(io.BytesIO(png)).convert("RGB")) for png in (before, after))
+    return panels([("BEFORE the action", before), ("AFTER the action", after)])
+
+
+def panels(shots: list[tuple[str, bytes]]) -> bytes:
+    """One PNG: the screenshots left to right, each under its label, with a grey gap between."""
+    images = [_scaled(Image.open(io.BytesIO(png)).convert("RGB")) for _, png in shots]
     label, gap = 24, 12
-    width = left.width + gap + right.width
-    height = label + max(left.height, right.height)
+    width = sum(image.width for image in images) + gap * (len(images) - 1)
+    height = label + max(image.height for image in images)
     canvas = Image.new("RGB", (width, height), "white")
-    canvas.paste(left, (0, label))
-    canvas.paste(right, (left.width + gap, label))
     draw = ImageDraw.Draw(canvas)
-    draw.rectangle([left.width, 0, left.width + gap - 1, height], fill=(120, 120, 120))
-    draw.text((6, 6), "BEFORE the action", fill="black")
-    draw.text((left.width + gap + 6, 6), "AFTER the action", fill="black")
+    x = 0
+    for number, ((text, _), image) in enumerate(zip(shots, images, strict=True)):
+        if number:
+            draw.rectangle([x - gap, 0, x - 1, height], fill=(120, 120, 120))
+        canvas.paste(image, (x, label))
+        draw.text((x + 6, 6), text, fill="black")
+        x += image.width + gap
     out = io.BytesIO()
     canvas.save(out, format="PNG")
     return out.getvalue()

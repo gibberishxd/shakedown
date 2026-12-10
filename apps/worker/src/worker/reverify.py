@@ -26,10 +26,8 @@ from worker.login import login_at_the_time
 from worker.scan import guarded_browser
 from worker.verify import (
     ReplayError,
-    ReplayStep,
-    describe_step,
+    compared_action,
     failure_of,
-    last_action_index,
     replay,
     size_or_desktop,
     verify_bug,
@@ -113,16 +111,10 @@ def reverify_run(
                     {
                         **verdict_of_plan,
                         "steps": len(replay_steps),
-                        "last_action": last_action_of(replay_steps),
+                        "last_action": compared_action(replay_steps),
                     }
                 )
                 if reproduced or (judge is None and replayed):
                     break
             outcomes.append(outcome)
     return outcomes
-
-
-def last_action_of(steps: list[ReplayStep]) -> str | None:
-    """The action the judge compares before and after, in words (None: no acting step)."""
-    index = last_action_index(steps)
-    return None if index is None else describe_step(steps[index])
