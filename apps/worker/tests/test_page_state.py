@@ -238,10 +238,26 @@ def test_reports_that_claim_no_effect(title, actual):
         ("Wool Socks price shows $NaN", ""),
         ("Checkout accepts an invalid email", "The order is placed"),
         ("Opening an order shows a different order", ""),
+        # Loop run 4f09650d (holdout, after benchmark v4): a wrong result with a side remark.
+        # Read as "nothing happens", the "My bookings" click was measured, it changed the page,
+        # and planted bug 5 was dismissed (D135).
+        (
+            "Duplicate bookings created for the same room and dates",
+            "The My bookings list shows three identical entries 'Garden Room for Test User, "
+            "2026-12-20 to 2026-12-22, $120.00', and the booking form showed no confirmation.",
+        ),
+        ("Order total is wrong after applying the code", "The total didn't update to $10.80"),
     ],
 )
 def test_reports_of_a_wrong_change_are_not_no_effect_claims(title, actual):
     assert not claims_no_effect(title, actual)
+
+
+def test_only_unambiguous_words_in_the_actual_text_make_a_no_effect_claim():
+    # The title says what the report is about; the longer text often adds side remarks.
+    assert claims_no_effect("Apply button", "Nothing happens when clicking Apply")
+    assert claims_no_effect("Save button", "It is unresponsive")
+    assert not claims_no_effect("Booking form", "It showed no confirmation")
 
 
 # --- The image the judge gets ----------------------------------------------------------------

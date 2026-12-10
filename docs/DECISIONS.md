@@ -2053,3 +2053,20 @@ the owner's, the choice made:
   model's setup a sign-in step automatically (only fixes the login case).
 - **Measured ($0, rolled back):** run `fb36ae8e`'s three unverified reports now verify: bug 7
   from the model's own setup, bugs 8 and 11 through the full fallback.
+
+## D135. "Does nothing" is read from the title; the actual text only with unambiguous words (2026-12-10)
+- **Context:** the loop benchmark on `main` after D132–D134 (holdout run `4f09650d`): the report
+  "Duplicate bookings created for the same room and dates" (planted bug 5) ended its actual text
+  with "and the booking form showed no confirmation". `claims_no_effect` matched "no
+  confirmation" anywhere in title + actual, so verification measured the last click ("My
+  bookings"), saw the page change, and dismissed a correct report ("Something does happen").
+  A weak spot noted since run 5 (D80).
+- **Decision (the owner, option 1):** the title is matched with the full pattern; the actual text
+  only with the phrases that say "nothing happened" in any sentence ("does nothing", "nothing
+  happens", "nothing changes", "no effect", "unresponsive", "no message and no error"). A report
+  no longer read as a no-effect claim goes to the judge, never dismissed by measurement.
+- **Alternatives:** keep the pattern and let the judge decide whenever the measurement sees a
+  change (undoes D80's "a visible change dismisses a 'does nothing' report without a model
+  call"); ask the cheap model whether a report claims no effect (one more call per report).
+- **Measured ($0, local judge):** `reverify 4f09650d --status dismissed --judge`: bug 5's report
+  now reaches the judge and is confirmed ("three identical entries for the same room and dates").
