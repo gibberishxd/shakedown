@@ -1726,3 +1726,47 @@ but those apps make few API calls, so their real-world rate is unmeasured.
    rule that maps a JSON field to formatted page text (currency, rounding, fields hidden on
    purpose). The model gets both and decides; verification then checks its report.
 
+
+## After benchmark v4: the action under test, and every replay plan kept (`verify.py: action_under_test, is_recheck, verify_bug`, `execute.py: replay_indexes, _replay_bug`, `reverify.py`, D132)
+
+**What.** Benchmark v4's deep shop run found planted bug 8 ("Save changes does nothing") and
+verification threw it away. Three things went wrong, and each is fixed:
+1. **The wrong action was compared.** The report's steps were: open the profile, type a name,
+   Save, re-open the profile. The judge compares the page before and after the *last* action,
+   which was the re-open, so it saw "after Save" next to "after reload" and nothing wrong.
+   Now steps that only reload or re-open the page they were taken on, at the end, are a
+   **re-check**: the action under test is the one before them (Save).
+2. **The fallback replays were the loop's.** They repeat every action up to where the report was
+   filed. The loop files a report right after the bug; deep mode files them in batches, here 190
+   steps later, so the fallbacks ended on an unrelated navigation. A deep report's fallbacks now
+   end at its own last step.
+3. **Only the last plan's reason was kept**, so the dismissal described that navigation, and why
+   the report's own steps failed was lost. Every plan's verdict is now stored on the bug
+   (`evidence.replay_plans`) and returned by `reverify`.
+
+**How the re-check works.** Replay captures the page three times: before the action, after it
+(just before the re-check), and at the end. The action is measured from the first to the second,
+so the "does nothing" measurement still applies: bug 8 is confirmed without a model call. The
+judge also gets what the re-check changed, and a third panel in the picture. Both comparisons
+matter: for "the cart is emptied on reload" (add to cart, reload), comparing from before the
+click to after the reload would show an empty cart twice and hide the bug.
+
+**Both engines.** The re-check rule is in `verify_bug`, so the loop's reports get it too (the
+owner's choice). The keyboard probe's replay is unchanged (it doesn't pass `before_recheck`).
+
+**Weak spots.** "The same page" means the same normalised URL: a re-check that goes through
+another page (home, then back to /profile) is still treated as the action. A report that is
+*about* a reload ("the page breaks when reloaded") with an action before it now has that action
+measured, and the reload only shown as the re-check; the judge still sees both. Correct but
+deliberate behaviour now verifies too (benchmark v4's "placed order is not recorded", B4): the
+verifier says whether the behaviour shows, not whether it was intended.
+
+**Interview Q&A**
+1. *Why not let the model say which step to compare?* It would change what deep mode is asked
+   for, and a model's step list is already the least reliable part of a report. A rule on the
+   recorded steps is checkable and works for both engines.
+2. *Why keep the reload at all instead of cutting it?* It is evidence: "the name is gone after a
+   reload" is what proves a lost save, and a lost cart is only visible across the reload.
+3. *How do you know the fix works on real data?* `reverify 7856c07c --status dismissed --judge`
+   with the local judge ($0): bug 8's own steps now compare the Save click and are confirmed by
+   measurement; a new deep run measures it in the benchmark.

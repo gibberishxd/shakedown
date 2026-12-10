@@ -1994,3 +1994,24 @@ the owner's, the choice made:
 - **Measured:** the passive scan of both clean builds now reports 0 findings (the holdout's
   metadata finding is gone); the buggy builds report only planted bugs.
 
+
+## D132. Replay compares the action under test, not a closing reload; every plan's verdict is kept (2026-12-10)
+- **Context:** benchmark v4 (PR #56): deep mode found planted bug 8 and verification dismissed it.
+  Its own steps ended by re-opening /profile, so the judge compared "after Save" with "after the
+  reload"; the loop's fallback plans ran to where the report was filed (190 steps later) and
+  ended on an unrelated navigation; only the last plan's reason was stored.
+- **Decision (the owner: "both" engines; I wrote it):**
+  1. Steps at the end of a replay that only reload or re-open the page they were taken on are a
+     re-check. The action before them is measured (before → before the re-check), and the judge
+     also gets what the re-check changed and a third picture panel. Both engines.
+  2. A deep report's fallback plans end at its own last step, not where it was filed.
+  3. Every plan's verdict is stored on the bug (`evidence.replay_plans`) and returned by
+     `reverify`, which now replays deep reports the way verification does.
+- **Alternatives:** the report names the step to compare (changes deep mode's tool and prompt;
+  the model's step list is the least reliable part of a report); compare from before the action
+  to after the reload in one diff (hides "the cart is emptied on reload"); deep mode only (the
+  loop's reports can end the same way).
+- **Measured ($0, local judge):** `reverify 7856c07c --status dismissed --judge`: bug 8 is
+  confirmed by measurement, no model call. The other dismissed report (B4, deliberate) now
+  reproduces too, so a benchmark would count it as unmatched unless B4 is listed in `not_bugs`.
+  Loop and deep benchmark numbers on v4 need measuring again with this change.

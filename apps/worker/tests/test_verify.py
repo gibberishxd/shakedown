@@ -467,3 +467,73 @@ def test_a_focus_ring_alone_doesnt_dismiss_a_dead_button(context, site_url):
     assert verdict.reproduced is True
     assert llm.calls == []
     assert verdict.diff["pixels"]["noticeable"] is False
+
+
+# --- Benchmark v4, bug 8: a replay that ends by reloading the page ------------------------------
+
+
+def save_then_reload(url: str, how: str) -> list[ReplayStep]:
+    """The report's steps: type a name, Save, then re-check the page (a reload or a re-visit)."""
+    recheck = (
+        ReplayStep("reload", {}, None, url)
+        if how == "reload"
+        else ReplayStep("navigate", {"url": url}, None, url)
+    )
+    return [*NO_EFFECT_STEPS, recheck]
+
+
+@pytest.mark.parametrize("how", ["reload", "navigate"])
+def test_a_dead_button_is_still_measured_when_the_report_reloads_after_it(context, site_url, how):
+    # Run 7856c07c: the report's last step re-opened /profile, so the judge compared "after Save"
+    # with "after the reload" and dismissed planted bug 8. The action under test is the Save.
+    url = f"{site_url}/state/dead.html"
+    llm = FakeClient(texts=['{"reproduced": false, "reason": "the page looks normal"}'])
+    verdict = verify_bug(
+        context,
+        llm,
+        url,
+        save_then_reload(url, how),
+        "'Save changes' on the profile does nothing",
+        "The name is saved and a confirmation shows",
+        "Nothing happens, and the old name is back after a reload",
+    )
+    assert verdict.reproduced is True and llm.calls == []
+    assert 'click on button "Save changes"' in verdict.reason
+
+
+def test_a_change_lost_on_reload_shows_the_action_and_the_reload(context, site_url):
+    # Comparing only "before Save" with "after the reload" would hide a change that was lost:
+    # the judge sees what Save did and what the reload then did.
+    import io
+
+    from PIL import Image
+
+    url = f"{site_url}/state/works.html"
+    llm = FakeClient(texts=['{"reproduced": true, "reason": "the name is back"}'])
+    verify_bug(
+        context,
+        llm,
+        url,
+        save_then_reload(url, "reload"),
+        "The new display name is lost after a reload",
+        "Hello, New Name after the reload",
+        "Hello, Demo User after the reload",
+    )
+    prompt = llm.calls[0]["prompt"]
+    action, recheck = prompt.split("WHAT CHANGED when the page was re-checked")
+    assert 'the action under test (click on button "Save changes")' in action
+    assert "Saved" in action
+    assert "Hello, Demo User" in recheck  # the reload brought the old name back
+    picture = Image.open(io.BytesIO(llm.calls[0]["image"]))
+    assert picture.width > 2 * 1024  # before, after the action, after the re-check
+
+
+def test_a_navigation_to_another_page_is_still_the_action_under_test(context, site_url):
+    # Only a reload or a re-visit of the same page is a re-check; going somewhere else is the
+    # action itself (unchanged behaviour).
+    llm = FakeClient(texts=['{"reproduced": true, "reason": "x"}'])
+    url = f"{site_url}/spa.html"
+    to_cart = ReplayStep("navigate", {"url": "?cart"}, None, url)
+    verify_bug(context, llm, url, [to_cart], "x", None, None)
+    prompt = llm.calls[0]["prompt"]
+    assert "re-checked" not in prompt and "the action under test (navigate)" in prompt
