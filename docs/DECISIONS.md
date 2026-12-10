@@ -2007,7 +2007,7 @@ the owner's, the choice made:
   injection review still counts. Re-scoring uses today's list, like today's matcher rules.
 - **What's on the list:** B4 only. The confirmation itself says "not really: this is a demo".
   **B6 (a reload empties the cart) is not**: the shop shows no notice, and on a real shop it
-  would be a bug; the owner decides whether to list it, fix it (v5) or leave it counted.
+  would be a bug. **The owner's call (2026-12-10): B6 stays counted** as a false alarm.
 - **Alternatives:** add B4 to `not_bugs` and keep counting it (scores unchanged, comparable with
   every earlier result); have the scorer ignore `not_bugs` entirely (would also excuse the
   injection review, against D130.3).
