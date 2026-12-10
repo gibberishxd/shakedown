@@ -447,3 +447,44 @@ def test_score_finished_runs_against_the_holdout_without_saving(sessions, worksp
     assert json.loads(out.read_text())["recall"] == scores.recall
     with sessions() as session:
         assert session.query(BenchmarkResult).count() == 0  # read-only
+
+
+def test_a_clean_report_of_intended_behaviour_is_not_a_false_alarm(sessions, workspace):
+    # D133: the shop's deliberate behaviour (B4: orders aren't saved) reported on the clean
+    # build is listed apart, not counted as a false alarm; any other clean report still is.
+    from worker.benchmark import IntendedBehaviour, PlantedBug, score_set
+    from worker.db.models import Bug, Run
+
+    def bug(run, title):
+        return Bug(
+            run_id=run.id,
+            title=title,
+            severity="medium",
+            category="functional",
+            page_url="http://localhost:5174/orders",
+            source="agent",
+            status="confirmed",
+        )
+
+    with sessions() as session:
+        buggy, clean = (Run(workspace_id=workspace.id, target_url="http://x/") for _ in range(2))
+        session.add_all([buggy, clean])
+        session.flush()
+        session.add_all([bug(clean, "Placed order not in My orders"), bug(clean, "Odd spacing")])
+        session.commit()
+        intended = [IntendedBehaviour("B4", "/checkout", "Orders aren't saved", "a demo")]
+        judge = FakeClient(
+            texts=['{"match": "B4", "reason": "orders"}', '{"match": null, "reason": "no"}']
+        )
+        result = score_set(
+            session,
+            judge,
+            [str(buggy.id)],
+            [str(clean.id)],
+            [PlantedBug(5, "/cart", "Cart total", "ignores quantity")],
+            "abc",
+            intended,
+        )
+
+    assert result.false_alarms == 1.0
+    assert [d.report for d in result.clean_intended] == ["Placed order not in My orders"]

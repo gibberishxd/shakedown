@@ -39,6 +39,7 @@ from worker.benchmark import (
     check_pinned_models,
     git_commit,
     judge_name,
+    load_intended,
     load_planted,
     print_scores,
     queue_runs,
@@ -638,6 +639,7 @@ def score_runs(
             run_ids.get("clean", []),
             load_planted(),
             commit,
+            load_intended(),
         )
         if run_ids.get("holdout_buggy"):
             scores.holdout = score_set(
@@ -647,6 +649,7 @@ def score_runs(
                 run_ids.get("holdout_clean", []),
                 load_planted(HOLDOUT_BUGS_JSON),
                 commit,
+                load_intended(HOLDOUT_BUGS_JSON),
             )
         scores.rescore_commit = rescore_commit
         every = [i for ids in run_ids.values() for i in ids]
@@ -740,8 +743,9 @@ def score_finished_runs(
     with sessions() as session:
         buggy_ids = [find_run_id(session, i) for i in buggy]
         clean_ids = [find_run_id(session, i) for i in clean]
-        planted = load_planted(HOLDOUT_BUGS_JSON if holdout else BUGS_JSON)
-        scores = score_set(session, judge, buggy_ids, clean_ids, planted, git_commit())
+        path = HOLDOUT_BUGS_JSON if holdout else BUGS_JSON
+        planted, intended = load_planted(path), load_intended(path)
+        scores = score_set(session, judge, buggy_ids, clean_ids, planted, git_commit(), intended)
     print_scores(scores)
     if out:
         out.write_text(json.dumps(asdict(scores), indent=1, default=str) + "\n", encoding="utf-8")

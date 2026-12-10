@@ -26,6 +26,7 @@ from worker.benchmark import (
     PlantedBug,
     all_reports,
     as_bug_id,
+    load_intended,
     load_planted,
     path_of,
     score_set,
@@ -199,7 +200,8 @@ def rescore_runs(
     path: Path = BUGS_JSON,
 ) -> dict:
     """Scores of a set of runs that has no saved result (run 9's first deep evaluation)."""
-    return summary(score_set(session, judge, buggy, clean, planted_at(commit, path), commit))
+    planted, intended = planted_at(commit, path), load_intended(path)  # D133: today's list
+    return summary(score_set(session, judge, buggy, clean, planted, commit, intended))
 
 
 def rescore_result(session: Session, judge: LLMClient, result: BenchmarkResult) -> dict:
@@ -230,6 +232,7 @@ def rescore_result(session: Session, judge: LLMClient, result: BenchmarkResult) 
             runs.get(clean_key, []),
             planted,
             result.git_commit,
+            load_intended(path),  # D133: today's list, like today's matcher rules
         )
         new_decisions = [{**d.__dict__} for d in scores.decisions]
         changes = changed_decisions(old_decisions, new_decisions)

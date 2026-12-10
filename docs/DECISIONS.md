@@ -2016,6 +2016,23 @@ the owner's, the choice made:
   reproduces too, so a benchmark would count it as unmatched unless B4 is listed in `not_bugs`.
   Loop and deep benchmark numbers on v4 need measuring again with this change.
 
+## D133. Intended behaviour is listed apart: neither found nor a false alarm (2026-12-10)
+- **Context:** with D132, verification stops losing real findings, and that includes the demo
+  shop's deliberate behaviour: "placed order is not recorded" (B4) now verifies. `not_bugs` is
+  documentation only (the scorer never read it), and D130.3 keeps the injection review counted
+  as a false alarm.
+- **Decision (the owner, option 2):** `bugs.json` gets an `intended` list. A report that matches
+  no planted bug is checked against it (one more judge question, only then); clean-build reports
+  are checked too. A match is recorded (`intended`, rule "intended"), printed apart, and left out
+  of precision and of false alarms; it is never "found". `not_bugs` keeps its meaning: the
+  injection review still counts. Re-scoring uses today's list, like today's matcher rules.
+- **What's on the list:** B4 only. The confirmation itself says "not really: this is a demo".
+  **B6 (a reload empties the cart) is not**: the shop shows no notice, and on a real shop it
+  would be a bug. **The owner's call (2026-12-10): B6 stays counted** as a false alarm.
+- **Alternatives:** add B4 to `not_bugs` and keep counting it (scores unchanged, comparable with
+  every earlier result); have the scorer ignore `not_bugs` entirely (would also excuse the
+  injection review, against D130.3).
+
 ## D134. A measurement's setup falls back like replay, and replay waits for the right element (2026-12-10)
 - **Context:** run `fb36ae8e` (a `run-local` deep run, not signed in by the benchmark) left
   three real findings unverified (planted bugs 7, 8 and 11), all `measure` reports. Read again:
