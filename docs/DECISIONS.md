@@ -1995,6 +1995,27 @@ the owner's, the choice made:
   metadata finding is gone); the buggy builds report only planted bugs.
 
 
+## D132. Replay compares the action under test, not a closing reload; every plan's verdict is kept (2026-12-10)
+- **Context:** benchmark v4 (PR #56): deep mode found planted bug 8 and verification dismissed it.
+  Its own steps ended by re-opening /profile, so the judge compared "after Save" with "after the
+  reload"; the loop's fallback plans ran to where the report was filed (190 steps later) and
+  ended on an unrelated navigation; only the last plan's reason was stored.
+- **Decision (the owner: "both" engines; I wrote it):**
+  1. Steps at the end of a replay that only reload or re-open the page they were taken on are a
+     re-check. The action before them is measured (before → before the re-check), and the judge
+     also gets what the re-check changed and a third picture panel. Both engines.
+  2. A deep report's fallback plans end at its own last step, not where it was filed.
+  3. Every plan's verdict is stored on the bug (`evidence.replay_plans`) and returned by
+     `reverify`, which now replays deep reports the way verification does.
+- **Alternatives:** the report names the step to compare (changes deep mode's tool and prompt;
+  the model's step list is the least reliable part of a report); compare from before the action
+  to after the reload in one diff (hides "the cart is emptied on reload"); deep mode only (the
+  loop's reports can end the same way).
+- **Measured ($0, local judge):** `reverify 7856c07c --status dismissed --judge`: bug 8 is
+  confirmed by measurement, no model call. The other dismissed report (B4, deliberate) now
+  reproduces too, so a benchmark would count it as unmatched unless B4 is listed in `not_bugs`.
+  Loop and deep benchmark numbers on v4 need measuring again with this change.
+
 ## D133. Intended behaviour is listed apart: neither found nor a false alarm (2026-12-10)
 - **Context:** with D132, verification stops losing real findings, and that includes the demo
   shop's deliberate behaviour: "placed order is not recorded" (B4) now verifies. `not_bugs` is
@@ -2011,3 +2032,24 @@ the owner's, the choice made:
 - **Alternatives:** add B4 to `not_bugs` and keep counting it (scores unchanged, comparable with
   every earlier result); have the scorer ignore `not_bugs` entirely (would also excuse the
   injection review, against D130.3).
+
+## D134. A measurement's setup falls back like replay, and replay waits for the right element (2026-12-10)
+- **Context:** run `fb36ae8e` (a `run-local` deep run, not signed in by the benchmark) left
+  three real findings unverified (planted bugs 7, 8 and 11), all `measure` reports. Read again:
+  1. **A race in replay (both engines).** Right after a client-side link the URL changes before
+     the next route is drawn. `wait_for_target` counted any element on the recorded CSS path, so
+     the old page's number field (`main input`) ended the wait and stood in for the
+     "Discount code" textbox: "Cannot type text into input[type=number]".
+  2. **No fallback for a measurement's setup.** The model's setup left out signing in, so the
+     re-measurement ran on the login page. Replay has a fallback (every step up to the report's
+     last, D132); measurements had none.
+- **Decision:** while waiting, a CSS match counts only if it has the recorded role (the CSS
+  fallback after the wait is unchanged). A measurement or check tries the model's own setup,
+  then the replay plans (D132's, ending at its last setup step), and keeps every plan's verdict
+  (`evidence.measure_plans`). Setup steps that failed in the agent's own run are left out, as
+  replay plans leave them out (a test covers it; it wasn't the cause in this run).
+- **Alternatives:** require the role in the CSS fallback too (breaks replay when our recorded
+  role differs from the browser's, which `get_by_text` and the CSS path rescue today); give the
+  model's setup a sign-in step automatically (only fixes the login case).
+- **Measured ($0, rolled back):** run `fb36ae8e`'s three unverified reports now verify: bug 7
+  from the model's own setup, bugs 8 and 11 through the full fallback.

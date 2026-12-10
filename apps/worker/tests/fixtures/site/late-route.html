@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Late route</title><link rel="icon" href="data:,"></head>
+<body>
+  <!-- The URL changes at once, the next route is drawn 600 ms later (a code-split chunk): for a
+       moment the old page's number field is the only "main input" (benchmark v4, fb36ae8e). -->
+  <nav><a id="go" href="?cart">Cart</a></nav>
+  <main><label for="qty">Quantity</label> <input id="qty" type="number" value="1"></main>
+  <script>
+    document.getElementById("go").onclick = (event) => {
+      event.preventDefault();
+      history.pushState({}, "", "?cart");
+      setTimeout(() => {
+        document.querySelector("main").innerHTML =
+          '<label for="code">Discount code</label> <input id="code" type="text">';
+      }, 600);
+    };
+  </script>
+</body>
+</html>

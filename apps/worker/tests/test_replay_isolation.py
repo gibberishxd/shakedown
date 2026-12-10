@@ -232,3 +232,102 @@ def test_reverify_can_recheck_only_the_reports_that_were_dismissed(
         outcomes = reverify_run(session, run.id, settings, browser=browser, only_status="dismissed")
 
     assert [o["title"] for o in outcomes] == ["Report 1"]
+
+
+def store_deep_report(sessions, workspace, url: str, own_steps=(0, 1, 2)) -> Run:
+    """A deep run whose report is filed after unrelated steps: its own steps add socks to the
+    cart, then the agent went home before filing it (deep mode files reports in batches).
+    `own_steps`: the steps the report names (a model sometimes leaves one out)."""
+    later = [
+        {"action": "click", "url": f"{url}?item", "args": {"element": element("link", "Shop")}}
+    ]
+    run = store_run(sessions, workspace, url, [add_socks_to_cart(url, "2") + later])
+    with sessions() as session:
+        stored = session.get(Run, run.id)
+        stored.engine = "deep"
+        bug = session.query(Bug).filter_by(run_id=run.id).one()
+        bug.step_indexes = list(own_steps)
+        bug.evidence = {
+            **bug.evidence,
+            "engine": "deep",
+            "verify": {"kind": "replay", "steps": list(own_steps)},
+        }
+        session.commit()
+    return run
+
+
+NOT_REPRODUCED = json.dumps({"reproduced": False, "reason": "not seen"})
+
+
+def test_reverify_tries_a_deep_reports_own_steps_first(
+    sessions, workspace, settings, site_url, browser
+):
+    # Run 7856c07c (benchmark v4): verification tries the report's own steps first, so reverify
+    # must too, or it only repeats the fallback plans and can't say why the first one failed.
+    from worker.reverify import reverify_run
+
+    url = f"{site_url}/spa.html"
+    run = store_deep_report(sessions, workspace, url)
+    judge = FakeClient(texts=[REPRODUCED])
+
+    with sessions() as session:
+        [outcome] = reverify_run(session, run.id, settings, browser=browser, judge=judge)
+
+    assert outcome["reproduced"] is True
+    # The report's last step is what the judge compares, not the later "Shop" click.
+    assert 'the action under test (click on button "Add to cart")' in judge.calls[0]["prompt"]
+
+
+def test_reverify_returns_every_plans_verdict(sessions, workspace, settings, site_url, browser):
+    # Only the last plan's reason used to survive: bug 8's dismissal described a fallback
+    # plan's navigation, and why the report's own steps failed was lost.
+    from worker.reverify import reverify_run
+
+    url = f"{site_url}/spa.html"
+    # The report left out opening the product, so its own steps can't replay from the start
+    # page; the fallback (every step up to the report's last) can.
+    run = store_deep_report(sessions, workspace, url, own_steps=(1, 2))
+    judge = FakeClient(texts=[NOT_REPRODUCED] * 4)
+
+    with sessions() as session:
+        [outcome] = reverify_run(session, run.id, settings, browser=browser, judge=judge)
+
+    own, fallback = outcome["plans"]
+    assert own["steps"] == 2 and own["replayed"] is False
+    assert own["failure"]["kind"] == "page_differs"  # recorded on the product page
+    assert fallback["steps"] == 3 and fallback["last_action"] == 'click on button "Add to cart"'
+    assert fallback["reproduced"] is False and fallback["reason"] == "not seen"
+    assert outcome["reason"] == fallback["reason"]  # the top level stays the last plan's
+
+
+def test_a_deep_reports_fallback_replays_end_at_its_last_step(
+    sessions, workspace, settings, site_url, browser
+):
+    # Deep mode files reports in batches: bug 8's report came 190 steps after its last step, and
+    # every fallback replay ended on an unrelated navigation. They end at the report's last step.
+    from worker.reverify import reverify_run
+
+    url = f"{site_url}/spa.html"
+    run = store_deep_report(sessions, workspace, url)
+
+    with sessions() as session:
+        [outcome] = reverify_run(
+            session, run.id, settings, browser=browser, judge=FakeClient(texts=[NOT_REPRODUCED] * 4)
+        )
+
+    assert outcome["plans"]
+    assert all('"Shop"' not in (plan["last_action"] or "") for plan in outcome["plans"])
+
+
+def test_verification_keeps_every_plans_verdict_on_the_bug(
+    sessions, workspace, settings, site_url, browser
+):
+    url = f"{site_url}/spa.html"
+    run = store_run(sessions, workspace, url, [add_socks_to_cart(url, "2")])
+    llm = FakeClient(texts=[NOT_REPRODUCED], default_text=NO_DUPLICATES)
+
+    [bug] = verify(sessions, run.id, llm, settings, browser)
+
+    [plan] = bug.evidence["replay_plans"]
+    assert plan["reproduced"] is False and plan["reason"] == "not seen"
+    assert plan["steps"] == 3 and "Add to cart" in plan["last_action"]

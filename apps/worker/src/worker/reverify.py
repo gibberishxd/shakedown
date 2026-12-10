@@ -7,6 +7,10 @@ as they were recorded: benchmark history isn't rewritten.
 
 Without a judge it only replays (no model call): did the steps reach the reported state? With
 a judge it also asks the model, exactly as verification does.
+
+Every plan tried is returned under "plans", in order, with its own verdict: verification keeps
+only the last plan's reason, so this is where to see why an earlier plan failed. A deep-mode
+report is replayed as verification replays it: its own steps first (benchmark v4, run 7856c07c).
 """
 
 import uuid
@@ -16,11 +20,18 @@ from sqlalchemy.orm import Session
 
 from worker.config import Settings
 from worker.db.models import Bug, Run, Step
-from worker.execute import replay_plans, replay_viewport
+from worker.execute import deep_replay_plans, replay_plans, replay_viewport
 from worker.llm import LLMClient
 from worker.login import login_at_the_time
 from worker.scan import guarded_browser
-from worker.verify import ReplayError, failure_of, replay, size_or_desktop, verify_bug
+from worker.verify import (
+    ReplayError,
+    compared_action,
+    failure_of,
+    replay,
+    size_or_desktop,
+    verify_bug,
+)
 
 
 def reverify_run(
@@ -55,9 +66,11 @@ def reverify_run(
                 "start": None,
                 "reason": None,
                 "diff": None,  # what the last replayed action changed (with a judge only)
+                "plans": [],  # every plan tried, in order, each with its own verdict
             }
             viewport = replay_viewport(bug, run)
-            for start_url, replay_steps in replay_plans(bug, steps, run.target_url):
+            plans = deep_replay_plans if run.engine == "deep" else replay_plans
+            for start_url, replay_steps in plans(bug, steps, run.target_url):
                 context = new_context()
                 try:
                     if judge is None:
@@ -86,12 +99,20 @@ def reverify_run(
                         outcome["diff"] = verdict.diff
                 finally:
                     context.close()
-                outcome.update(
-                    replayed=replayed,
-                    reproduced=reproduced,
-                    failure=failure,
-                    start=start_url,
-                    reason=reason,
+                verdict_of_plan = {
+                    "replayed": replayed,
+                    "reproduced": reproduced,
+                    "failure": failure,
+                    "start": start_url,
+                    "reason": reason,
+                }
+                outcome.update(verdict_of_plan)
+                outcome["plans"].append(
+                    {
+                        **verdict_of_plan,
+                        "steps": len(replay_steps),
+                        "last_action": compared_action(replay_steps),
+                    }
                 )
                 if reproduced or (judge is None and replayed):
                     break

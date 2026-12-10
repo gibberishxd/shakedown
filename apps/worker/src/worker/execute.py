@@ -48,7 +48,14 @@ from worker.specs import OllamaEmbedder
 from worker.storage import Storage
 from worker.triage import suppressed_count
 from worker.urls import normalize
-from worker.verify import ReplayStep, Verdict, find_duplicates, size_or_desktop, verify_bug
+from worker.verify import (
+    ReplayStep,
+    Verdict,
+    compared_action,
+    find_duplicates,
+    size_or_desktop,
+    verify_bug,
+)
 
 log = logging.getLogger(__name__)
 
@@ -852,18 +859,58 @@ def _verify_deep(
         else:
             status, reason = "unverified", f"could not replay: {verdict.reason}"
     elif kind in ("measure", "check"):
-        setup = [_replay_step_of(steps[i]) for i in spec.get("setup_steps") or [] if i in steps]
-        context = new_context()
-        try:
-            measured = verify_measurement(context, guard, spec, setup, run.target_url)
-        finally:
-            context.close()
+        measured, tried = None, []
+        for start_url, setup in measure_plans(bug, spec, steps, run.target_url):
+            context = new_context()
+            try:
+                measured = verify_measurement(
+                    context, guard, spec, setup, run.target_url, start_url
+                )
+            finally:
+                context.close()
+            tried.append(
+                {
+                    "start": start_url,
+                    "steps": len(setup),
+                    "status": measured.status,
+                    "reason": measured.reason,
+                }
+            )
+            if measured.status == "confirmed":
+                break
         status, reason = measured.status, measured.reason
-        bug.evidence = {**(bug.evidence or {}), "remeasured": measured.result}
+        bug.evidence = {
+            **(bug.evidence or {}),
+            "remeasured": measured.result,
+            "measure_plans": tried,  # every plan's verdict, as replay keeps (D132)
+        }
     else:
         status, reason = "unverified", "the report gave no way to verify it"
     _set_deep_status(bug, status, spec, reason)
     return status
+
+
+def measure_plans(
+    bug: Bug, spec: dict, steps: dict, target_url: str
+) -> list[tuple[str, list[ReplayStep]]]:
+    """Where to start a measurement's setup and which steps to repeat: the model's own setup
+    first, then the usual replay plans (every step of the run up to the setup's last), without
+    repeating a plan (D134).
+
+    Benchmark v4 (run fb36ae8e): a setup step that had failed in the agent's own run was
+    repeated and failed the setup ("Cannot type text into input[type=number]"), and a setup
+    that left out signing in measured the login page. Steps that didn't take effect are left
+    out, as replay plans leave them out, and the fallback covers what the model left out."""
+    own = [
+        _replay_step_of(steps[i])
+        for i in spec.get("setup_steps") or []
+        if i in steps and _took_effect(steps[i])
+    ]
+    plans = [(target_url, own)]
+    for plan in replay_plans(bug, steps, target_url):
+        if plan[1] and plan not in plans:
+            plans.append(plan)
+    return plans
 
 
 def _set_deep_status(bug: Bug, status: str, spec: dict, reason: str) -> None:
@@ -933,6 +980,7 @@ def _replay_bug(
     themselves rebuild the state the agent had (they include its sign-in and its cart).
     """
     verdict, start_url = Verdict(False, "nothing to replay", replayed=False), run.target_url
+    tried: list[dict] = []
     for start_url, replay_steps in plans or replay_plans(bug, steps, run.target_url):
         context = new_context()
         try:
@@ -951,9 +999,26 @@ def _replay_bug(
         finally:
             context.close()
         _log_model_step(session, run, "verify_bug", {"bug": bug.title}, verdict.usage)
+        tried.append(plan_verdict(start_url, replay_steps, verdict))
         if verdict.reproduced or (budgeted and over_budget(settings, run)):
             break
+    # Every plan's verdict, not only the last one's (benchmark v4: bug 8's dismissal described a
+    # fallback plan, and why the report's own steps failed was lost).
+    bug.evidence = {**(bug.evidence or {}), "replay_plans": tried}
     return verdict, start_url
+
+
+def plan_verdict(start_url: str, replay_steps: list[ReplayStep], verdict: Verdict) -> dict:
+    """One replay plan and what came of it, as stored on the bug."""
+    return {
+        "start": start_url,
+        "steps": len(replay_steps),
+        "last_action": compared_action(replay_steps),
+        "replayed": verdict.replayed,
+        "reproduced": verdict.reproduced,
+        "reason": verdict.reason,
+        "failure": verdict.failure,
+    }
 
 
 def replay_viewport(bug, run) -> str:
@@ -1032,7 +1097,12 @@ def replay_indexes(bug: Bug) -> list[int]:
     """
     evidence = bug.evidence or {}
     if "reported_at" in evidence and "replay_from" in evidence:
-        return list(range(evidence["replay_from"], evidence["reported_at"]))
+        end = evidence["reported_at"]
+        if is_deep_finding(bug) and bug.step_indexes:
+            # Deep mode files reports in batches, long after their last step (benchmark v4: bug
+            # 8's came 190 steps later): what happened after that step isn't how it was reached.
+            end = min(end, max(bug.step_indexes) + 1)
+        return list(range(evidence["replay_from"], end))
     return list(bug.step_indexes or [])
 
 

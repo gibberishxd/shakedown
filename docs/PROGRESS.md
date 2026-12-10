@@ -288,6 +288,19 @@ Measured (owner's Claude login, $0 charged; `docs/BENCHMARKS.md`, `docs/REAL_WOR
 | 5 Evaluation runs (owner's login) | done (#44) | Shop v3: deep mode recall 85%, AI-only 78%, precision 82%, 3.0 clean reports (all deliberate); the loop 58% / 39% / 100% / 2.0. Holdout, deep mode: 100% / 100% (4/4), precision 79%, 6.0 clean reports (all real holdout defects). Real world, deep mode: **recognised 5 of 6** (RA-1 weakly, through a console error; RA-2 never reached). Private target A: `results-deep` already existed, skipped. Two pauses on the five-hour limit, both resumed. Hand check: `docs/DEEP_REVIEW_RUN10.md` |
 | 6 Passive API checks | done | Plan: `docs/RUN_PLAN_10.md`. PR 1 (`api-capture`, #45): the capture layer for all engines (D127). PR 2 (`api-findings`, #46): the deterministic checks (D128); 0 new false alarms on both clean builds (crawl and one Haiku loop run each); holdout bug 1 is now one finding, not three. PR 3 (`api-to-model`, #47): the model sees the API's answers (deep: `api_responses`; loop: a fenced block), contradictions are candidates (D129); no false alarm in 3 clean runs |
 
+## Benchmark v4 measurement (2026-12-09, the owner's OK; branch `eval-v4`)
+| Step | Status | Result |
+|---|---|---|
+| 0 Ready ($0) | done | Postgres up; the crawl on both clean builds: 0 findings (shop 11 pages, holdout 5) |
+| 1 Deep mode, shop | done | `bench --engine deep --runs 1 --holdout-runs 0` (`30da37a4`): AI-only 56%, recall 69%, precision 92%, 1.0 clean report (the injection review); before verification 77% / 67%. Bug 8 found and lost at verification |
+| 2 Deep mode, holdout | done | `run-local` ×2 + `score-runs --holdout`: 100% / 100% (4/4, 6/6), precision 100%, 0 clean reports |
+| 3 The loop, both apps | done | `bench --runs 2 --holdout-runs 2` (`c140c416`): shop 33% / 54% / 95% / 1.0 (B6); holdout 75% / 83% / 100% / 0.0 |
+| 4 Hand check, write-up | done | All 4 rule-b matches right; unmatched and clean reports are B4, B6 or the injection review. `docs/BENCHMARKS.md` (Benchmark v4), README |
+
+No usage limit hit; about $4.2 API-equivalent in all, $0 charged. **Next:** the deep-mode replay
+(a report's fallback replays end where it was filed, not at its last step; `reverify` doesn't try
+a deep report's own steps), test first, then one deep shop run to measure it.
+
 ## Needs me
 0. **Run 10's calls: decided on 2026-12-06** ("do everything", D130): #37–#47 merged; shop N1, L1
    and the holdout's H1–H6 fixed as benchmark v4 (D131); N2 a false alarm; RA-1 "5 of 6, 4 by the
