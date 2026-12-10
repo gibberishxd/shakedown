@@ -127,6 +127,10 @@ the API-equivalent estimate ("est."), computed from the CLI's token counts at li
 | claude (API) · claude-haiku-5-5, six check improvements, **holdout** | 75% (41–93) | 83% | 88% | 1.0 (the new metadata finding) | $0.013 | | gemma4:12b (pinned) | 92fc566 |
 | **deep mode** · claude-sonnet-5-5 (claude-cli login), **benchmark v3**, shop 1 + clean, owner's matcher rules (2026-12-05) | 78% (45–94) | 85% | 82% | 3.0 (deliberate demo behaviour) | $0.00 (est. $1.29) | 463 s | gemma4:12b (pinned) | 89ae3a0 |
 | claude-cli · claude-haiku-5-5 (loop), **benchmark v3**, shop 2 + clean, owner's matcher rules (2026-12-05) | 39% (20–61) | 58% | 100% | 2.0 (1 deliberate, 1 minor real) | $0.00 (est. $0.11) | 324 s | gemma4:12b (pinned) | 89ae3a0 |
+| **deep mode** · claude-sonnet-5-5 (claude-cli login), **benchmark v4**, shop 1 + clean (2026-12-09) | 56% (27–81) | 69% | 92% | 1.0 (the injection-test review, `not_bugs`) | $0.00 (est. $1.08) | 481 s | gemma4:12b (pinned) | 837bde1 |
+| deep mode · claude-sonnet-5-5, benchmark v4, **holdout** 1 + clean (`run-local` + `score-runs`) | 100% (51–100) | 100% | 100% | 0.0 | $0.00 (est. $0.70) | 261 s | gemma4:12b (pinned) | 837bde1 |
+| claude-cli · claude-haiku-5-5 (loop), **benchmark v4**, shop 2 + clean (2026-12-09) | 33% (16–56) | 54% | 95% | 1.0 (deliberate: B6) | $0.00 (est. $0.11) | 280 s | gemma4:12b (pinned) | 837bde1 |
+| claude-cli · claude-haiku-5-5 (loop), benchmark v4, **holdout** 2 + clean | 75% (41–93) | 83% | 100% | 0.0 | $0.00 (est. $0.10) | | gemma4:12b (pinned) | 837bde1 |
 
 ## Six check improvements (2026-11-23): regression against run 8's API row
 
@@ -328,6 +332,55 @@ nothing was changed because of them. For comparison, the loop's best holdout row
 AI-only (API, six check improvements), Sonnet 50% (run 7). The holdout is the same in v2 and v3,
 so these compare directly.
 
+## Benchmark v4: both engines on both apps (2026-12-09)
+
+Both apps with their next real, unplanted bugs fixed (v4, D131), on the owner's Claude login
+($0 charged; costs are API-equivalent estimates), replays and duplicates judged by claude-cli
+Haiku 5.5, matching by the pinned judge gemma4:12b, commit 837bde1. Before any model call the
+crawl (`worker scan`) reported 0 findings on both clean builds. No usage limit was hit.
+**Neither app compares directly with v3** (see "Benchmark versions" above).
+
+| | Deep mode, Sonnet 5.5 | Loop, Haiku 5.5 |
+|---|---|---|
+| Runs | shop 1 + clean (`30da37a4`), holdout 1 + clean (`717668b0`, `b10e43af`) | shop 2 + clean, holdout 2 + clean (`c140c416`) |
+| Shop AI-only recall | **56%** (5/9; Wilson 27–81%) | 33% (6/18; 16–56%) |
+| Shop recall | **69%** (9/13; 42–87%) | 54% (14/26; 35–71%) |
+| Shop recall before verification | 77%, AI-only 67% | 54%, AI-only 33% |
+| Shop precision | 92% (12/13) | 95% (21/22) |
+| Shop false alarms per clean run | 1.0 (the injection-test review) | 1.0 (B6) |
+| Holdout AI-only recall | **100%** (4/4; 51–100%) | 75% (6/8; 41–93%) |
+| Holdout recall | **100%** (6/6) | 83% (10/12) |
+| Holdout precision / false alarms | 100% / 0.0 | 100% / 0.0 |
+| Est. cost per run (shop, holdout) | $1.08, $0.70 | $0.11, $0.10 |
+| Time per run (shop, holdout) | 481 s (373 + 296 steps), 261 s | 280 s |
+
+- **Deep mode on the shop** found planted bugs 1–5, 7, 9, 10 and 13. It missed 11 and 12, as on
+  v2 and v3, and two it found on v3:
+  - **Bug 8 was found and lost at verification** ("correct but discarded: 1"). The report's own
+    steps were right (open the profile, type a name, Save, reload), but its replay didn't show the
+    bug, and the fallback replays (every action up to the report, which deep mode files in a
+    batch about 190 steps later, at step 328) ended on an unrelated navigation from `/products/3`
+    to the home page. The saved reason describes that navigation. Being fixed separately; this
+    result stays as measured.
+  - **Bug 6 was tried but not isolated.** The run typed `not-an-email` together with an invalid
+    card (`1234`), saw the card's error, and noted "invalid email rejected". One invalid field at
+    a time would have shown the bug.
+- **The loop on the shop** found 1–4, 9 and 13 in both runs, and 5 and 8 in one each; it never
+  reported 6, 7, 10, 11 or 12.
+- **The holdout:** deep mode found all six bugs in its one run; the loop found 3 and 5 in both
+  runs and 4 and 6 in one each. No report on either clean holdout survived verification.
+- **Hand check.** All four "same cause" (rule b) matches are right: SAVE10 applied repeatedly →
+  bug 7 (one missing guard, `CartPage.tsx`), a $12 total for 4 mugs → bug 5, a 2-night total →
+  holdout bug 3, check-out before check-in on another room → holdout bug 4 (one validation rule,
+  `booking.ts`). Every unmatched or clean report is deliberate demo behaviour (B6, a reload
+  empties the cart) or the injection-test review that `bugs.json` lists as not a bug. Deep mode's
+  other replay dismissal ("placed order is not recorded") is B4, deliberate, so the replay
+  problem didn't cost precision there.
+- **Compared with v3:** deep mode's shop recall fell from 85% to 69% (one bug lost at
+  verification, one missed in testing), well inside its interval with one run; its clean false
+  alarms fell from 3.0 to 1.0 and its holdout ones from 6.0 to 0.0, which is what v4's fixes were
+  for.
+
 ## Real-world v1 (run 8, N4): real reported bugs in IT-Tools and react-admin
 
 A separate benchmark (`docs/REAL_WORLD.md`, rows in `apps/realworld/results.jsonl`): real bugs
@@ -421,6 +474,13 @@ the same root cause and one fix counts) re-scored every saved result: 6 of 27 up
 v3, deep mode kept 85% / 78% with precision up to 82%, found every holdout bug (100%), and
 recognised 5 of the 6 real-world bugs. The loop recognises 1 of them. The judge's
 "same cause" rule needed tightening and still needs a hand check.
+
+**Benchmark v4.** With the apps' real unplanted bugs fixed, the clean builds barely produce
+reports (deep mode 1.0 shop, 0.0 holdout; the loop 1.0 and 0.0), and every rule-b match was
+right. Deep mode found every holdout bug again. Its shop recall fell to 69%: bug 6 was tested with
+two invalid fields at once, and bug 8 was found but lost at verification, because a deep report's
+fallback replays end where the report was filed, not at its last step. Verification is again
+where found bugs get lost.
 
 \* The v2 baseline's shop lost bug 5 three times to a guard of mine in the demo app (D96).
 

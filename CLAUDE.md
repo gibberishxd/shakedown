@@ -112,11 +112,14 @@ merged by the agent.
 called **Shakedown** (PR #36). Principle D111, quality first: find as many real, verified bugs as possible; cost
 optimisation only where quality stays the same. Demo v1 and runs 2–10 are all merged into `main`.
 The license is FSL-1.1-ALv2 since PR #10; versions up to commit 5faa299 were MIT. Deep mode
-(Sonnet 5.5 through the Agent SDK), benchmark v3: shop recall 85% / AI-only 78%, precision 82%;
-holdout 100% (4/4 AI-only); real world, recognised 5 of 6 bugs (the loop 1 of 6). Haiku 5.5 stays
+(Sonnet 5.5 through the Agent SDK), benchmark v4 (2026-12-09): shop recall 69% / AI-only 56%,
+precision 92% (bug 8 found but lost at verification); holdout 100% (4/4 AI-only); clean false
+alarms 1.0 / 0.0; real world, recognised 5 of 6 bugs (the loop 1 of 6). Haiku 5.5 stays
 the default agent of the loop (D91, D92, D104). The owner's calls after run 10 are D130: rule b
 tightened and every result re-scored, console warnings once per problem, benchmark v4 (D131),
 merged in PRs #48–#51.
 
-**Next, when the owner resumes:** measure both engines on benchmark v4 (owner's login, needs the
-owner's OK). Rule-b matches stay hand-checked (OPEN_QUESTIONS 15).
+**Now:** the deep-mode replay fix (a deep report's fallback replays end where it was filed, not at
+its last step; `reverify` doesn't try a deep report's own steps). The owner asked me to write it,
+test first, then measure with one deep shop run (needs the owner's OK). Rule-b matches stay
+hand-checked (OPEN_QUESTIONS 15).

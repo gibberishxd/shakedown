@@ -156,3 +156,13 @@ Benchmark scores go here too, once Phase 2 exists.
 - Merged #48–#52 into main in order, each with CI green; nothing open.
 - Learned: git here has no GitHub login, so pushes go through the `gh` CLI's login;
   `gh auth setup-git` would make plain `git push` work.
+
+## 2026-12-09 (benchmark v4, the owner's login)
+- Measured both engines on v4, $0 charged (~$4.2 API-equivalent, no usage limit): deep mode shop
+  69% / AI-only 56% / precision 92%, holdout 100% (4/4); the loop shop 54% / 33% / 95%, holdout
+  83% / 75% / 100%. Clean false alarms 1.0 / 0.0 for both engines (v3: deep 3.0 / 6.0).
+- Hand check: all four rule-b matches right; every unmatched report is B4, B6 or the injection
+  review.
+- Learned: deep mode found bug 8 and verification lost it, because its fallback replays end where
+  the report was filed (190 steps later), not at the report's last step; and an agent that tests
+  two invalid fields at once can talk itself out of a bug (bug 6).
