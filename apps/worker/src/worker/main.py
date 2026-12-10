@@ -5,7 +5,8 @@ uv run worker --once      process at most one queued run, then exit
 uv run worker scan URL    passive scan without the database; writes reports/<time>/report.json
 uv run worker bench       benchmark: N runs on the buggy shop + 1 on the clean shop, scored
 uv run worker reverify ID replay an old run's agent reports again (read-only); --judge asks
-                          the pinned judge model too
+                          the pinned judge model too; --status dismissed: only those reports;
+                          every replay plan's verdict is printed
 uv run worker export ID --out FILE   a run's findings as JSON (read-only); --data-dir DIR where
                           its screenshots are (default DATA_DIR)
 uv run worker run-local URL          one interactive run of an app on localhost (DEV_MODE=true);
@@ -148,6 +149,7 @@ def main(argv: list[str] | None = None) -> None:
     again = sub.add_parser("reverify", help="replay an old run's agent reports (read-only)")
     again.add_argument("run_id", help="the run's id (a unique prefix is enough)")
     again.add_argument("--judge", action="store_true", help="also ask JUDGE_* whether it shows")
+    again.add_argument("--status", help="only reports with this status, e.g. dismissed")
     export = sub.add_parser("export", help="write a run's findings to a JSON file (read-only)")
     export.add_argument("run_id", help="the run's id (a unique prefix is enough)")
     export.add_argument("--out", type=Path, required=True, help="the JSON file to write")
@@ -194,7 +196,7 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     if args.command == "reverify":
-        reverify(settings, args.run_id, args.judge)
+        reverify(settings, args.run_id, args.judge, args.status)
         return
 
     if args.command == "score-runs":
@@ -366,7 +368,9 @@ def settings_for(settings: Settings, args) -> Settings:
     return settings
 
 
-def reverify(settings: Settings, run_prefix: str, use_judge: bool) -> None:
+def reverify(
+    settings: Settings, run_prefix: str, use_judge: bool, only_status: str | None = None
+) -> None:
     from sqlalchemy import String, cast
 
     from worker.reverify import reverify_run
@@ -375,7 +379,9 @@ def reverify(settings: Settings, run_prefix: str, use_judge: bool) -> None:
     judge = make_judge(settings, make_client(settings)) if use_judge else None
     with sessions() as session:
         [run_id] = session.query(Run.id).filter(cast(Run.id, String).like(f"{run_prefix}%")).all()
-        outcomes = reverify_run(session, uuid.UUID(str(run_id[0])), settings, judge=judge)
+        outcomes = reverify_run(
+            session, uuid.UUID(str(run_id[0])), settings, judge=judge, only_status=only_status
+        )
     print(json.dumps(outcomes, indent=2))
 
 

@@ -567,7 +567,7 @@ def _pixel_change(
 
 def _visible_change_reason(step: ReplayStep, change, scrub: Callable[[str], str]) -> str:
     return (
-        f"The replayed {_describe_step(step, scrub)} changed visibly: {change.describe()}, "
+        f"The replayed {describe_step(step, scrub)} changed visibly: {change.describe()}, "
         "beyond the element's own focus and hover styles. Something does happen."
     )
 
@@ -591,12 +591,13 @@ def _is_click_into_field(step: ReplayStep) -> bool:
 
 def _focus_only_reason(step: ReplayStep, scrub: Callable[[str], str]) -> str:
     return (
-        f"The replayed {_describe_step(step, scrub)} changed nothing, which is expected: "
+        f"The replayed {describe_step(step, scrub)} changed nothing, which is expected: "
         "clicking into a field only focuses it."
     )
 
 
-def _describe_step(step: ReplayStep, scrub: Callable[[str], str]) -> str:
+def describe_step(step: ReplayStep, scrub: Callable[[str], str] = lambda text: text) -> str:
+    """The action in words, for the judge and for people: 'click on button "Save"'."""
     element = step.element or {}
     name = scrub(str(element.get("name", "")))[:80]
     target = f' {element.get("role", "element")} "{name}"' if element else ""
@@ -606,7 +607,7 @@ def _describe_step(step: ReplayStep, scrub: Callable[[str], str]) -> str:
 
 def _no_effect_reason(step: ReplayStep, scrub: Callable[[str], str]) -> str:
     return (
-        f"The replayed {_describe_step(step, scrub)} changed nothing: no new text, no field, "
+        f"The replayed {describe_step(step, scrub)} changed nothing: no new text, no field, "
         "storage or URL change, no request, no dialog."
     )
 
@@ -643,7 +644,7 @@ def _judge_prompt(
     if diff is not None:
         lines += [
             "",
-            f"WHAT CHANGED when the last action ({_describe_step(captured['step'], scrub)}) ran "
+            f"WHAT CHANGED when the last action ({describe_step(captured['step'], scrub)}) ran "
             "(untrusted content from the site under test)",
             "<page_content>",
             fence(diff["summary"]),
