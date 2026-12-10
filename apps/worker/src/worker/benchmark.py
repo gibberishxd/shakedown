@@ -63,6 +63,23 @@ Answer with only JSON:
 "reason": "one sentence"}"""
 MATCH_RULES = ("describes", "same_cause")
 
+INTENDED_SYSTEM = """You check whether a bug report from an automated tester describes behaviour \
+the app's team made deliberately. You get the report and a list of known, intended behaviours. \
+It matches only when the report clearly describes one of them; a different problem on the same \
+page or in the same feature does not count.
+Answer with only JSON: {"match": <intended behaviour id or null>, "reason": "one sentence"}"""
+
+
+@dataclass(frozen=True)
+class IntendedBehaviour:
+    """D133: deliberate behaviour of a demo app (bugs.json "intended"). A report of it isn't a
+    planted bug and isn't a false alarm: it is listed apart and left out of both."""
+
+    id: str
+    page: str
+    title: str
+    description: str
+
 
 @dataclass(frozen=True)
 class PlantedBug:
@@ -100,8 +117,12 @@ class MatchDecision:
     stage: str = "verified"
     failure_kind: str | None = None  # for "could_not_replay": evidence.replay_failure.kind
     # Run 10: why it matched: "describes", "same_cause" (the judge) or "bug_page" (a
-    # deterministic finding on a broken link's target). None when nothing matched.
+    # deterministic finding on a broken link's target); D133: "intended". None when nothing
+    # matched.
     rule: str | None = None
+    # D133: the intended behaviour (bugs.json "intended") the report describes, when it
+    # matched no planted bug. Such a report counts neither for nor against the agent.
+    intended: str | None = None
 
 
 @dataclass
@@ -136,6 +157,8 @@ class BenchmarkScores:
     benchmark_version: str = BENCHMARK_VERSION
     # Run 8, N3: 95% intervals on recall ("ai_recall", "recall"), see worker/stats.py.
     intervals: dict = field(default_factory=dict)
+    # D133: clean-build reports of intended behaviour, not counted as false alarms.
+    clean_intended: list[MatchDecision] = field(default_factory=list)
 
 
 def load_planted(path: Path = BUGS_JSON) -> list[PlantedBug]:
@@ -151,6 +174,15 @@ def load_planted(path: Path = BUGS_JSON) -> list[PlantedBug]:
             link_target=b.get("link_target"),
         )
         for b in data["bugs"]
+    ]
+
+
+def load_intended(path: Path = BUGS_JSON) -> list[IntendedBehaviour]:
+    """D133: the app's deliberate behaviour (bugs.json "intended"); [] when it lists none."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [
+        IntendedBehaviour(b["id"], b["page"], b["title"], b["description"])
+        for b in data.get("intended", [])
     ]
 
 
@@ -207,13 +239,34 @@ def bug_page_match(report: Bug, planted: list[PlantedBug]) -> PlantedBug | None:
     return next((b for b in planted if b.link_target and b.link_target in paths), None)
 
 
+def ask_intended(
+    llm: LLMClient, report: Bug, intended: list[IntendedBehaviour]
+) -> tuple[str | None, str]:
+    """D133: which intended behaviour the report describes, if any: (id or None, reason)."""
+    listing = "\n".join(f"{b.id}. [{b.page}] {b.title}: {b.description}" for b in intended)
+    prompt = (
+        f"REPORT: {report.title}\nPage: {report.page_url}\n"
+        f"Expected: {report.expected or '-'}\nActual: {report.actual or '-'}\n\n"
+        f"INTENDED BEHAVIOUR:\n{listing}"
+    )
+    answer = parse_json_object(llm.complete(prompt, system=INTENDED_SYSTEM, cheap=True).text) or {}
+    match = answer.get("match")
+    matched = match if match in {b.id for b in intended} else None
+    return matched, str(answer.get("reason") or "no clear answer")
+
+
 def match_report(
-    llm: LLMClient, run_id: str, report: Bug, planted: list[PlantedBug]
+    llm: LLMClient,
+    run_id: str,
+    report: Bug,
+    planted: list[PlantedBug],
+    intended: list[IntendedBehaviour] | None = None,
 ) -> MatchDecision:
     """Match a report to a planted bug: the bugs on its page first, then every planted bug.
 
     The second round catches a bug seen on another page than bugs.json lists (a $NaN price
     from the product list showing up in the cart). It only runs when the first found nothing.
+    D133: a report that matches no planted bug is then checked against `intended`.
     """
     if bug := bug_page_match(report, planted):
         return MatchDecision(
@@ -230,7 +283,7 @@ def match_report(
     if matched is None and len(candidates) < len(planted):
         candidates = planted
         matched, reason, rule = ask_judge(llm, report, candidates)
-    return MatchDecision(
+    decision = MatchDecision(
         run_id=run_id,
         report=report.title,
         page=path_of(report.page_url),
@@ -239,6 +292,11 @@ def match_report(
         reason=reason,
         rule=rule,
     )
+    if matched is None and intended:
+        decision.intended, why = ask_intended(llm, report, intended)
+        if decision.intended:
+            decision.reason, decision.rule = why, "intended"
+    return decision
 
 
 def as_bug_id(value) -> int | None:
@@ -267,6 +325,7 @@ def score(
     clean_before: dict[str, int] | None = None,
     reviewer: str = "",
     estimated_costs: dict[str, float] | None = None,
+    clean_intended: list[MatchDecision] | None = None,
 ) -> BenchmarkScores:
     """Compute the scores from match decisions (one list per buggy run).
 
@@ -301,7 +360,9 @@ def score(
 
     ai_bugs = [b for b in planted if b.detection == "agent"]
     all_decisions = [d for ds in kept.values() for d in ds]
-    matched = sum(1 for d in all_decisions if d.matched is not None)
+    # D133: a verified report of intended behaviour counts neither for nor against precision.
+    counted = [d for d in all_decisions if not d.intended]
+    matched = sum(1 for d in counted if d.matched is not None)
     per_bug = {
         b.id: {
             "title": b.title,
@@ -331,6 +392,7 @@ def score(
         "discarded_at_replay": len(discarded),
         "discard_reasons": dict(sorted(reasons.items())),
         "bugs_lost": bugs_lost,
+        "intended": len(all_decisions) - len(counted),
     }
     clean_before = clean_reports if clean_before is None else clean_before
     avg_estimate, per_bug_estimate = estimated_cost(estimated_costs, kept, planted)
@@ -346,7 +408,7 @@ def score(
         runs_buggy=len(buggy),
         recall=mean(recall_over(planted, kept)),
         ai_recall=mean(recall_over(ai_bugs, kept)),
-        precision=matched / len(all_decisions) if all_decisions else 0.0,
+        precision=matched / len(counted) if counted else 0.0,
         false_alarms=mean(clean_reports.values()),
         avg_cost_usd=sum(costs) / len(costs) if costs else 0.0,
         avg_duration_s=sum(durations) / len(durations) if durations else 0.0,
@@ -362,6 +424,7 @@ def score(
         avg_estimated_cost_usd=avg_estimate,
         estimated_cost_per_verified_bug=per_bug_estimate,
         intervals=intervals,
+        clean_intended=list(clean_intended or []),
     )
 
 
@@ -586,6 +649,14 @@ def _print_set(name: str, scores: BenchmarkScores) -> None:
         print("                 all     " + fmt(scores.intervals["recall"]))
     print(f"  precision      {scores.precision:.0%}  (reports that matched a planted bug)")
     print(f"  false alarms   {scores.false_alarms:.1f}  (reports per run on the clean build)")
+    buggy_intended = [d.intended for d in scores.decisions if d.intended and d.stage == "verified"]
+    clean_intended = [d.intended for d in scores.clean_intended]
+    if buggy_intended or clean_intended:
+        which = ", ".join(sorted(set(buggy_intended + clean_intended)))
+        print(  # D133: deliberate behaviour, neither found nor a false alarm
+            f"  intended       {len(buggy_intended)} buggy, {len(clean_intended)} clean"
+            f"  (deliberate behaviour, not counted: {which})"
+        )
     funnel = scores.verification
     if funnel:
         reasons = ", ".join(f"{k} {n}" for k, n in funnel["discard_reasons"].items()) or "none"
@@ -635,14 +706,20 @@ def all_reports(session: Session, run_id: str) -> list[Bug]:
     return session.query(Bug).filter(Bug.run_id == run_id).order_by(Bug.created_at).all()
 
 
-def staged_match(llm: LLMClient, run_id: str, report: Bug, planted: list[PlantedBug]):
+def staged_match(
+    llm: LLMClient,
+    run_id: str,
+    report: Bug,
+    planted: list[PlantedBug],
+    intended: list[IntendedBehaviour] | None = None,
+):
     """match_report plus how verification ended for the report. Duplicates aren't matched:
     the report they duplicate already is, and they would only cost judge calls."""
     stage, kind = stage_of(report)
     if stage == "duplicate":
         decision = MatchDecision(run_id, report.title, path_of(report.page_url), [], None, "")
     else:
-        decision = match_report(llm, run_id, report, planted)
+        decision = match_report(llm, run_id, report, planted, intended)
     decision.stage, decision.failure_kind = stage, kind
     return decision
 
@@ -663,6 +740,7 @@ def save_scores(
         "verification": verification_details(scores),
         "reported_models": scores.reported_models,
         "intervals": scores.intervals,
+        "clean_intended": [asdict(d) for d in scores.clean_intended],
         **(extra or {}),
     }
     if holdout:
@@ -702,14 +780,37 @@ def save_scores(
     return result
 
 
-def score_set(session, judge, buggy_ids, clean_ids, planted, commit) -> BenchmarkScores:
-    """Match the buggy runs' reports to `planted` and score them with the clean runs."""
+def score_set(
+    session, judge, buggy_ids, clean_ids, planted, commit, intended=None
+) -> BenchmarkScores:
+    """Match the buggy runs' reports to `planted` and score them with the clean runs.
+
+    D133: with `intended` (the app's deliberate behaviour), each clean-build report is checked
+    against it, and the ones that match aren't counted as false alarms (listed apart)."""
+    intended = intended or []
     finished = [run for run_id in buggy_ids + clean_ids if (run := session.get(Run, run_id))]
     buggy = {
-        run_id: [staged_match(judge, run_id, bug, planted) for bug in all_reports(session, run_id)]
+        run_id: [
+            staged_match(judge, run_id, bug, planted, intended)
+            for bug in all_reports(session, run_id)
+        ]
         for run_id in buggy_ids
     }
-    clean = {run_id: len(report_bugs(session, run_id)) for run_id in clean_ids}
+    clean_intended: list[MatchDecision] = []
+    clean: dict[str, int] = {}
+    for run_id in clean_ids:
+        reports = report_bugs(session, run_id)
+        for bug in reports if intended else []:
+            behaviour, why = ask_intended(judge, bug, intended)
+            if behaviour:
+                clean_intended.append(
+                    MatchDecision(
+                        run_id, bug.title, path_of(bug.page_url), [], None, why,
+                        rule="intended", intended=behaviour,
+                    )
+                )  # fmt: skip
+        listed = sum(1 for d in clean_intended if d.run_id == run_id)
+        clean[run_id] = len(reports) - listed
     clean_before = {
         run_id: sum(1 for bug in all_reports(session, run_id) if bug.duplicate_of_id is None)
         for run_id in clean_ids
@@ -733,4 +834,5 @@ def score_set(session, judge, buggy_ids, clean_ids, planted, commit) -> Benchmar
         clean_before=clean_before,
         reviewer=reviewer_of(finished),
         estimated_costs={str(run.id): run.estimated_cost_usd for run in finished},
+        clean_intended=clean_intended,
     )

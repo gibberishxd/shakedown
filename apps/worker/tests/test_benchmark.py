@@ -4,12 +4,15 @@ import pytest
 
 from worker.benchmark import (
     HOLDOUT_BUGS_JSON,
+    IntendedBehaviour,
     MatchDecision,
     PlantedBug,
     candidates_for,
     judge_name,
+    load_intended,
     load_planted,
     match_report,
+    print_scores,
     score,
 )
 from worker.llm import FakeClient
@@ -586,3 +589,70 @@ def test_the_judge_sees_a_bugs_root_cause_when_bugs_json_gives_one():
     llm = FakeClient(texts=['{"match": 1, "reason": "same cause"}'])
     match_report(llm, "r", report("ABC shows NaN", "/x"), [bug])
     assert "Cause: no check" in llm.calls[0]["prompt"]
+
+
+# --- Intended behaviour (D133): deliberate demo behaviour isn't a false alarm -------------------
+
+ORDERS_NOT_SAVED = IntendedBehaviour(
+    "B4", "/checkout", "Placed orders aren't saved", "the confirmation says it's a demo"
+)
+
+
+def test_bugs_json_lists_the_shops_intended_behaviour():
+    assert [b.id for b in load_intended()] == ["B4"]
+    assert load_intended(HOLDOUT_BUGS_JSON) == []
+
+
+def test_a_report_of_intended_behaviour_is_recorded_as_such():
+    llm = FakeClient(
+        texts=[
+            '{"match": null, "reason": "no planted bug"}',
+            '{"match": "B4", "reason": "the demo never saves orders"}',
+        ]
+    )
+    result = match_report(
+        llm, "r", report("Order never appears", "/orders"), PLANTED, [ORDERS_NOT_SAVED]
+    )
+    assert result.matched is None and result.intended == "B4"
+    assert result.rule == "intended" and "never saves orders" in result.reason
+    assert "Placed orders aren't saved" in llm.calls[-1]["prompt"]
+
+
+def test_intended_behaviour_is_only_asked_about_when_no_planted_bug_matches():
+    llm = FakeClient(texts=['{"match": 5, "reason": "same wrong total"}'])
+    result = match_report(
+        llm, "r", report("Total wrong for 2 mugs", "/cart"), PLANTED, [ORDERS_NOT_SAVED]
+    )
+    assert result.matched == 5 and result.intended is None
+    assert len(llm.calls) == 1
+
+
+def test_an_answer_outside_the_intended_list_is_no_match():
+    llm = FakeClient(texts=['{"match": null}', '{"match": "B6", "reason": "?"}'])
+    result = match_report(llm, "r", report("x", "/checkout"), PLANTED, [ORDERS_NOT_SAVED])
+    assert result.intended is None and result.rule is None
+
+
+def test_intended_behaviour_is_left_out_of_precision_and_counted_apart():
+    intended = staged("a", None)
+    intended.intended = "B4"
+    scores = score(
+        {"a": [staged("a", 1), staged("a", None), intended]},
+        {"clean": 0},
+        PLANTED,
+        [],
+        [],
+        "p",
+        "m",
+        "c",
+    )
+    assert scores.precision == 0.5  # 1 of the 2 counted reports, not 1 of 3
+    assert scores.verification["intended"] == 1
+
+
+def test_printed_scores_list_intended_behaviour_apart(capsys):
+    intended = staged("a", None)
+    intended.intended = "B4"
+    scores = score({"a": [staged("a", 1), intended]}, {"c": 0}, PLANTED, [], [], "p", "m", "c")
+    print_scores(scores)
+    assert "intended       1 buggy, 0 clean" in capsys.readouterr().out
