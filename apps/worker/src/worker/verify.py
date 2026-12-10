@@ -298,7 +298,11 @@ def _candidates(page: Page, element: dict) -> int:
         found = page.get_by_text(name, exact=True).count()
     css = element.get("css")
     if not found and css:
-        found = page.locator(css).count()
+        # Only an element of the recorded role counts while waiting: right after a client-side
+        # link the old page can still match the CSS path ("main input" was the old page's
+        # number field, not the "Discount code" textbox; run fb36ae8e, D134).
+        by_css = page.locator(css)
+        found = by_css.and_(page.get_by_role(role)).count() if role else by_css.count()
     return found
 
 

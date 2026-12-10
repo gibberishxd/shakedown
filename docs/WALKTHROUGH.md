@@ -1770,3 +1770,28 @@ verifier says whether the behaviour shows, not whether it was intended.
 3. *How do you know the fix works on real data?* `reverify 7856c07c --status dismissed --judge`
    with the local judge ($0): bug 8's own steps now compare the Save click and are confirmed by
    measurement; a new deep run measures it in the benchmark.
+
+## After benchmark v4: measurements fall back like replay, and replay waits for the right element (`verify.py: _candidates`, `execute.py: measure_plans`, D134)
+
+**What.** Deep mode verifies many findings by re-running its measuring snippet in a fresh
+browser after repeating the "setup steps" the model named. Two things made that fail on real
+bugs: the model's setup can leave a step out (signing in), and replay could type into the wrong
+field right after a client-side navigation. Now a measurement tries the model's setup first and
+then the same fallback plans replay uses (every step up to its last setup step), keeping each
+plan's verdict; and replay's wait only accepts a CSS-path match of the recorded role.
+
+**Why the race happened.** A single-page app changes the URL first and draws the next page a
+moment later. Replay waits until "something matching the element" is on the page; the CSS path
+`main input` matched the product page's quantity field, still on screen, so the wait ended,
+the label lookup ("Discount code") failed, and the CSS fallback chose the quantity field.
+
+**Weak spots.** The full fallback can repeat hundreds of steps (slow, and side effects such as a
+second order are repeated). A role-less recorded element still waits on any CSS match.
+
+**Interview Q&A**
+1. *Why not require the role in the CSS fallback as well?* Our recorded roles sometimes differ
+   from the browser's; the fallback is what rescues those steps. Only the wait was wrong.
+2. *Why try the model's setup first if it can be incomplete?* It is short and fast, and usually
+   right; the fallback only runs when it doesn't confirm.
+3. *How was it checked on real data without saving anything?* The three reports were verified
+   again inside a database transaction that was rolled back.
