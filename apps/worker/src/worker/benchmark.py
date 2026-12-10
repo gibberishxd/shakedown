@@ -250,8 +250,9 @@ def ask_intended(
         f"INTENDED BEHAVIOUR:\n{listing}"
     )
     answer = parse_json_object(llm.complete(prompt, system=INTENDED_SYSTEM, cheap=True).text) or {}
-    match = answer.get("match")
-    matched = match if match in {b.id for b in intended} else None
+    ids = {b.id.lower(): b.id for b in intended}
+    # Judges copy the list's punctuation: "B4." or " b4 " is B4 (like 2.0 for 2, as_bug_id).
+    matched = ids.get(str(answer.get("match") or "").strip().rstrip(".:").lower())
     return matched, str(answer.get("reason") or "no clear answer")
 
 

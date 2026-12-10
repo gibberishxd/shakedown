@@ -656,3 +656,11 @@ def test_printed_scores_list_intended_behaviour_apart(capsys):
     scores = score({"a": [staged("a", 1), intended]}, {"c": 0}, PLANTED, [], [], "p", "m", "c")
     print_scores(scores)
     assert "intended       1 buggy, 0 clean" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("answer", ['"B4."', '" b4 "', '"B4"'])
+def test_an_intended_id_is_read_however_the_judge_writes_it(answer):
+    # gemma4:12b answers "B4." (it copies the dot from the list), as judges wrote 2.0 for 2.
+    llm = FakeClient(texts=['{"match": null}', f'{{"match": {answer}, "reason": "demo"}}'])
+    result = match_report(llm, "r", report("x", "/checkout"), PLANTED, [ORDERS_NOT_SAVED])
+    assert result.intended == "B4"
