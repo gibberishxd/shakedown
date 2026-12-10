@@ -2015,3 +2015,24 @@ the owner's, the choice made:
   confirmed by measurement, no model call. The other dismissed report (B4, deliberate) now
   reproduces too, so a benchmark would count it as unmatched unless B4 is listed in `not_bugs`.
   Loop and deep benchmark numbers on v4 need measuring again with this change.
+
+## D134. A measurement's setup falls back like replay, and replay waits for the right element (2026-12-10)
+- **Context:** run `fb36ae8e` (a `run-local` deep run, not signed in by the benchmark) left
+  three real findings unverified (planted bugs 7, 8 and 11), all `measure` reports. Read again:
+  1. **A race in replay (both engines).** Right after a client-side link the URL changes before
+     the next route is drawn. `wait_for_target` counted any element on the recorded CSS path, so
+     the old page's number field (`main input`) ended the wait and stood in for the
+     "Discount code" textbox: "Cannot type text into input[type=number]".
+  2. **No fallback for a measurement's setup.** The model's setup left out signing in, so the
+     re-measurement ran on the login page. Replay has a fallback (every step up to the report's
+     last, D132); measurements had none.
+- **Decision:** while waiting, a CSS match counts only if it has the recorded role (the CSS
+  fallback after the wait is unchanged). A measurement or check tries the model's own setup,
+  then the replay plans (D132's, ending at its last setup step), and keeps every plan's verdict
+  (`evidence.measure_plans`). Setup steps that failed in the agent's own run are left out, as
+  replay plans leave them out (a test covers it; it wasn't the cause in this run).
+- **Alternatives:** require the role in the CSS fallback too (breaks replay when our recorded
+  role differs from the browser's, which `get_by_text` and the CSS path rescue today); give the
+  model's setup a sign-in step automatically (only fixes the login case).
+- **Measured ($0, rolled back):** run `fb36ae8e`'s three unverified reports now verify: bug 7
+  from the model's own setup, bugs 8 and 11 through the full fallback.

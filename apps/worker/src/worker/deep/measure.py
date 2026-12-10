@@ -44,8 +44,10 @@ def verify_measurement(
     spec: dict,
     setup: list[ReplayStep],
     target_url: str,
+    start_url: str | None = None,
 ) -> MeasureVerdict:
-    """Repeat a measurement or check finding in a new page of `context`."""
+    """Repeat a measurement or check finding in a new page of `context`. `setup` is replayed
+    from `start_url` (default the run's start page)."""
     page = context.new_page()
     try:
         page.set_viewport_size(size_or_desktop(str(spec.get("viewport") or "desktop")))
@@ -53,7 +55,7 @@ def verify_measurement(
         toolbox.attach()
         try:
             if setup:
-                replay(page, target_url, setup)
+                replay(page, start_url or target_url, setup)
             else:
                 page.goto(str(spec.get("url") or target_url), timeout=NAVIGATION_TIMEOUT_MS)
                 wait_until_quiet(page, SETTLE_MS)

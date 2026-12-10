@@ -859,18 +859,58 @@ def _verify_deep(
         else:
             status, reason = "unverified", f"could not replay: {verdict.reason}"
     elif kind in ("measure", "check"):
-        setup = [_replay_step_of(steps[i]) for i in spec.get("setup_steps") or [] if i in steps]
-        context = new_context()
-        try:
-            measured = verify_measurement(context, guard, spec, setup, run.target_url)
-        finally:
-            context.close()
+        measured, tried = None, []
+        for start_url, setup in measure_plans(bug, spec, steps, run.target_url):
+            context = new_context()
+            try:
+                measured = verify_measurement(
+                    context, guard, spec, setup, run.target_url, start_url
+                )
+            finally:
+                context.close()
+            tried.append(
+                {
+                    "start": start_url,
+                    "steps": len(setup),
+                    "status": measured.status,
+                    "reason": measured.reason,
+                }
+            )
+            if measured.status == "confirmed":
+                break
         status, reason = measured.status, measured.reason
-        bug.evidence = {**(bug.evidence or {}), "remeasured": measured.result}
+        bug.evidence = {
+            **(bug.evidence or {}),
+            "remeasured": measured.result,
+            "measure_plans": tried,  # every plan's verdict, as replay keeps (D132)
+        }
     else:
         status, reason = "unverified", "the report gave no way to verify it"
     _set_deep_status(bug, status, spec, reason)
     return status
+
+
+def measure_plans(
+    bug: Bug, spec: dict, steps: dict, target_url: str
+) -> list[tuple[str, list[ReplayStep]]]:
+    """Where to start a measurement's setup and which steps to repeat: the model's own setup
+    first, then the usual replay plans (every step of the run up to the setup's last), without
+    repeating a plan (D134).
+
+    Benchmark v4 (run fb36ae8e): a setup step that had failed in the agent's own run was
+    repeated and failed the setup ("Cannot type text into input[type=number]"), and a setup
+    that left out signing in measured the login page. Steps that didn't take effect are left
+    out, as replay plans leave them out, and the fallback covers what the model left out."""
+    own = [
+        _replay_step_of(steps[i])
+        for i in spec.get("setup_steps") or []
+        if i in steps and _took_effect(steps[i])
+    ]
+    plans = [(target_url, own)]
+    for plan in replay_plans(bug, steps, target_url):
+        if plan[1] and plan not in plans:
+            plans.append(plan)
+    return plans
 
 
 def _set_deep_status(bug: Bug, status: str, spec: dict, reason: str) -> None:

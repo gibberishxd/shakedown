@@ -537,3 +537,21 @@ def test_a_navigation_to_another_page_is_still_the_action_under_test(context, si
     verify_bug(context, llm, url, [to_cart], "x", None, None)
     prompt = llm.calls[0]["prompt"]
     assert "re-checked" not in prompt and "the action under test (navigate)" in prompt
+
+
+def test_replay_waits_for_the_field_instead_of_typing_into_the_old_pages_input(context, site_url):
+    # Run fb36ae8e: right after a client-side link the old page's number field was the only
+    # "main input", so the CSS path stood in for the not-yet-drawn "Discount code" textbox and
+    # replay typed SAVE10 into the quantity ("Cannot type text into input[type=number]").
+    url = f"{site_url}/late-route.html"
+    code = {"role": "textbox", "name": "Discount code", "css": "main input", "nth": 0, "count": 1}
+    page = context.new_page()
+    replay(
+        page,
+        url,
+        [
+            ReplayStep("click", {}, {"role": "link", "name": "Cart"}, url),
+            ReplayStep("type", {"text": "SAVE10"}, code, f"{url}?cart"),
+        ],
+    )
+    assert page.input_value("#code") == "SAVE10"
