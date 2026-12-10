@@ -301,6 +301,20 @@ No usage limit hit; about $4.2 API-equivalent in all, $0 charged. **Next:** the 
 (a report's fallback replays end where it was filed, not at its last step; `reverify` doesn't try
 a deep report's own steps), test first, then one deep shop run to measure it.
 
+## After benchmark v4: the verification fixes (2026-12-10, PRs #56–#61)
+| Step | Status | Result |
+|---|---|---|
+| Replay compares the action under test (D132) | merged (#57, #58) | Bug 8 verifies by measurement; deep shop 78% / 85% / 100% precision (`ad446bb8`) |
+| Intended behaviour listed apart (D133) | merged (#59) | B4 listed apart; B6 stays counted (the owner's call) |
+| Measurements fall back like replay; replay waits for the right element (D134) | merged (#60) | Run `fb36ae8e`'s bugs 7, 8, 11 verify ($0, rolled back) |
+| Benchmarks on `main` (owner's login) | done | Deep shop 78% / 85% / 100% / 1.0 (`018c9474`); loop shop 33% / 54% / 100% / 1.0, holdout 50% / 67% / 89% / 1.0 (`12c9c9ba`) |
+| "Does nothing" read from the title (D135) | open (#61) | The loop's lost holdout bug 5 verifies ($0, local judge) |
+
+**Next:** the verification judge believed a report over the replay (the clean holdout's "wrong
+room name": every step booked the Garden Room); bug 12 is never found; logout (bug 11) can't be
+reached under the saved sign-in (the owner's call). The loop's holdout needs more runs to tell a
+change from noise (8 runs per app, about $0.85).
+
 ## Needs me
 0. **Run 10's calls: decided on 2026-12-06** ("do everything", D130): #37–#47 merged; shop N1, L1
    and the holdout's H1–H6 fixed as benchmark v4 (D131); N2 a false alarm; RA-1 "5 of 6, 4 by the

@@ -119,7 +119,8 @@ the default agent of the loop (D91, D92, D104). The owner's calls after run 10 a
 tightened and every result re-scored, console warnings once per problem, benchmark v4 (D131),
 merged in PRs #48–#51.
 
-**Now:** the deep-mode replay fix (a deep report's fallback replays end where it was filed, not at
-its last step; `reverify` doesn't try a deep report's own steps). The owner asked me to write it,
-test first, then measure with one deep shop run (needs the owner's OK). Rule-b matches stay
-hand-checked (OPEN_QUESTIONS 15).
+**After benchmark v4 (2026-12-10, PRs #56–#60 merged, #61 open):** verification fixed (D132–D135):
+deep mode on the shop 78% AI-only / 85% / 100% precision in two runs, nothing found lost at
+verification; deliberate behaviour (B4) listed apart, B6 counted. **Next:** the verification
+judge believes a report over the replay; bug 12 never found; logout (bug 11) unreachable under
+the saved sign-in (the owner's call). Rule-b matches stay hand-checked (OPEN_QUESTIONS 15).

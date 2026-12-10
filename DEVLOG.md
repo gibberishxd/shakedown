@@ -166,3 +166,15 @@ Benchmark scores go here too, once Phase 2 exists.
 - Learned: deep mode found bug 8 and verification lost it, because its fallback replays end where
   the report was filed (190 steps later), not at the report's last step; and an agent that tests
   two invalid fields at once can talk itself out of a bug (bug 6).
+
+## 2026-12-10 (after benchmark v4: verification fixes, PRs #56–#61)
+- Fixed what verification lost: replay compares the action under test, not a closing reload
+  (D132); deep reports re-checked from their own steps, every plan's verdict kept; measurements
+  fall back like replay and replay waits for the right element (D134); deliberate demo behaviour
+  listed apart (D133); "does nothing" read from the title (D135, #61).
+- Measured on the owner's login ($0): deep mode on the shop 78% AI-only / 85% / 100% precision in
+  two runs (v4 before: 56% / 69% / 92%); the loop unchanged on the shop, its holdout 50% / 67%
+  (one bug lost to the classifier, now fixed; the rest within noise).
+- Learned: `run-local` isn't signed in like `bench`, so it can't stand in for a benchmark run;
+  a single-page app changes the URL before it draws the page; the judge can be talked into a
+  report's story when the replay says otherwise.
