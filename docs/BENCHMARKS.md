@@ -131,6 +131,10 @@ the API-equivalent estimate ("est."), computed from the CLI's token counts at li
 | deep mode · claude-sonnet-5-5, benchmark v4, **holdout** 1 + clean (`run-local` + `score-runs`) | 100% (51–100) | 100% | 100% | 0.0 | $0.00 (est. $0.70) | 261 s | gemma4:12b (pinned) | 837bde1 |
 | claude-cli · claude-haiku-5-5 (loop), **benchmark v4**, shop 2 + clean (2026-12-09) | 33% (16–56) | 54% | 95% | 1.0 (deliberate: B6) | $0.00 (est. $0.11) | 280 s | gemma4:12b (pinned) | 837bde1 |
 | claude-cli · claude-haiku-5-5 (loop), benchmark v4, **holdout** 2 + clean | 75% (41–93) | 83% | 100% | 0.0 | $0.00 (est. $0.10) | | gemma4:12b (pinned) | 837bde1 |
+| **deep mode** · claude-sonnet-5-5, benchmark v4 **with the replay fix** (D132), shop 1 + clean (`ad446bb8`, 2026-12-10) | 78% (45–94) | 85% | 100% | 2.0 (B4, B6) | $0.00 (est. $1.19) | 343 s | gemma4:12b (pinned) | fe8fe9b |
+| **deep mode** · claude-sonnet-5-5, benchmark v4 **on `main` after D132–D134**, shop 1 + clean (`018c9474`) | 78% (45–94) | 85% | 100% | 1.0 (B6; B4 listed as intended, D133) | $0.00 (est. $1.16) | 365 s | gemma4:12b (pinned) | 12a3999 |
+| claude-cli · claude-haiku-5-5 (loop), benchmark v4 on `main` after D132–D134, shop 2 + clean (`12c9c9ba`) | 33% (16–56) | 54% | 100% | 1.0 (B6) | $0.00 (est. $0.11) | 274 s | gemma4:12b (pinned) | 12a3999 |
+| claude-cli · claude-haiku-5-5 (loop), the same, **holdout** 2 + clean | 50% (22–78) | 67% | 89% | 1.0 (a real false alarm: wrong room) | $0.00 (est. $0.11) | | gemma4:12b (pinned) | 12a3999 |
 
 ## Six check improvements (2026-11-23): regression against run 8's API row
 
@@ -381,6 +385,43 @@ crawl (`worker scan`) reported 0 findings on both clean builds. No usage limit w
   alarms fell from 3.0 to 1.0 and its holdout ones from 6.0 to 0.0, which is what v4's fixes were
   for.
 
+## After the verification fixes (D132–D135, 2026-12-10)
+
+Benchmark v4 lost planted bug 8 at verification (above). Four fixes followed, each its own PR with
+tests first: replay compares the action under test, not a closing reload (D132, #58); deep
+mode's own steps are re-checked and every plan's verdict kept (#57); deep-mode measurements fall
+back like replay, and replay waits for the right element (D134, #60); deliberate demo behaviour
+is listed apart (D133, #59: B4 only, B6 stays counted). D135 (#61, open at the time of writing)
+narrows the "does nothing" classifier. All on the owner's login, $0 charged, judge gemma4:12b.
+
+| | Deep mode, Sonnet 5.5: v4 | with D132 (`ad446bb8`) | on `main` (`018c9474`) | Loop, Haiku 5.5: v4 | on `main` (`12c9c9ba`) |
+|---|---|---|---|---|---|
+| Shop AI-only recall | 56% | **78%** | **78%** (7/9; 45–94%) | 33% | 33% (6/18; 16–56%) |
+| Shop recall | 69% | 85% | 85% | 54% | 54% |
+| Shop precision | 92% | 100% | 100% | 95% | 100% |
+| Correct reports discarded | 1 (bug 8) | 0 | 0 | 0 | 0 |
+| Shop clean false alarms | 1.0 | 2.0 (B4, B6) | 1.0 (B6) | 1.0 | 1.0 (B6) |
+| Holdout AI-only / all | (100% / 100%, not re-run) | | | 75% / 83% | 50% / 67% |
+| Holdout precision / clean false alarms | | | | 100% / 0.0 | 89% / 1.0 |
+
+- **Deep mode:** two runs on the fixed code agree (78% / 85% / 100%). Bug 8 now verifies by
+  measurement (the Save click changed nothing); on the clean build, B6 verified through the new
+  re-check ("Cart (1)" after Add to cart, "Cart (0)" after the reload). Deep mode found bugs 1–10
+  and 13; 11 (logout is denied under the saved sign-in) and 12 (the wrong-password message)
+  remain.
+- **The loop on the shop** is unchanged. **On the holdout** it found 4 of 8 instead of 6 of 8:
+  bug 5 was found in both runs but dismissed once by the "does nothing" classifier (its report
+  ended "…and the booking form showed no confirmation"; fixed by D135, re-verified at $0); bugs 3
+  and 6 were each reported in one run fewer. The loop's exploration didn't change, and with 8
+  slots one bug in one run is 12.5 points (the intervals overlap almost completely).
+- **Hand check of the loop's holdout reports:** "the phone field accepts any text" is a real,
+  unplanted validation gap; the clean build's "wrong room name" is a **real false alarm**: every
+  booking step was on `/rooms/1` (the Garden Room, $240 for two nights), the agent believed it
+  had booked the suite, and the verification judge took the report's word over the replay.
+- **Not comparable:** `fb36ae8e`, a `run-local` deep run without the benchmark's saved sign-in;
+  verification couldn't reach signed-in pages. It found bug 11 (logout is allowed there) and
+  showed D134's two weaknesses.
+
 ## Real-world v1 (run 8, N4): real reported bugs in IT-Tools and react-admin
 
 A separate benchmark (`docs/REAL_WORLD.md`, rows in `apps/realworld/results.jsonl`): real bugs
@@ -481,6 +522,13 @@ right. Deep mode found every holdout bug again. Its shop recall fell to 69%: bug
 two invalid fields at once, and bug 8 was found but lost at verification, because a deep report's
 fallback replays end where the report was filed, not at its last step. Verification is again
 where found bugs get lost.
+
+**After the verification fixes.** Verification stopped losing what deep mode found: bug 8 was
+lost because the judge compared the reload, not the Save; bugs 7, 8 and 11 because a measurement
+had no fallback and replay typed into the old page's field. Two deep runs on the fixed code agree
+at 78% AI-only / 100% precision. The next weak spots are both in verification's judgement: a
+"does nothing" classifier that read side remarks (D135), and a judge that believes the report
+over the replay.
 
 \* The v2 baseline's shop lost bug 5 three times to a guard of mine in the demo app (D96).
 
