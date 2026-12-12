@@ -143,7 +143,8 @@ BROWSER_TOOLS = [
     _tool(
         "check_layout",
         "Measure the layout at the current viewport: horizontal overflow, elements sticking "
-        "out, small tap targets and small text.",
+        "out, small tap targets, small text, and boxes that shift sideways when a field is "
+        "focused (it focuses fields, never types).",
     ),
     _tool("check_meta", "Check the page's metadata: Open Graph, twitter:card, canonical, icons."),
     _tool(

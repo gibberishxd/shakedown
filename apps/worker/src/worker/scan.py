@@ -127,8 +127,15 @@ def passive_scan(
     def save_mobile(png: bytes, url: str) -> str:
         return storage.save(f"{key_prefix}/page-{number:03d}-mobile.png", png)
 
+    evidence = itertools.count(1)
+
+    def save_evidence(png: bytes, label: str) -> str:
+        return storage.save(f"{key_prefix}/page-{number:03d}-{label}-{next(evidence)}.png", png)
+
     with guarded_context(settings, target_url, browser, login, viewport) as (context, guard):
-        options = VisitOptions(save_screenshot=save, save_mobile_screenshot=save_mobile)
+        options = VisitOptions(
+            save_screenshot=save, save_mobile_screenshot=save_mobile, save_evidence=save_evidence
+        )
 
         def visit(url: str) -> tuple[PageResult, list[str]]:
             blocked_before = len(guard.blocked)

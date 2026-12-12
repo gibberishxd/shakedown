@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scroll shift</title>
+  <link rel="icon" href="data:,">
+  <!-- A page-wide wrapper with overflow: hidden, a slider whose next slides sit off-screen, and
+       an amount field in a row that can't shrink: on a phone, focusing the field scrolls the
+       wrapper sideways and nobody can scroll it back. ?fixed uses overflow-x: clip instead. -->
+  <style>
+    body { margin: 0; font: 16px sans-serif; }
+    .main { overflow: hidden; }
+    .fixed .main { overflow: visible; overflow-x: clip; }
+    .row { display: flex; gap: 8px; padding: 16px; }
+    .picker { flex: 0 0 120px; }
+    .row input { flex: 1 0 320px; text-align: right; font-size: 20px; }
+    .slider { display: flex; gap: 16px; }
+    .slide { flex: 0 0 340px; height: 80px; background: #ccd; }
+  </style>
+</head>
+<body>
+  <div class="main">
+    <h1>Exchange</h1>
+    <div class="row">
+      <button type="button" class="picker">BTC</button>
+      <label for="amount" class="sr">Amount</label>
+      <input id="amount" inputmode="decimal" placeholder="0">
+    </div>
+    <div class="slider"><div class="slide">One</div><div class="slide">Two</div><div class="slide">Three</div></div>
+  </div>
+  <script>if (location.search === "?fixed") document.body.classList.add("fixed");</script>
+</body>
+</html>

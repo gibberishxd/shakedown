@@ -315,6 +315,21 @@ room name": every step booked the Garden Room); bug 12 is never found; logout (b
 reached under the saved sign-in (the owner's call). The loop's holdout needs more runs to tell a
 change from noise (8 runs per app, about $0.85).
 
+## Missed bug classes from a real-world comparison (2026-12-12, branch per group)
+A deep run on a private real-world target, compared with a manual test of the same site, found 9
+bugs the manual test didn't and missed 9 it found, including 2 of its 3 high-severity bugs. The
+work closes those gaps one class at a time, each with unit tests, a planted bug in the demo shop
+(benchmark v5) and a clean build that must stay quiet.
+
+| Group | Status | Result |
+|---|---|---|
+| A1 Content shifting sideways inside overflow: hidden boxes (D137) | PR open | Probe at 3 widths and after typing; planted bug 14 found at 375 px, clean build quiet |
+| A2 Dead clicks that depend on scroll position | todo | |
+| A5 Read-only mode and correct attribution of blocked requests | todo | |
+| B1/B2 Evidence that shows the bug; replay that restores conditions | todo | |
+| A3, A4, A6, A7, B3, C | todo | |
+| Benchmark v5 (deep mode, owner's login) | todo | plan to the owner first |
+
 ## Needs me
 0. **Run 10's calls: decided on 2026-12-06** ("do everything", D130): #37–#47 merged; shop N1, L1
    and the holdout's H1–H6 fixed as benchmark v4 (D131); N2 a false alarm; RA-1 "5 of 6, 4 by the
