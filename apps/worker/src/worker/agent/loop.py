@@ -441,6 +441,8 @@ class AgentRun:
         except PlaywrightError as error:
             return f"error: {_first_line(error)}", False
         wait_until_quiet(self.page, SETTLE_MS)
+        if action == "type":
+            self._record_shifts()
         if self.page.url != before:
             self._want_screenshot = True
             return f"ok, now on {self.page.url}", True
@@ -953,6 +955,18 @@ class AgentRun:
             line += "\nCHARTER TECHNIQUES NOT TRIED YET in this run (use each where it fits):"
             line += "".join(f"\n- {text}" for _, text in untried)
         return line
+
+    def _record_shifts(self) -> None:
+        """A1 (D137): an overflow: hidden box left scrolled sideways by typing is a finding."""
+        from worker.scroll_shift import current_shifts
+
+        shifts = current_shifts(self.page)
+        if not shifts:
+            return
+        url = self.page.url
+        page = self.result.pages.setdefault(url, PageResult(url=url, status=200))
+        known = {(s.container, s.viewport_width) for s in page.scroll_shifts}
+        page.scroll_shifts += [s for s in shifts if (s.container, s.viewport_width) not in known]
 
     def _drain_events(self, url: str) -> list[str]:
         """New console errors and failed requests since the last step, as short lines. Console

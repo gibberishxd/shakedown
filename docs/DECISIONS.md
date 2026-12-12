@@ -2089,3 +2089,36 @@ the owner's, the choice made:
   Garden Room page … not the suite the report says was booked"); the control, loop run
   `3aec1760`'s four confirmed reports (planted bugs 5, 8, 9, 13), all stay reproduced. The local
   gemma4:12b judge still confirmed the false alarm: the rule needs a judge that reads steps.
+
+## D137. Content that shifts sideways inside an overflow: hidden box is a deterministic finding (2026-12-12)
+- **Context:** a deep run on a private real-world target (target B) missed a high-severity bug a
+  manual test found: on a phone, typing in an amount field moved the whole page 79 px to the
+  left, and it stayed cut off. The cause is a known class: a box with `overflow: hidden` whose
+  content is wider than the box (off-screen slides, a decorative glow, a row that can't shrink)
+  is still a scroll container, so the browser scrolls it sideways to show a focused field's
+  text cursor, and the visitor has no way to scroll it back. Our layout check measured pages
+  once, at load, and never after a field got focus.
+- **Decision:** a probe (`worker/scroll_shift.py`). For every `overflow-x: hidden` box that is
+  wider inside than outside and holds a field, focus each field (focus only, nothing typed),
+  see which boxes scrolled sideways and whether they stay shifted after the field loses focus,
+  then put the page back. It runs in every page visit at the run's width, a tablet (768) and a
+  phone (375), with a before/after screenshot pair, and in deep mode's `check_layout`; after
+  every typing action, deep mode and the loop check for a box left shifted. One finding per box
+  across pages, naming the field, the shift, scrollWidth/clientWidth, the child sticking out
+  furthest and the fix (`overflow-x: clip`). High when the whole page (screen-wide, at least half
+  the page tall) moves on a phone; medium otherwise.
+- **Learned while building it:** Chrome scrolls the box to show the text cursor, not the field's
+  edge. A right-aligned field that sticks out shifts when typed in; a left-aligned one usually
+  doesn't; a script's `focus()` shifts it further than a tap. So the probe's shift is an upper
+  bound, and the after-typing check measures what a visitor gets.
+- **Planted bug 14 (benchmark v5, shop only):** every product page's buy box (quantity, Add to
+  cart, a "Pairs well with" strip) has `overflow: hidden` and, under 640 px, a right-aligned
+  quantity field 440 px wide. Tapping it and typing shifts the box ~70 px; the probe finds it at
+  375 px only. The clean build uses `overflow-x: clip` and a field that shrinks: quiet at every
+  width. The phone grid now uses `minmax(0, 1fr)` in both builds, as on wide screens (the new
+  strip would otherwise widen the column). `verify-bugs`: present on 5173, absent on 5174.
+- **Proposed holdout variant (not applied; the owner's OK first):** on a room page, the booking
+  form's price box with `overflow: hidden` and a right-aligned "Guests" or promo field too wide
+  for a phone, so typing in it shifts the box; the clean build clips.
+- **Alternatives:** type into fields during the crawl (not allowed in passive mode); report every
+  hidden-overflow box wider inside than outside (most never move: false alarms).

@@ -153,7 +153,7 @@ a {
 
 @media (max-width: 640px) {
   .product {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr); /* as on wide screens: content can't widen the column */
   }
 
   /* Bug 10 (class only added in the buggy build): on phones the title can't wrap, so long
@@ -254,4 +254,54 @@ input {
   padding: 24px 16px;
   border-top: 1px solid var(--border);
   color: var(--muted);
+}
+
+/* Bug 14 (v5): the product's buy box. overflow: hidden makes it a scroll box the browser can
+   scroll sideways (to show a focused field), with no way back for the visitor; the clean build
+   clips without scrolling and lets the field shrink. */
+.buy-box {
+  overflow: hidden;
+}
+
+.buy-box--clip {
+  overflow: visible;
+  overflow-x: clip;
+}
+
+.buy-box .row input {
+  text-align: right; /* an amount: digits line up on the right */
+}
+
+.pairs-title {
+  margin: 8px 0 4px;
+}
+
+.pairs {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pairs li {
+  flex: 0 0 200px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.buy-box--clip .pairs {
+  overflow-x: auto;
+}
+
+@media (max-width: 640px) {
+  .buy-box:not(.buy-box--clip) .row input {
+    flex: 0 0 440px;
+  }
+
+  .buy-box--clip .row input {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
 }

@@ -131,6 +131,17 @@
       "description": "Signed in, on My orders, opening Order #1001 shows Order #1002's number, items and total (each order shows the next one). Only reachable when signed in.",
       "detection": "agent",
       "how_to_detect": "Sign in, open My orders, open an order: the heading and items don't match the order that was clicked."
+    },
+    {
+      "id": 14,
+      "page": "/products/1",
+      "category": "layout",
+      "severity": "medium",
+      "title": "Buy box shifts sideways when the quantity field is focused on a phone",
+      "description": "At 375 px, every product page's buy box (quantity, Add to cart, 'Pairs well with') has overflow: hidden and a quantity field too wide for it. Tapping the quantity field and typing scrolls the box about 70 px to the left: the label and the start of the row are cut off, and the visitor can't scroll it back until a reload.",
+      "detection": "deterministic",
+      "how_to_detect": "At a 375 px viewport, focus #quantity (or tap it and type): the buy box (overflow: hidden) gets scrollLeft > 0 and keeps it after the field loses focus.",
+      "cause": "The buy box uses overflow: hidden (a scroll container) instead of overflow-x: clip, and below 640 px the right-aligned quantity field has a fixed 440 px width."
     }
   ],
   "not_bugs": [

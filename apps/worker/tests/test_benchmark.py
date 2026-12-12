@@ -39,11 +39,13 @@ def decision(run, matched):
     )
 
 
-def test_bugs_json_has_thirteen_planted_bugs():
-    # Bug 13 (run 4) is only reachable when signed in: the order history.
+def test_bugs_json_has_fourteen_planted_bugs():
+    # Bug 13 (run 4) is only reachable when signed in: the order history. Bug 14 (v5, D137): a
+    # buy box that shifts sideways on a phone, found by the scroll-shift probe.
     planted = load_planted()
-    assert [b.id for b in planted] == list(range(1, 14))
-    assert planted[-1].page == "/orders" and planted[-1].detection == "agent"
+    assert [b.id for b in planted] == list(range(1, 15))
+    assert planted[12].page == "/orders" and planted[12].detection == "agent"
+    assert planted[13].detection == "deterministic" and planted[13].page == "/products/1"
 
 
 def test_candidates_are_narrowed_by_page():
@@ -166,7 +168,7 @@ def test_ai_recall_counts_only_the_bugs_that_need_judgement():
 def test_load_planted_reads_how_each_bug_can_be_detected():
     shop = load_planted()
     assert {b.detection for b in shop} == {"deterministic", "agent"}
-    assert [b.id for b in shop if b.detection == "deterministic"] == [1, 2, 3, 4]
+    assert [b.id for b in shop if b.detection == "deterministic"] == [1, 2, 3, 4, 14]
 
 
 def test_holdout_has_its_own_planted_bugs_of_the_same_kinds():
@@ -429,11 +431,11 @@ def test_a_claude_cli_benchmark_refuses_a_bare_alias():
 def test_scores_carry_the_benchmark_version_and_print_it(capsys):
     from worker.benchmark import BENCHMARK_VERSION, print_scores
 
-    assert BENCHMARK_VERSION == "v4"  # after run 10: shop N1, L1 and the holdout's H1-H6
+    assert BENCHMARK_VERSION == "v5"  # D137: the shop's new planted bugs (14 on)
     scores = score({"a": [decision("a", 1)]}, {}, PLANTED, [], [], "fake", "m", "abc")
-    assert scores.benchmark_version == "v4"
+    assert scores.benchmark_version == "v5"
     print_scores(scores)
-    assert "benchmark v4" in capsys.readouterr().out.lower()
+    assert "benchmark v5" in capsys.readouterr().out.lower()
 
 
 # Run 8, N3: confidence intervals on recall.

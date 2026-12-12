@@ -40,6 +40,7 @@ from worker.report import ApiCall, ConsoleError, FailedRequest, PageResult
 from worker.safety.actions import check_mode
 from worker.safety.network import NetworkGuard
 from worker.safety.secrets import redact
+from worker.scroll_shift import current_shifts, probe_scroll_shift
 from worker.urls import is_same_site
 
 ACTION_TIMEOUT_MS = 5000
@@ -365,7 +366,24 @@ class Toolbox:
         )
         if reason:
             return self._blocked(action, reason)
-        return self._act(action, lambda: target.fill(text, timeout=ACTION_TIMEOUT_MS))
+        result = self._act(action, lambda: target.fill(text, timeout=ACTION_TIMEOUT_MS))
+        return self._note_shifts(result)
+
+    def _note_shifts(self, result: ToolResult) -> ToolResult:
+        """A1 (D137): after typing, an overflow: hidden box scrolled sideways is a finding (the
+        page stays cut off), recorded on the page and said to the model."""
+        shifts = current_shifts(self.page)
+        if not shifts:
+            return result
+        self._record_shifts(shifts)
+        lines = "; ".join(f"{s.container} scrolled {s.shift_px} px sideways" for s in shifts)
+        result.text += f"\nLayout: after this, {self._safe(lines)} (overflow: hidden)."
+        return result
+
+    def _record_shifts(self, shifts) -> None:
+        page = self.pages.setdefault(self.page.url, PageResult(url=self.page.url, status=200))
+        known = {(s.container, s.viewport_width) for s in page.scroll_shifts}
+        page.scroll_shifts += [s for s in shifts if (s.container, s.viewport_width) not in known]
 
     def _select(self, args: dict, action: Action) -> ToolResult:
         target, element = self._target(args, action)
@@ -695,7 +713,14 @@ class Toolbox:
         check = check_layout(self.page)
         if check is None:
             raise ToolError("the page couldn't be measured")
-        data = {"problems": check.problems(), **check.model_dump()}
+        shifts = probe_scroll_shift(self.page)  # A1: does a field's focus shift a hidden box?
+        self._record_shifts(shifts)
+        problems = check.problems() + (["scroll-shift"] if shifts else [])
+        data = {
+            "problems": problems,
+            **check.model_dump(),
+            "scroll_shifts": [s.model_dump(exclude_none=True) for s in shifts],
+        }
         body = json.dumps(data)[:MAX_TEXT]
         return ToolResult(
             f"layout at {self.viewport}:\n<page_content>\n{self._safe(body)}\n</page_content>",
