@@ -379,3 +379,60 @@ def test_errors_seen_before_and_after_a_pause_are_reported_once(
     with sessions() as session:
         titles = [b.title for b in session.query(Bug).filter_by(run_id=run_id)]
         assert titles.count("Console error: boom from console") == 1
+
+
+def test_a_batched_report_gets_the_screenshot_of_its_own_steps_not_the_last_one(
+    sessions, settings, site_url, browser, tmp_path
+):
+    # Deep mode files reports in batches. A real-site run gave every report the run's last
+    # screenshot, of whatever page the agent was on by then. A report's screenshot is the
+    # latest one at or before its own last step.
+    total = "return document.querySelector('#total').textContent"
+    report = {
+        "candidate_id": "c1",
+        "title": "Total shows the count",
+        "severity": "low",
+        "category": "functional",
+        "expected": "1",
+        "actual": "1",
+        "self_review": "measured twice",
+        "verify": {"kind": "measure", "snippet": total, "setup_steps": [11], "observed_value": "1"},
+    }
+    viewports = []
+    for v in VIEWPORTS:  # steps 4–9
+        w, h = (int(n) for n in v.split("x"))
+        viewports += [["set_viewport", {"width": w, "height": h}], ["screenshot", {}]]
+    execute = (
+        viewports
+        + [
+            ["screenshot", {}],  # 10: the page the bug is on
+            ["click", {"selector": "#add"}],  # 11: the bug's step
+            ["flag_candidate", {"title": "Total after one add", "observation": "shows 1"}],  # 12
+            ["navigate", {"url": "/problems.html"}],  # 13: the agent moves on
+            ["screenshot", {}],  # 14: another page
+            ["navigate", {"url": "/deep.html"}],  # 15
+            ["click", {"selector": "#add"}],  # 16: the state again, for the harness's own check
+            ["report_bug", report],  # 17: filed later, in a batch
+        ]
+        + [["tick", {"item_id": i["id"], "status": "done", "note": "ok"}] for i in plan()["items"]]
+    )
+    batched = [
+        [["snapshot", {}], ["save_map", MAP]],
+        [["save_plan", plan()]],
+        execute,
+        [["finish", {"summary": "done"}]],
+    ]
+    settings = settings.model_copy(update={"deep_script": json.dumps(batched)})
+    run_id = queue(sessions, site_url)
+    execute_fn = make_execute(settings, LocalStorage(tmp_path), browser)
+    assert process_next(sessions, FakeClient(texts=[NO_DUPLICATES]), execute_fn, only=[run_id])
+    with sessions() as session:
+        run = session.get(Run, run_id)
+        assert run.status == "done", run.error
+        bug = session.query(Bug).filter_by(run_id=run.id, title="Total shows the count").one()
+        steps = {s.index: s for s in session.query(Step).filter_by(run_id=run.id)}
+        own = max(bug.step_indexes)
+        taken = sorted(i for i, s in steps.items() if s.screenshot and s.action == "screenshot")
+        expected = steps[max(i for i in taken if i <= own)].screenshot
+        assert bug.screenshot == expected  # step 10's, not step 14's (/problems.html)
+        assert bug.screenshot != steps[max(taken)].screenshot
