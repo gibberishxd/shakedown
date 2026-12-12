@@ -52,7 +52,7 @@ def test_a_result_is_scored_against_the_bugs_of_its_own_commit(monkeypatch):
 
 
 def test_an_unknown_commit_falls_back_to_todays_bugs():
-    assert len(planted_at("0000000", BUGS_JSON)) == 14
+    assert len(planted_at("0000000", BUGS_JSON)) == 15
 
 
 def test_a_real_world_rows_reports_are_keyed_by_their_title():

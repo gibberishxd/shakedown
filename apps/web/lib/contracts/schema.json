@@ -433,6 +433,47 @@
         "title": "BugReport",
         "type": "object"
       },
+      "ClickTrial": {
+        "description": "A2 (D138): one click on a call to action, in a fresh page, at one scroll position.",
+        "properties": {
+          "effects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Effects",
+            "type": "array"
+          },
+          "hit": {
+            "title": "Hit",
+            "type": "string"
+          },
+          "on_target": {
+            "title": "On Target",
+            "type": "boolean"
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          },
+          "scroll_y": {
+            "title": "Scroll Y",
+            "type": "integer"
+          },
+          "viewport_width": {
+            "title": "Viewport Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "position",
+          "scroll_y",
+          "viewport_width",
+          "hit",
+          "on_target"
+        ],
+        "title": "ClickTrial",
+        "type": "object"
+      },
       "ConsoleError": {
         "description": "A console.error() call (\"console\"), an uncaught JavaScript exception (\"pageerror\"), or a\nconsole.warn() call (\"warning\", kept apart in PageResult.console_warnings).",
         "properties": {
@@ -467,6 +508,44 @@
           "text"
         ],
         "title": "ConsoleError",
+        "type": "object"
+      },
+      "DeadClick": {
+        "description": "A2 (D138): a primary call to action and what clicking it did at each scroll position.",
+        "properties": {
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Href"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "selector": {
+            "title": "Selector",
+            "type": "string"
+          },
+          "trials": {
+            "items": {
+              "$ref": "#/$defs/ClickTrial"
+            },
+            "title": "Trials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "selector"
+        ],
+        "title": "DeadClick",
         "type": "object"
       },
       "FailedRequest": {
@@ -632,6 +711,13 @@
               "$ref": "#/$defs/ConsoleError"
             },
             "title": "Console Warnings",
+            "type": "array"
+          },
+          "dead_clicks": {
+            "items": {
+              "$ref": "#/$defs/DeadClick"
+            },
+            "title": "Dead Clicks",
             "type": "array"
           },
           "error": {

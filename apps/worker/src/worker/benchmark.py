@@ -45,7 +45,8 @@ BUGS_JSON = REPO_ROOT / "apps" / "demo" / "bugs.json"
 #       (docs/DEEP_REVIEW_RUN10.md): the shop's N1 and L1 (checkout errors), and the holdout's
 #       H1-H6. The holdout changes for the first time, so neither app compares directly with v3.
 #   v5 (D137 on): new planted bugs in the shop only, one per new detector (bug 14: a buy box
-#       that shifts sideways on a phone). The holdout is unchanged until the owner says so.
+#       that shifts sideways on a phone; bug 15: Log in dead once the page is scrolled). The
+#       holdout is unchanged until the owner says so.
 BENCHMARK_VERSION = "v5"
 # The holdout app: same kinds of bugs, different specifics. Never tune prompts against it.
 HOLDOUT_BUGS_JSON = REPO_ROOT / "apps" / "demo2" / "bugs.json"

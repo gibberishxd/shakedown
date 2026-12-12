@@ -2122,3 +2122,36 @@ the owner's, the choice made:
   for a phone, so typing in it shifts the box; the clean build clips.
 - **Alternatives:** type into fields during the crawl (not allowed in passive mode); report every
   hidden-overflow box wider inside than outside (most never move: false alarms).
+
+## D138. Calls to action that die once the page is scrolled: a click matrix, and clicks like a visitor's (2026-12-12)
+- **Context:** the same real-world comparison (D137): the header's Log in and Create account did
+  nothing once the page was scrolled (a compact header laid a copy of the buttons on top). A
+  high-severity bug Shakedown missed. Two reasons: nothing clicked the header after scrolling,
+  and Playwright's click hides the bug: when something covers an element it scrolls or retries
+  until the element can be clicked, then clicks it.
+- **Decision:**
+  1. A CTA matrix after the crawl (`worker/dead_clicks.py`, setting `CTA_MATRIX`, on by
+     default): the start page's primary calls to action (same-site links in the header and
+     navigation first, then the first screen's; never one the deny list refuses, log out when
+     signed in included), each clicked in a fresh page at the top, middle and bottom of the
+     page, at the run's width and on a phone, with a real mouse click at its centre. Anything
+     counts as a response: a new URL or history entry, a request, a visible change, focus moving
+     elsewhere, a dialog, a new tab (it waits up to 2 s, less once something happens). Dead at
+     some positions and alive at others is a **high** finding that says where it works, where it
+     doesn't, and what lies on top (`document.elementFromPoint`). Dead everywhere is not reported
+     (it may be meant to do nothing visible); the agent can still report it.
+  2. Deep mode's click tool clicks like a visitor: if the element is on the screen and something
+     else lies over its centre, nothing is clicked and the agent is told what lies on top ("a
+     visitor's click lands there"). Clicking what lies on top was ruled out: it could be anything,
+     a cookie banner's "Accept" included.
+- **Planted bug 15 (benchmark v5, shop only):** the header is sticky in both builds and turns
+  compact past 120 px of scroll; in the buggy build the compact header lays `span.login-copy`
+  (no link) over Log in. The matrix finds it at both widths, middle and bottom; the clean build
+  is quiet. `verify-bugs`: dead once scrolled on 5173, works on 5174, works at the top on both.
+- **Weak spot:** verification replays still click through Playwright, which can work around a
+  covering element: a deep agent's own dead-click report may be dismissed at replay. B2 (replay
+  restores the conditions: scroll position and a coverage check) is where that gets fixed.
+- **Proposed holdout variant (not applied):** a sticky header whose "My bookings" link is covered
+  by a copy once scrolled; the clean build's compact header has no copy.
+- **Alternatives:** click every link at every position (minutes per page); report dead-everywhere
+  CTAs too (false alarms on links that only change a hash or open nothing visible).
