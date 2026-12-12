@@ -50,7 +50,8 @@ TIME_PARTS = re.compile(
 TIMESTAMP_WORDS = re.compile(r"\b(updated|synced|refreshed|last|as of|ago|now)\b", re.IGNORECASE)
 TOTAL = re.compile(r"\b(total|subtotal|grand total|amount due|balance)\b.*\d", re.IGNORECASE)
 
-# Reports that say an action had no effect. Matched on title + actual.
+# Reports that say an action had no effect. Matched on the title (D135: the actual text only
+# with NO_EFFECT_PLAINLY).
 NO_EFFECT = re.compile(
     r"does ?n[o']?t do anything|does nothing|nothing happens|nothing changes|no effect"
     r"|no (visible )?(feedback|response|reaction|confirmation)"
@@ -59,6 +60,13 @@ NO_EFFECT = re.compile(
     r"|decrease|open|close|expand|collapse|toggle|load|navigate|add|remove|clear|reset|refresh"
     r"|trigger|do anything)"
     r"|not (saved|applied|submitted|persisted)"
+    r"|unresponsive|no message and no error",
+    re.IGNORECASE,
+)
+# The phrases that say "nothing happened" in any sentence. The others ("showed no confirmation",
+# "didn't update") are as often a side remark in a report of a wrong result (D135).
+NO_EFFECT_PLAINLY = re.compile(
+    r"does ?n[o']?t do anything|does nothing|nothing happens|nothing changes|no effect"
     r"|unresponsive|no message and no error",
     re.IGNORECASE,
 )
@@ -395,8 +403,13 @@ def _without_time(line: str) -> str:
 
 
 def claims_no_effect(title: str, actual: str | None) -> bool:
-    """Does this report say that an action had no effect (as opposed to a wrong effect)?"""
-    return bool(NO_EFFECT.search(f"{title}\n{actual or ''}"))
+    """Does this report say that an action had no effect (as opposed to a wrong effect)?
+
+    The title says what a report is about; its longer text often adds side remarks. "Duplicate
+    bookings created … and the booking form showed no confirmation" is a wrong result, and read
+    as "nothing happens" its last click was measured and planted bug 5 dismissed (D135). So the
+    actual text counts only with an unambiguous phrase."""
+    return bool(NO_EFFECT.search(title) or NO_EFFECT_PLAINLY.search(actual or ""))
 
 
 @dataclass

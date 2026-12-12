@@ -1173,6 +1173,8 @@ lose their query strings, and the summary goes through the login scrubber and `r
 **Weak spots.** "Expected a change" is approximated by "the element is a control"; a button that
 legitimately does nothing visible (a "copy link" button that only writes to the clipboard) would
 be confirmed as dead. The no-effect classifier is a regular expression on the report's wording.
+Since D135 it reads the title, and the longer actual text only for unambiguous phrases: "showed
+no confirmation" at the end of a report about duplicate bookings had dismissed planted bug 5.
 Changes outside the page (an email sent by the server) are invisible unless a request shows them.
 
 **Interview Q&A**
