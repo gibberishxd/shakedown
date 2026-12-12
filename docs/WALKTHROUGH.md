@@ -1797,3 +1797,28 @@ second order are repeated). A role-less recorded element still waits on any CSS 
    right; the fallback only runs when it doesn't confirm.
 3. *How was it checked on real data without saving anything?* The three reports were verified
    again inside a database transaction that was rolled back.
+
+## After benchmark v4: the judge sees what was replayed (`verify.py: steps_summary, VERIFY_SYSTEM`, D136)
+
+**What.** Verification's judge decides whether a replay shows the reported bug. It used to see
+the report, what the last action changed, and the page; it didn't see which steps were replayed,
+so a report that described the wrong premise ("the suite I booked shows the wrong name", when
+the steps booked the Garden Room) looked confirmed. Now the prompt lists the replayed steps with
+the page each was taken on, and the judge is told to trust the steps over the report's account.
+
+**How the list is chosen.** Only steps that act on the page (not screenshots or dismissals), the
+last 15, keeping their numbers; for every page in that window, the earlier step that led to it is
+kept too, because a URL like `/rooms/1` says nothing without the click on "Garden Room". Typed
+values are left out: they can be personal data, and the action and its page are what tells.
+
+**Weak spots.** A weaker judge ignores the rule (gemma4:12b still confirmed the false alarm;
+Haiku 5.5 didn't). A premise that only the typed values show (the wrong amount typed) isn't
+visible, because typed values are left out.
+
+**Interview Q&A**
+1. *Why not just trust the replay's final page?* The page can match the report's symptom while
+   the premise is wrong: the list did show "Garden Room", which is exactly what the report said
+   was wrong.
+2. *Why keep an early step out of the window?* It names the page the later steps happen on.
+3. *How was it checked?* On the real false alarm and on a control run of four real bugs, with
+   the model that verifies in real runs.
