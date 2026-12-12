@@ -18,16 +18,17 @@ demo apps' remaining real bugs are fixed as benchmark v4, not measured yet.
 
 | Benchmark | **Deep mode** (Claude Sonnet 5.5) | Loop (Claude Haiku 5.5, low cost) |
 |---|---|---|
-| Demo shop, planted bugs that need judgement (recall, 95% interval) | **56% (27–81%)**; 69% of all planted bugs | 33% (16–56%); 54% of all |
-| Holdout app, never used for tuning | **100% (51–100%)**; 6 of 6 planted bugs | 75% (41–93%); 83% of all |
+| Demo shop, planted bugs that need judgement (recall, 95% interval) | **78% (45–94%)**; 85% of all planted bugs | 33% (16–56%); 54% of all |
+| Holdout app, never used for tuning | **100% (51–100%)**; 6 of 6 planted bugs | 50–75% (2 runs each, v4 and after the fixes); 67–83% of all |
 | Real bugs that users reported in IT-Tools and react-admin (run locally, no hint) | **5 of 6 bugs recognised** (44–97%) | 1 of 6 bugs (IT-1), in 3 of 18 runs |
-| Precision on the shop (verified reports that are planted bugs) | 92%; the other one is deliberate demo behaviour | 95% |
-| Cost per run | est. $0.70–1.08 on the demo apps, $1.1–4.1 on real apps (list price; $0 on a Claude login) | **$0.016 charged** (real Claude API) |
+| Precision on the shop (verified reports that are planted bugs) | 100% | 100% |
+| Cost per run | est. $0.70–1.16 on the demo apps, $1.1–4.1 on real apps (list price; $0 on a Claude login) | **$0.016 charged** (real Claude API) |
 
-Demo-app rows are benchmark v4 (2026-12-09), one deep run per build. On v3 deep mode found 85% of
-the shop's bugs; on v4 one bug was missed and one (bug 8) was found but lost at verification, a
-replay problem being fixed now. False alarms on the clean builds fell to 1.0 (shop) and 0.0
-(holdout) for both engines.
+Demo-app rows are benchmark v4 after the verification fixes (D132–D134, 2026-12-10): two deep
+runs on the fixed code agree at 78% / 85% / 100% precision, where the first v4 run lost a found
+bug at verification (56% / 69%). The deep holdout row is from v4's first run (not re-run). False
+alarms on the clean shop are 1.0 for both engines: a reload empties the cart (B6), which the
+owner keeps counted; orders not being saved (B4) is listed apart as intended behaviour (D133).
 
 Deep mode finds most planted bugs, every holdout bug and 5 of 6 real bugs. Under the same rules
 the loop recognises 1 of the 6 real bugs. Moving the loop to a stronger model didn't help (run 8).
@@ -118,8 +119,10 @@ whatever the model). The holdout app is never used to tune the agent. Full histo
 
 | Setup | Shop: judgement-only / all bugs | Holdout: judgement-only / all bugs | False alarms per clean run |
 |---|---|---|---|
-| **Deep mode, Claude Sonnet 5.5** (benchmark v4, 1 run per build; est. $1.08 shop, $0.70 holdout a run) | **56% (27–81%) / 69%** (bug 8 found, lost at verification) | **100% (51–100%) / 100%** | 1.0 shop (the injection-test review), 0 holdout |
-| Loop, Claude Haiku 5.5 (benchmark v4, 2 runs per app; est. $0.11 a run) | 33% (16–56%) / 54% | 75% (41–93%) / 83% | 1.0 shop (deliberate), 0 holdout |
+| **Deep mode, Claude Sonnet 5.5** (benchmark v4 after the verification fixes, 1 run per build, twice; est. $1.16–1.19 a run) | **78% (45–94%) / 85%** | **100% (51–100%) / 100%** (v4's first run) | 1.0 shop (B6; B4 listed as intended) |
+| Loop, Claude Haiku 5.5 (benchmark v4 after the fixes, 2 runs per app; est. $0.11 a run) | 33% (16–56%) / 54% | 50% (22–78%) / 67% | 1.0 shop (B6), 1.0 holdout (a real false alarm) |
+| Deep mode, Claude Sonnet 5.5 (benchmark v4, first run, before the fixes; est. $1.08 shop, $0.70 holdout) | 56% (27–81%) / 69% (bug 8 found, lost at verification) | 100% (51–100%) / 100% | 1.0 shop (the injection-test review), 0 holdout |
+| Loop, Claude Haiku 5.5 (benchmark v4, before the fixes, 2 runs per app) | 33% (16–56%) / 54% | 75% (41–93%) / 83% | 1.0 shop (deliberate), 0 holdout |
 | Deep mode, Claude Sonnet 5.5 (run 10, benchmark v3, 1 run per build; est. $1.29 shop, $0.83 holdout a run) | 78% (45–94%) / 85% | 100% (51–100%) / 100% | 3.0 shop (deliberate demo behaviour), 6.0 holdout (real unplanted defects, fixed in v4) |
 | Loop, Claude Haiku 5.5 (run 10, benchmark v3, 2 shop runs; est. $0.11 a run) | 39% (20–61%) / 58% | the holdout didn't change in v3: see run 8 below | 2.0 shop (1 deliberate, 1 minor real) |
 | Deep mode, Claude Sonnet 5.5 (run 9, benchmark v2) | 78% / 85% | not run | 6.0 shop (real unplanted behaviour, fixed in v3) |
