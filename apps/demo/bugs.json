@@ -142,6 +142,17 @@
       "detection": "deterministic",
       "how_to_detect": "At a 375 px viewport, focus #quantity (or tap it and type): the buy box (overflow: hidden) gets scrollLeft > 0 and keeps it after the field loses focus.",
       "cause": "The buy box uses overflow: hidden (a scroll container) instead of overflow-x: clip, and below 640 px the right-aligned quantity field has a fixed 440 px width."
+    },
+    {
+      "id": 15,
+      "page": "/",
+      "category": "functional",
+      "severity": "high",
+      "title": "Log in in the header does nothing once the page is scrolled",
+      "description": "Signed out, the sticky header's Log in link works at the top of any page. Once the page is scrolled more than 120 px the header turns compact and lays a copy of 'Log in' (a span with no link) on top of the real link: clicking Log in does nothing. Scrolling back to the top makes it work again.",
+      "detection": "deterministic",
+      "how_to_detect": "Signed out, scroll the home page to the middle and click Log in at its centre: the URL doesn't change, and document.elementFromPoint there is span.login-copy, not the link.",
+      "cause": "The compact header renders span.login-copy over the Log in link with no link or handler behind it."
     }
   ],
   "not_bugs": [

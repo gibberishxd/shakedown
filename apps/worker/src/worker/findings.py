@@ -50,6 +50,7 @@ def findings_from_pages(pages: list[PageResult], signed_in: bool = False) -> lis
         + _slow_pages(pages)
         + _layout(pages)
         + _scroll_shifts(pages)
+        + _dead_clicks(pages)
         + _meta(pages)
     )
 
@@ -531,6 +532,65 @@ def _scroll_shifts(pages: list[PageResult]) -> list[BugReport]:
                 screenshot=worst.after_screenshot,
             )
         )
+    return bugs
+
+
+def _dead_clicks(pages: list[PageResult]) -> list[BugReport]:
+    """A2 (D138): a primary call to action that works at some scroll positions and does nothing
+    at others, at the same screen width. High: a visitor's main way forward is dead."""
+    bugs = []
+    for page in pages:
+        for cta in page.dead_clicks:
+            if not cta.state_dependent:
+                continue
+            alive = [t for t in cta.trials if t.effects]
+            dead = [t for t in cta.trials if not t.effects]
+            widths = sorted({t.viewport_width for t in dead})
+            works = ", ".join(
+                f"the {t.position} ({t.viewport_width} px: {'/'.join(t.effects)})" for t in alive
+            )
+            fails = ", ".join(f"the {t.position} (scrolled to {t.scroll_y} px)" for t in dead)
+            covered = [t for t in dead if not t.on_target]
+            instead = (
+                f" There the click lands on {covered[0].hit}, which lies on top of it."
+                if covered
+                else ""
+            )
+            fix = (
+                "Something covers the link once the page is scrolled: remove it, make it the "
+                "link, or give it pointer-events: none."
+                if covered
+                else "Check what changes on scroll (a compact header, a re-render) and whether the "
+                "click handler still runs."
+            )
+            bugs.append(
+                _deterministic(
+                    title=f"'{cta.name}' does nothing once the page is scrolled "
+                    f"({_path(page.url)}, {widths[0]} px)",
+                    severity="high",
+                    category="functional",
+                    page_url=page.url,
+                    expected=f"'{cta.name}' works wherever the page is scrolled.",
+                    actual=f"Clicked at its centre in a fresh page: it works at {works}; it does "
+                    f"nothing at {fails}: no new page, request, page change or focus.{instead}",
+                    repro_steps=[
+                        f"Open {page.url} in a {widths[0]} px wide window",
+                        "Scroll down to the middle of the page",
+                        f"Click '{cta.name}'",
+                        "Nothing happens; scroll back to the top and it works",
+                    ],
+                    evidence={
+                        "check": "dead-click",
+                        "cta": cta.name,
+                        "selector": cta.selector,
+                        "href": cta.href,
+                        "trials": [t.model_dump() for t in cta.trials],
+                        "covered_by": covered[0].hit if covered else None,
+                        "suggested_fix": fix,
+                        "pages": [page.url],
+                    },
+                )
+            )
     return bugs
 
 

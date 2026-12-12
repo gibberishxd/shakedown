@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sticky header</title>
+  <link rel="icon" href="data:,">
+  <!-- A sticky header that turns "compact" once scrolled and lays a copy of its links on top,
+       spans with no link behind them: Log in and Create account work at the top of the page
+       and do nothing once it is scrolled. ?fixed: the compact header has no copy. -->
+  <style>
+    body { margin: 0; font: 16px sans-serif; }
+    header { position: sticky; top: 0; background: #fff; display: flex; gap: 16px; padding: 12px;
+             border-bottom: 1px solid #ccc; }
+    header .copy { display: none; }
+    header.compact .copy { display: flex; gap: 16px; position: absolute; inset: 0; padding: 12px;
+                           background: #fff; }
+    .fixed header.compact .copy { display: none; }
+    section { height: 900px; border-bottom: 1px solid #eee; }
+  </style>
+</head>
+<body>
+  <header id="header">
+    <a href="?page=home">Home</a>
+    <a href="?page=login">Log in</a>
+    <a href="?page=signup">Create account</a>
+    <div class="copy" aria-hidden="true">
+      <span tabindex="-1">Home</span><span tabindex="-1">Log in</span><span tabindex="-1">Create account</span>
+    </div>
+  </header>
+  <section>Top</section><section>Middle</section><section>Bottom</section>
+  <script>
+    if (location.search.includes("fixed")) document.body.classList.add("fixed");
+    addEventListener("scroll", () =>
+      document.getElementById("header").classList.toggle("compact", scrollY > 100));
+  </script>
+</body>
+</html>

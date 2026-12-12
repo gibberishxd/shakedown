@@ -20,6 +20,7 @@ can't close them, and passes through secret redaction first.
 
 import io
 import json
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -312,7 +313,14 @@ class Toolbox:
             action.result = f"error: {error}"
             return ToolResult(self._with_mark(action.result), is_error=True, action=action)
         except PlaywrightError as error:
-            action.result = f"error: {_first_line(error)}"
+            covered = intercepted_by(str(error))
+            action.result = (
+                f"error: the click never reached it: {self._safe(covered)} lies on top of it "
+                "and takes the click (a visitor's click lands there; if this control should "
+                "work here, that's a bug)"
+                if covered
+                else f"error: {_first_line(error)}"
+            )
             return ToolResult(self._with_mark(action.result), is_error=True, action=action)
         if action.blocked:
             result.is_error = True
@@ -356,7 +364,25 @@ class Toolbox:
         reason = self._activation_reason("click", element)
         if reason:
             return self._blocked(action, reason)
+        covered = self._covered(target)
+        if covered:
+            # A2 (D138): Playwright would scroll or retry until the element can be clicked and
+            # so hide a dead control; a visitor's click lands on what lies on top. Nothing is
+            # clicked (the thing on top could be anything, a banner's "Accept" included).
+            raise ToolError(
+                f"the click never reached it: {self._safe(covered)} lies on top of it and takes "
+                "the click (a visitor's click lands there; if this control should work here, "
+                "that's a bug). Nothing was clicked."
+            )
         return self._act(action, lambda: target.click(timeout=ACTION_TIMEOUT_MS))
+
+    def _covered(self, target) -> str | None:
+        """What lies on top of the target's centre, when the target is fully on the screen and
+        something that isn't it, inside it or around it would take a click there."""
+        try:
+            return target.first.evaluate(COVERED_JS)
+        except PlaywrightError:
+            return None
 
     def _type(self, args: dict, action: Action) -> ToolResult:
         target, element = self._target(args, action)
@@ -784,6 +810,26 @@ def _int(args: dict, key: str, default: int | None = None) -> int:
             return int(value)
         raise ToolError(f"{key} must be a whole number")
     return value
+
+
+COVERED_JS = """(el) => {
+  const r = el.getBoundingClientRect();
+  if (r.width < 1 || r.height < 1 || r.top < 0 || r.left < 0 ||
+      r.bottom > innerHeight || r.right > innerWidth) return null;  // off screen: scroll as usual
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return null;
+  const text = (hit.innerText || hit.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
+  return `${hit.tagName.toLowerCase()} '${text}'`;
+}"""
+INTERCEPTED = re.compile(
+    r"(<[^\n]{1,200}?>[^\n]{0,80}?)(?: from [^\n]{0,200}? subtree)? intercepts pointer events"
+)
+
+
+def intercepted_by(message: str) -> str | None:
+    """A2 (D138): the element Playwright says took the click instead (its call log names it)."""
+    match = INTERCEPTED.search(message)
+    return match.group(1).strip()[:160] if match else None
 
 
 def _first_line(error: Exception) -> str:

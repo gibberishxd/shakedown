@@ -15,6 +15,11 @@ from playwright.sync_api import sync_playwright
 
 SITE_DIR = Path(__file__).parent / "fixtures" / "site"
 
+# A2 (D138): the CTA matrix clicks the start page's links at three scroll positions and two
+# widths after every crawl; most tests crawl small pages for other reasons, so it's off here
+# and on in the tests about it (Settings(cta_matrix=True), or cta_matrix() itself).
+os.environ.setdefault("CTA_MATRIX", "false")
+
 
 class QuietHandler(SimpleHTTPRequestHandler):
     """Serves the test site's files, plus two test endpoints, without logging each request.
