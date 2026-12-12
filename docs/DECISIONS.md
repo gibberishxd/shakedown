@@ -2053,3 +2053,22 @@ the owner's, the choice made:
   model's setup a sign-in step automatically (only fixes the login case).
 - **Measured ($0, rolled back):** run `fb36ae8e`'s three unverified reports now verify: bug 7
   from the model's own setup, bugs 8 and 11 through the full fallback.
+
+## D136. The verification judge sees the replayed steps (2026-12-12)
+- **Context:** the loop benchmark on `main` after D132–D135: the clean holdout's "booking list
+  shows the wrong room name" (loop run `89cf4c57`) was a real false alarm. Every booking step was
+  on `/rooms/1` (the Garden Room); the agent believed it had booked the suite, and the judge,
+  shown only the report, the last action's change and the page, took the report's word.
+- **Decision (the owner asked me to write it):** the judge gets the STEPS REPLAYED, each with the
+  page it was taken on: only steps that act on the page, the last 15, with their original
+  numbers, plus for each listed page the step that led there however early ("click on link
+  'Garden Room'" is what says which room `/rooms/1` is). Typed values are left out (personal
+  data). One rule: if the steps contradict what the report says was done (a different item,
+  page or value), it is not reproduced.
+- **Alternatives:** ask the judge to first state what the steps did (a two-part answer; a bigger
+  prompt change); compare page titles along the steps (not recorded).
+- **Measured on the owner's login (Haiku 5.5, about $0.01):** `reverify 89cf4c57 --status
+  confirmed --judge`: the false alarm is now "not reproduced" ("the new booking was made on the
+  Garden Room page … not the suite the report says was booked"); the control, loop run
+  `3aec1760`'s four confirmed reports (planted bugs 5, 8, 9, 13), all stay reproduced. The local
+  gemma4:12b judge still confirmed the false alarm: the rule needs a judge that reads steps.

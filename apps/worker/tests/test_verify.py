@@ -555,3 +555,67 @@ def test_replay_waits_for_the_field_instead_of_typing_into_the_old_pages_input(c
         ],
     )
     assert page.input_value("#code") == "SAVE10"
+
+
+# --- The judge sees the replayed steps (D136) ---------------------------------------------------
+
+
+def test_the_judge_is_shown_the_replayed_steps_with_their_pages(context, site_url):
+    # Loop run 89cf4c57 (clean holdout): the report said the suite was booked; every replayed
+    # step booked the Garden Room, and the judge, shown only the last action and the page,
+    # believed the report. It now sees what was done, and where.
+    url = f"{site_url}/spa.html"
+    llm = FakeClient(texts=['{"reproduced": false, "reason": "x"}'])
+    verify_bug(
+        context,
+        llm,
+        url,
+        [
+            ReplayStep("click", {}, {"role": "link", "name": "Wool Socks"}, url),
+            ReplayStep(
+                "type", {"text": "2"}, {"role": "spinbutton", "name": "Quantity"}, f"{url}?item"
+            ),
+        ],
+        "x",
+        None,
+        None,
+    )
+    prompt = llm.calls[0]["prompt"]
+    assert "STEPS REPLAYED" in prompt
+    assert '1. click on link "Wool Socks" (on /spa.html)' in prompt
+    assert '2. typing on spinbutton "Quantity" (on /spa.html?item)' in prompt
+
+
+def test_only_the_last_replayed_steps_are_listed():
+    from worker.verify import steps_summary
+
+    steps = [
+        ReplayStep("click", {}, {"role": "button", "name": f"B{i}"}, "http://x/p")
+        for i in range(40)
+    ]
+    summary = steps_summary(steps)
+    assert summary.startswith("(25 earlier steps not shown)")
+    assert '40. click on button "B39" (on /p)' in summary and "B24" not in summary
+
+
+def test_the_judge_is_told_a_report_contradicted_by_its_steps_is_not_reproduced():
+    from worker.verify import VERIFY_SYSTEM
+
+    assert "contradict" in VERIFY_SYSTEM
+
+
+def test_the_step_that_led_to_a_listed_page_is_kept_however_early():
+    # Run 89cf4c57: "click on link 'Garden Room'" was step 20 of 32, cut off, and "/rooms/1"
+    # alone doesn't say which room was booked.
+    from worker.verify import steps_summary
+
+    home, room = "http://x/", "http://x/rooms/1"
+    steps = [ReplayStep("click", {}, {"role": "link", "name": "Garden Room"}, home)]
+    steps += [
+        ReplayStep("type", {"text": "a"}, {"role": "textbox", "name": f"F{i}"}, room)
+        for i in range(20)
+    ]
+    steps += [ReplayStep("dismiss", {}, None, room), ReplayStep("take_screenshot", {}, None, room)]
+    summary = steps_summary(steps)
+    assert '1. click on link "Garden Room" (on /)' in summary  # how /rooms/1 was reached
+    assert "dismiss" not in summary and "take_screenshot" not in summary  # don't act on the page
