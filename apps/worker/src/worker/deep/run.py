@@ -62,6 +62,7 @@ class DbRecorder:
         self.segment_start = first_step if segment_start is None else segment_start
         self.session_id: str | None = (run.coverage or {}).get("session_id")
         self._last_screenshot: str | None = None
+        self._screenshots: list[tuple[int, str]] = []  # (run step index, storage key), in order
 
     def index(self, step: int) -> int:
         return self.first_step + step - 1
@@ -72,6 +73,7 @@ class DbRecorder:
         if action.image:
             screenshot = self.storage.save(f"{self.run.id}/deep-{index:04d}.jpg", action.image)
             self._last_screenshot = screenshot
+            self._screenshots.append((index, screenshot))
         args = {k: v for k, v in action.args.items()}
         self.session.add(
             Step(
@@ -108,11 +110,21 @@ class DbRecorder:
             update={
                 "evidence": evidence,
                 "step_indexes": [self.index(s) for s in bug.step_indexes],
-                "screenshot": bug.screenshot or self._last_screenshot,
+                "screenshot": bug.screenshot or self._screenshot_for(bug.step_indexes),
             }
         )
         self.session.add(Bug(run_id=self.run.id, **stored.model_dump()))
         self.session.commit()
+
+    def _screenshot_for(self, steps: list[int]) -> str | None:
+        """The latest screenshot at or before the report's own last step: deep mode files its
+        reports in batches, so the run's last screenshot is often of another page by then. A
+        report without steps keeps the last one."""
+        if not steps:
+            return self._last_screenshot
+        last = self.index(max(steps))
+        before = [key for index, key in self._screenshots if index <= last]
+        return before[-1] if before else self._last_screenshot
 
     def on_coverage(self, coverage: dict) -> None:
         self.run.coverage = {
