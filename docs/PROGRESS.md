@@ -325,10 +325,38 @@ work closes those gaps one class at a time, each with unit tests, a planted bug 
 |---|---|---|
 | A1 Content shifting sideways inside overflow: hidden boxes (D137) | PR open | Probe at 3 widths and after typing; planted bug 14 found at 375 px, clean build quiet |
 | A2 Dead clicks that depend on scroll position (D138) | PR open | CTA matrix after the crawl; deep mode's click reports what lies on top; planted bug 15 found at both widths, clean build quiet |
-| A5 Read-only mode and correct attribution of blocked requests | todo | |
+| A5 Read-only mode and correct attribution of blocked requests | in progress (branch `read-only-mode`, stacked on `dead-clicks`) | Design below; no code yet |
 | B1/B2 Evidence that shows the bug; replay that restores conditions | todo | |
 | A3, A4, A6, A7, B3, C | todo | |
 | Benchmark v5 (deep mode, owner's login) | todo | plan to the owner first |
+
+**Handoff for the next session (2026-12-14).** The owner's full brief is the message of 2026-12-12
+(rules: quality first; no API spend, DEEP_AUTH=cli only; git status first; one branch + PR per
+group, never merge or push to main; every detector gets unit tests + a planted shop bug (v5) + a
+quiet clean build; holdout changes only with the owner's OK (propose variants in DECISIONS); tell
+the owner the benchmark plan before running it; never name the private target anywhere in the
+repo). Done: A1 = PR #65 (D137, bug 14), A2 = PR #66 (D138, bug 15, stacked on #65).
+A5 design (agreed in chat, not built yet):
+1. A per-run option `read_only` ("live site: never send data"): Prisma `Run.readOnly`
+   (`read_only`, default false) + migration, SQLAlchemy column, a dashboard checkbox for
+   interactive and deep tests, `read_only` in API v1.
+2. Read-only lives on the network guard: `make_guard(settings, url, read_only=...)`; every
+   `guarded_browser`/`guarded_context` caller passes `run.read_only` (scan.passive_scan,
+   execute.py at the loop agent, verification and re-measurement, deep/run.py, reverify.py).
+   When on, each new context: `service_workers="block"`, a context route aborting every method
+   but GET/HEAD/OPTIONS (`route.abort("blockedbyclient")`), `route_web_socket` with a handler
+   that never connects (`lambda ws: None`; `ws.close()` hangs page loads). Deep mode's toolbox
+   has its own page route that runs first, so it must apply the same rule.
+3. Record each refused send (page URL, method, URL) on the guard; pages carry
+   `read_only_blocked` ("METHOD url"); the run summary lists them.
+4. Attribution: a failed request is ours only if its failure starts with
+   `net::ERR_BLOCKED_BY_CLIENT` (Chrome adds `.Inspector`; today's exact-match filter misses it)
+   AND that exact method+URL was refused by us. Everything else stays a site finding (a 401 GET,
+   a "Failed to fetch" with no URL). Test: a page with a 401 GET (not a session endpoint, which
+   the run-10 rule excludes) next to a POST that read-only blocks.
+Then B1/B2 (B2 must also make replay click like a visitor: restore scroll, check coverage, see
+D138's weak spot), A3/A4/A6/A7, B3, C, benchmark v5. Node 24 for web tests: a scratchpad copy on
+PATH (the machine has 20.17). DB tests need REQUIRE_DB=1 and Postgres up (`npm run db:up`).
 
 ## Needs me
 0. **Run 10's calls: decided on 2026-12-06** ("do everything", D130): #37–#47 merged; shop N1, L1
