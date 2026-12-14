@@ -1,6 +1,8 @@
 """A2: primary calls to action that work at the top of the page and do nothing once it is
 scrolled (or the other way round): a click that lands on something else, or nothing happens."""
 
+import pytest
+
 from worker.dead_clicks import cta_matrix, primary_ctas
 from worker.deep.toolbox import intercepted_by
 
@@ -108,3 +110,194 @@ def test_intercepted_by_reads_playwrights_call_log():
     )
     assert intercepted_by(log) == '<span tabindex="-1">Log in</span>'
     assert intercepted_by("Timeout 5000ms exceeded.") is None
+
+
+# --- D140: every click watched, hide-on-scroll headers, controls dead everywhere ----------------
+
+DEAD = "/dead-controls.html"
+
+
+def _toolbox(context, site_url):
+    from urllib.parse import urlsplit
+
+    from worker.deep.toolbox import Toolbox, ToolboxConfig
+    from worker.safety.network import NetworkGuard
+
+    guard = NetworkGuard(
+        allowed_local={("127.0.0.1", urlsplit(site_url).port)}, target_url=f"{site_url}/"
+    )
+    page = context.new_page()
+    page.set_viewport_size(DESKTOP)
+    box = Toolbox(page, guard, ToolboxConfig(target_url=f"{site_url}{DEAD}"))
+    box.start()
+    return box
+
+
+def _dead_controls(pages):
+    from worker.findings import findings_from_pages
+
+    return [b for b in findings_from_pages(pages) if b.evidence.get("check") == "dead-control"]
+
+
+def test_scrolling_is_done_with_the_mouse_wheel(context, site_url):
+    from worker.dead_clicks import scroll_like_a_visitor
+
+    page = context.new_page()
+    page.set_viewport_size(DESKTOP)
+    page.goto(f"{site_url}{DEAD}")
+    scroll_like_a_visitor(page, 900)
+    assert page.evaluate("() => window.wheelEvents") > 0
+    assert abs(page.evaluate("() => scrollY") - 900) < 2
+    assert "hidden" in page.locator("#header").get_attribute("class")  # it saw a scroll down
+
+
+def test_a_hide_on_scroll_header_is_reached_by_scrolling_up_and_is_no_finding(context, site_url):
+    from worker.report import PageResult
+
+    url = f"{site_url}{DEAD}"
+    results = {r.name: r for r in cta_matrix(context, url, [DESKTOP])}
+    assert set(results) == {"Home", "Pricing", "Blog"}
+    pricing = results["Pricing"]
+    positions = [t.position for t in pricing.trials]
+    assert positions[0] == "top"
+    assert "middle, after scrolling up" in positions and "bottom, after scrolling up" in positions
+    assert all(t.effects and t.on_target for t in pricing.trials)
+    assert not any(r.state_dependent for r in results.values())
+
+    page = PageResult(url=url, status=200, dead_clicks=list(results.values()))
+    bugs = _dead_controls([page])
+    assert [b.evidence["control"] for b in bugs] == ["Blog"]  # dead at every position
+    assert bugs[0].severity == "medium" and bugs[0].evidence["source"] == "matrix"
+    assert not [b for b in bugs if b.evidence.get("check") == "dead-click"]
+
+
+def test_deep_mode_flags_a_click_that_does_nothing_and_rechecks_it(context, site_url):
+    from worker.dead_clicks import recheck_candidates
+
+    box = _toolbox(context, site_url)
+    url = box.page.url
+    result = box.call("click", {"selector": "#learn-more"})
+    assert not result.is_error and "Nothing happened within 2 s" in result.text
+    [found] = box.pages[url].dead_clicks
+    assert (found.name, found.source, found.rechecked) == ("Learn more", "agent", False)
+    assert _dead_controls(list(box.pages.values())) == []  # a candidate isn't a finding
+
+    box.call("click", {"selector": "#learn-more"})  # clicked again: still one candidate
+    assert len(box.pages[url].dead_clicks) == 1
+
+    assert recheck_candidates(context, box.pages.values()) == 1
+    [found] = box.pages[url].dead_clicks
+    assert found.rechecked and [t.position for t in found.trials] == ["agent", "recheck"]
+    [bug] = _dead_controls(list(box.pages.values()))
+    assert bug.title.startswith("'Learn more' does nothing when clicked")
+    assert bug.evidence["source"] == "agent" and bug.severity == "medium"
+
+
+@pytest.mark.parametrize(
+    "selector",
+    ["#focus-email", "#menu", "#faq-link", "#more", "#soon"],
+    ids=["focus moves", "css hover menu", "hash link", "content added", "aria-disabled"],
+)
+def test_deep_mode_sees_quiet_effects(context, site_url, selector):
+    box = _toolbox(context, site_url)
+    result = box.call("click", {"selector": selector})
+    assert "Nothing happened" not in result.text
+    assert all(not p.dead_clicks for p in box.pages.values())
+
+
+def test_a_page_scrolling_is_an_effect(context, site_url):
+    box = _toolbox(context, site_url)
+    box.page.evaluate("() => scrollTo(0, 1000)")
+    box.page.wait_for_timeout(300)
+    result = box.call("click", {"selector": "#back-to-top"})
+    assert "Nothing happened" not in result.text
+    assert box.page.evaluate("() => scrollY") == 0
+
+
+def test_a_control_that_works_on_a_fresh_load_is_dropped(context, site_url):
+    from worker.dead_clicks import recheck_candidates
+
+    box = _toolbox(context, site_url)
+    url = box.page.url
+    box.call("click", {"selector": "#more"})  # shows the last item
+    result = box.call("click", {"selector": "#more"})  # nothing left: does nothing
+    assert "Nothing happened" in result.text and box.pages[url].dead_clicks
+    recheck_candidates(context, box.pages.values())
+    assert box.pages[url].dead_clicks == []  # works on a fresh load: not a dead button
+
+
+def test_the_loop_files_a_click_that_does_nothing(context, site_url):
+    from urllib.parse import urlsplit
+
+    from worker.agent.loop import AgentConfig, AgentRun
+    from worker.agent.observe import read_page
+    from worker.agent.policy import Budget
+    from worker.llm import FakeClient, ToolCall
+    from worker.safety.network import NetworkGuard
+
+    probe = context.new_page()
+    probe.goto(f"{site_url}{DEAD}")
+    ids = {e.name: e.id for e in read_page(probe).elements}
+    probe.close()
+
+    def click(name):
+        return ToolCall("click", {"reasoning": "test", "element_id": ids[name]})
+
+    finish = ToolCall("finish", {"reasoning": "test", "summary": ""})
+    guard = NetworkGuard(
+        allowed_local={("127.0.0.1", urlsplit(site_url).port)}, target_url=f"{site_url}/"
+    )
+    config = AgentConfig(
+        target_url=f"{site_url}{DEAD}",
+        mode="interactive",
+        budget=Budget(max_steps=10, max_seconds=60, max_cost_usd=1.0),
+    )
+    llm = FakeClient(decisions=[click("Learn more"), click("Enter your email"), finish])
+    result = AgentRun(context.new_page(), llm, guard, config).run()
+    clicks = [c for p in result.pages.values() for c in p.dead_clicks]
+    assert [c.name for c in clicks] == ["Learn more"]
+
+
+def test_only_links_and_buttons_are_watched():
+    from worker.dead_clicks import watched
+
+    assert watched("button") and watched("link") and watched("menuitem")
+    assert not watched("checkbox") and not watched("textbox") and not watched("generic")
+    assert not watched("button", "file")
+
+
+def test_the_finding_says_how_long_it_waited():
+    from worker.dead_clicks import WATCH_MS
+    from worker.findings import WATCH_SECONDS
+
+    assert WATCH_SECONDS * 1000 == WATCH_MS
+
+
+def test_a_dead_control_on_many_pages_is_one_finding():
+    from worker.report import ClickTrial, DeadClick, PageResult
+
+    def dead(rechecked=True):
+        trial = ClickTrial(position="agent", scroll_y=0, viewport_width=1280, hit="button",
+                           on_target=True)  # fmt: skip
+        return DeadClick(name="Learn more", selector="#learn-more", source="agent",
+                         rechecked=rechecked, trials=[trial])  # fmt: skip
+
+    pages = [
+        PageResult(url="http://x.test/a", status=200, dead_clicks=[dead()]),
+        PageResult(url="http://x.test/b", status=200, dead_clicks=[dead()]),
+        PageResult(url="http://x.test/c", status=200, dead_clicks=[dead(rechecked=False)]),
+    ]
+    [bug] = _dead_controls(pages)
+    assert bug.evidence["pages"] == ["http://x.test/a", "http://x.test/b"]
+    assert "2 pages" in bug.title
+
+
+def test_dead_at_one_width_and_alive_at_another_names_the_dead_width():
+    from worker.report import ClickTrial, DeadClick
+
+    def trial(width, effects):
+        return ClickTrial(position="top", scroll_y=0, viewport_width=width, hit="a",
+                          on_target=True, effects=effects)  # fmt: skip
+
+    click = DeadClick(name="Menu", selector="#m", trials=[trial(1280, ["url"]), trial(390, [])])
+    assert click.dead_widths == [390] and not click.state_dependent

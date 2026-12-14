@@ -406,7 +406,7 @@ class AgentRun:
         before_visible = self._visible() if action in CLICK_ACTIONS else None
         try:
             if action == "click":
-                self.page.locator(element.locator).click(timeout=ACTION_TIMEOUT_MS)
+                self._watched_click(element)
             elif action == "double_click":
                 self.page.locator(element.locator).dblclick(timeout=ACTION_TIMEOUT_MS)
             elif action == "reload":
@@ -464,6 +464,23 @@ class AgentRun:
             return "ok, but nothing on the page changed", False
         changed = after_text != before_text or self._scroll_position() != before_scroll
         return (f"ok; new on the page: {new_lines}" if new_lines else "ok"), changed
+
+    def _watched_click(self, element: Element) -> None:
+        """Click, watching for any effect (D140): a link or button that reached the click and
+        did nothing within 2 s is a candidate, re-clicked on a fresh load after the run."""
+        from worker.dead_clicks import AgentClickWatch, keep_candidate
+
+        url = self.page.url
+        target = self.page.locator(element.locator)
+        watch = AgentClickWatch(
+            self.page, target, element.name, element.href, element.role, element.input_type
+        )
+        with watch:
+            target.click(timeout=ACTION_TIMEOUT_MS)
+            watch.wait()
+        if watch.candidate is not None and not self._off_site(self.page.url):
+            page = self.result.pages.setdefault(url, PageResult(url=url, status=200))
+            keep_candidate(page, watch.candidate)
 
     def _before_click(self, action: str, element: Element | None):
         """Before a click: remember what is on screen, and the control (the keyboard probe

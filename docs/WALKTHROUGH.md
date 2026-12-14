@@ -1860,3 +1860,39 @@ signed out (the loop re-signs in, which is allowed). WebSocket refusals have no 
    anything in the page's world; matching our own record means we never hide a site failure.
 3. *Why let signing in through?* The owner gave us the account for that, and every other test
    needs it; the window is only the sign-in itself (`allow_sending`).
+
+## Missed bug classes: every click watched, controls that do nothing (`dead_clicks.py: ClickWatch, AgentClickWatch, scroll_like_a_visitor, visible_point, recheck_candidates`, `findings.py: _dead_controls`, D138, D140)
+
+**What.** Two ways a click goes nowhere. D138: a call to action that works at the top of the page
+and is dead once scrolled (something lies on top of it). D140: a link or button that does
+nothing at all. The start page's CTAs are clicked in a matrix (top, middle, near the bottom; the
+run's width and a phone); every click the agents make on a link or button is watched the same
+way, and one that did nothing is re-clicked on a fresh load after the run before it becomes a
+medium finding.
+
+**How.** `ClickWatch` is a context manager around one click: before it, a script in the page
+starts a MutationObserver, a focus listener, a scroll listener, wraps `history.pushState` and
+`replaceState`, and notes the page's readable text; Python listens for requests, dialogs, new
+tabs and downloads. `wait()` polls every 100 ms for up to 2 s and stops at the first effect.
+The matrix scrolls with `page.mouse.wheel` in 200 px steps, because a hide-on-scroll header
+reacts to the direction of many small scrolls; `scrollTo` jumps. `visible_point` checks that
+the element is fully on the screen, that nothing around it is hidden or faded, and what
+`elementFromPoint` finds at its centre. When a header has slid away, the matrix scrolls up
+300 px and tries again, as a visitor would.
+
+**Why a recheck.** A click can do nothing for good reasons the agent created: "Show more" with
+nothing left, a form already saved, a slow handler. Clicking again on a fresh load of the page
+separates those from a control that is dead by construction. Only rechecked candidates count.
+
+**Weak spots.** Effects we can't see (clipboard, audio, canvas) look dead; a page that changes
+by itself (a carousel) makes every click look alive; controls inside state the fresh load lacks
+(an open modal) are dropped; the loop's flow agents aren't rechecked.
+
+**Interview Q&A**
+1. *Why a real mouse click at the centre instead of Playwright's `click()`?* Playwright waits
+   and scrolls until the element can take the click, so a covered or scrolled-away control
+   looks fine. A visitor clicks where they see it.
+2. *Why watch the readable text as well as the DOM?* A menu shown by `:hover` or
+   `:focus-within` changes no DOM node; `innerText` skips hidden content, so it changes.
+3. *Why medium and not high?* Some things that look clickable are decoration. When a control
+   works at the top and dies once scrolled, it's certainly meant to work: that stays high.

@@ -310,6 +310,10 @@ def _run_agent(
             coverage=run.coverage if resuming else None,
         )
         driver.run(harness)
+        # D140: the agent's clicks that did nothing, clicked again on a fresh load.
+        from worker.dead_clicks import recheck_candidates
+
+        recheck_candidates(context, toolbox.pages.values())
         recorder.session_id = getattr(driver, "session_id", None) or recorder.session_id
         recorder.on_coverage(harness.coverage())
     return harness, toolbox.pages
