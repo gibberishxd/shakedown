@@ -325,7 +325,7 @@ work closes those gaps one class at a time, each with unit tests, a planted bug 
 |---|---|---|
 | A1 Content shifting sideways inside overflow: hidden boxes (D137) | PR open | Probe at 3 widths and after typing; planted bug 14 found at 375 px, clean build quiet |
 | A2 Dead clicks that depend on scroll position (D138) | PR open | CTA matrix after the crawl; deep mode's click reports what lies on top; planted bug 15 found at both widths, clean build quiet |
-| A5 Read-only mode and correct attribution of blocked requests | in progress (branch `read-only-mode`, stacked on `dead-clicks`) | Design below; no code yet |
+| A5 Read-only mode and correct attribution of blocked requests (D139) | PR open (stacked on #66) | Every context of a read-only run refuses sends (signing in aside), blocks service workers, never connects WebSockets; refusals listed per page and in the summary; a failure is ours only if we aborted that method+URL. Shop clean/buggy crawls: same findings with and without |
 | B1/B2 Evidence that shows the bug; replay that restores conditions | todo | |
 | A3, A4, A6, A7, B3, C | todo | |
 | Benchmark v5 (deep mode, owner's login) | todo | plan to the owner first |
@@ -336,7 +336,7 @@ group, never merge or push to main; every detector gets unit tests + a planted s
 quiet clean build; holdout changes only with the owner's OK (propose variants in DECISIONS); tell
 the owner the benchmark plan before running it; never name the private target anywhere in the
 repo). Done: A1 = PR #65 (D137, bug 14), A2 = PR #66 (D138, bug 15, stacked on #65).
-A5 design (agreed in chat, not built yet):
+A5 is built (D139, see the walkthrough); its design, as agreed:
 1. A per-run option `read_only` ("live site: never send data"): Prisma `Run.readOnly`
    (`read_only`, default false) + migration, SQLAlchemy column, a dashboard checkbox for
    interactive and deep tests, `read_only` in API v1.
@@ -354,9 +354,11 @@ A5 design (agreed in chat, not built yet):
    AND that exact method+URL was refused by us. Everything else stays a site finding (a 401 GET,
    a "Failed to fetch" with no URL). Test: a page with a 401 GET (not a session endpoint, which
    the run-10 rule excludes) next to a POST that read-only blocks.
-Then B1/B2 (B2 must also make replay click like a visitor: restore scroll, check coverage, see
+Next: B1/B2 (B2 must also make replay click like a visitor: restore scroll, check coverage, see
 D138's weak spot), A3/A4/A6/A7, B3, C, benchmark v5. Node 24 for web tests: a scratchpad copy on
-PATH (the machine has 20.17). DB tests need REQUIRE_DB=1 and Postgres up (`npm run db:up`).
+PATH (the machine has 20.17). It doesn't survive a reboot: download it again from
+nodejs.org/dist/latest-v24.x (darwin-arm64), check it against that folder's SHASUMS256.txt, put
+its `bin` first on PATH. DB tests need REQUIRE_DB=1 and Postgres up (`npm run db:up`).
 
 ## Needs me
 0. **Run 10's calls: decided on 2026-12-06** ("do everything", D130): #37–#47 merged; shop N1, L1

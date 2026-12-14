@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { apiReport, junitReport, parseApiRunInput } from "./api-v1";
 
 describe("parseApiRunInput", () => {
+  it("takes read_only, a live site that must never receive data (A5)", () => {
+    const run = parseApiRunInput({ target_url: "https://www.example.com", mode: "deep", read_only: true });
+    expect(run).toMatchObject({ ok: true, value: { body: { mode: "deep", readOnly: true } } });
+    expect(parseApiRunInput({ target_url: "https://x.test", read_only: "yes" })).toMatchObject({ ok: false, errors: { read_only: expect.any(String) } });
+  });
+
   it("takes mode deep and a deep model (run 9)", () => {
     const deep = parseApiRunInput({ target_url: "https://staging.example.com", mode: "deep", engine_model: "claude-opus-5-5" });
     expect(deep).toMatchObject({ ok: true, value: { body: { mode: "deep", engineModel: "claude-opus-5-5" } } });

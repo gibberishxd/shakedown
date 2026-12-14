@@ -18,6 +18,7 @@ from worker.login import LoginConfig, SignInFailed, is_logout_link, sign_in
 from worker.report import BrokenLink, PageResult, Report
 from worker.safety.network import BlockedError, NetworkGuard, dev_allowed_local
 from worker.safety.proxy import GuardProxy
+from worker.safety.read_only import context_options, install_read_only, refused_lines
 from worker.storage import Storage
 from worker.urls import is_same_origin
 
@@ -28,10 +29,18 @@ VIEWPORT = VIEWPORTS["desktop"]
 BROWSER_PERMISSIONS = ["clipboard-read", "clipboard-write"]
 
 
-def make_guard(settings: Settings, target_url: str) -> NetworkGuard:
-    """In dev mode our own demo shops on localhost are allowed; everything else must be public."""
+def make_guard(settings: Settings, target_url: str, read_only: bool = False) -> NetworkGuard:
+    """In dev mode our own demo shops on localhost are allowed; everything else must be public.
+
+    `read_only` (A5): the run's "live site: never send data"."""
     allowed = dev_allowed_local(settings.demo_urls()) if settings.dev_mode else set()
-    return NetworkGuard(allowed_local=allowed, target_url=target_url)
+    return NetworkGuard(allowed_local=allowed, target_url=target_url, read_only=read_only)
+
+
+def sign_in_through(guard: NetworkGuard, context: BrowserContext, login: LoginConfig):
+    """Sign in, sending the form even in read-only mode (A5): the one send it allows."""
+    with guard.allow_sending():
+        return sign_in(context, login)
 
 
 @contextmanager
@@ -41,12 +50,16 @@ def guarded_context(
     browser: Browser | None = None,
     login: LoginConfig | None = None,
     viewport: dict | None = None,
+    read_only: bool = False,
 ) -> Iterator[tuple[BrowserContext, NetworkGuard]]:
     """A browser context whose traffic goes through the safety proxy (rule 6.1).
 
     Pass `browser` to reuse one (tests); otherwise a browser is launched and closed here.
     """
-    with guarded_browser(settings, target_url, browser, login, viewport) as (new_context, guard):
+    with guarded_browser(settings, target_url, browser, login, viewport, read_only) as (
+        new_context,
+        guard,
+    ):
         context = new_context()
         try:
             yield context, guard
@@ -61,6 +74,7 @@ def guarded_browser(
     browser: Browser | None = None,
     login: LoginConfig | None = None,
     viewport: dict | None = None,
+    read_only: bool = False,
 ) -> Iterator[tuple[Callable[[], BrowserContext], NetworkGuard]]:
     """One browser and safety proxy, and a function that opens fresh contexts through it.
 
@@ -72,8 +86,11 @@ def guarded_browser(
     each replay alike); if signing in fails, SignInFailed says why, without any secret.
 
     `viewport`: the screen size every context opens at (a run's own viewport); default desktop.
+
+    `read_only` (A5): every context refuses to send data (safety/read_only.py), signing in
+    aside; the guard records what it refused.
     """
-    guard = make_guard(settings, target_url)
+    guard = make_guard(settings, target_url, read_only)
     reason = guard.check(target_url)
     if reason:
         raise BlockedError(f"target not allowed: {reason}")
@@ -89,9 +106,11 @@ def guarded_browser(
                 proxy=proxy.playwright_config,
                 viewport=viewport or VIEWPORT,
                 permissions=BROWSER_PERMISSIONS,
+                **context_options(guard),
             )
+            install_read_only(context, guard)
             if login is not None:
-                result = sign_in(context, login)
+                result = sign_in_through(guard, context, login)
                 if not result.ok:
                     context.close()
                     raise SignInFailed(result.detail)
@@ -110,10 +129,12 @@ def passive_scan(
     browser: Browser | None = None,
     login: LoginConfig | None = None,
     viewport: dict | None = None,
+    read_only: bool = False,
 ) -> Report:
     """Crawl and check `target_url`: look only, follow links, run every deterministic check.
 
-    With `login`, the crawl runs signed in and never follows a link that would log it out."""
+    With `login`, the crawl runs signed in and never follows a link that would log it out.
+    `read_only` (A5): what a page tried to send is refused and kept on the page."""
     started = datetime.now(UTC)
     counter = itertools.count(1)
 
@@ -132,15 +153,23 @@ def passive_scan(
     def save_evidence(png: bytes, label: str) -> str:
         return storage.save(f"{key_prefix}/page-{number:03d}-{label}-{next(evidence)}.png", png)
 
-    with guarded_context(settings, target_url, browser, login, viewport) as (context, guard):
+    with guarded_context(settings, target_url, browser, login, viewport, read_only) as (
+        context,
+        guard,
+    ):
         options = VisitOptions(
-            save_screenshot=save, save_mobile_screenshot=save_mobile, save_evidence=save_evidence
+            save_screenshot=save,
+            save_mobile_screenshot=save_mobile,
+            save_evidence=save_evidence,
+            ours=guard.caused,
         )
 
         def visit(url: str) -> tuple[PageResult, list[str]]:
             blocked_before = len(guard.blocked)
+            refused_before = len(guard.refused_sends)
             page, links = visit_page(context, url, options)
             page.blocked_requests = [b.url for b in guard.blocked[blocked_before:]]
+            page.read_only_blocked = refused_lines(guard.refused_sends[refused_before:])
             return page, links
 
         pages = crawl(

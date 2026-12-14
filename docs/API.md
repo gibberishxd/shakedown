@@ -26,6 +26,7 @@ Authorization: Bearer ata_…
 | `target_url` | required | the URL to test |
 | `mode` | `passive` (default), `interactive` or `deep` | interactive clicks and types; needs a verified domain. `deep` (run 9) is deep mode: a strong model maps the app, plans its tests and works through them at three screen sizes; same domain rule; up to the workspace's deep limits (default 400 steps, 60 minutes), and costs more |
 | `engine_model` | `claude-sonnet-5-5` (default) or `claude-opus-5-5` | deep runs only: the model that drives it |
+| `read_only` | `false` (default) or `true` | a live site: the run's browser never sends data. Every method but GET, HEAD and OPTIONS is stopped, WebSockets never connect, service workers are blocked; signing in still works. The run's `summary.read_only_blocked` lists each stopped request (`{"request": "POST https://…", "page": "https://…"}`), and none of them is reported as the site's bug |
 | `focus` | optional | what to concentrate on, e.g. `"checkout"` |
 | `model_id` | optional | one of the workspace's models; default: the server's model |
 | `max_steps` | 1–100 | lowers the agent's step limit (for a deep run, below the workspace's deep limit) |

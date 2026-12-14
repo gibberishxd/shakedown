@@ -541,6 +541,13 @@
               null
             ],
             "description": "Deep runs only: the model that drives it; default claude-sonnet-5-5."
+          },
+          "read_only": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "A live site: the run's browser never sends data (every method but GET, HEAD and OPTIONS is stopped, WebSockets never connect; signing in still works). The summary's read_only_blocked lists what was stopped. Default false."
           }
         }
       },

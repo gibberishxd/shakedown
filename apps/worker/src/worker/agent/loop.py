@@ -41,6 +41,7 @@ from worker.page_state import WATCH_JS, visible_now, wait_for_animations
 from worker.report import ApiCall, BugReport, ConsoleError, FailedRequest, PageResult
 from worker.safety.actions import check_mode
 from worker.safety.network import NetworkGuard
+from worker.safety.read_only import read_only_events, refused_lines
 from worker.safety.secrets import redact
 from worker.specs import RetrievedChunk, cited_spec, requirements_block
 from worker.urls import is_same_site
@@ -164,7 +165,8 @@ class AgentRun:
         self._lists = ListTracker()  # list pages and whether an item of each was opened
         self._lists.seed(config.known_lists or {})
         page.set_viewport_size(viewport_size(self._viewport))
-        listen(page, self._console, self._failed, self._warnings, self._api)
+        listen(page, self._console, self._failed, self._warnings, self._api, ours=guard.caused)
+        self._refused_seen = 0  # A5: guard.refused_sends already shown and filed
         self._requests: list[Request] = []  # every request the page sends, in order
         page.on("request", self._on_request)
         page.on("response", self._on_response)
@@ -596,6 +598,7 @@ class AgentRun:
             "fields": self._field_values(),
             "console": len(self._console),
             "failed": len(self._failed),
+            "refused": len(self.guard.refused_sends),
             "viewport": self._viewport,
         }
 
@@ -625,7 +628,8 @@ class AgentRun:
             + [
                 f"network: {r.method} {r.url} → {r.status or r.failure}"
                 for r in self._failed[before["failed"] :]
-            ],
+            ]
+            + read_only_events(self.guard.refused_sends[before["refused"] :]),
         )
         expected = redact(str(args.get("expect") or "")).strip()[:200]
         flags = mismatches(expected, effect, text, fields)
@@ -974,13 +978,19 @@ class AgentRun:
         events = [f"{e.kind} error: {e.text[:200]}" for e in self._console]
         events += [f"network: {r.method} {r.url} → {r.status or r.failure}" for r in self._failed]
         events += api_lines(self._api)
-        if self._console or self._failed or self._warnings or self._api:
+        refused = self.guard.refused_sends[self._refused_seen :]
+        self._refused_seen += len(refused)
+        events += read_only_events(refused)
+        if self._console or self._failed or self._warnings or self._api or refused:
             page = self.result.pages.setdefault(url, PageResult(url=url, status=200))
             page.console_errors += self._console
             page.failed_requests += self._failed
             page.api_calls += self._api
             known = {w.text for w in page.console_warnings}
             page.console_warnings += [w for w in self._warnings if w.text not in known]
+            page.read_only_blocked += [
+                line for line in refused_lines(refused) if line not in page.read_only_blocked
+            ]
         self._console.clear()
         self._failed.clear()
         self._api.clear()

@@ -152,6 +152,8 @@ class PageResult(BaseModel):
     load_ms: int | None = None  # time until the "load" event
     soft_404: bool = False  # status 200, but the page says "not found" (single-page apps)
     blocked_requests: list[str] = Field(default_factory=list)  # refused by the safety guard
+    # A5: "METHOD url" of each send read-only mode kept from the site (ours, not the site's)
+    read_only_blocked: list[str] = Field(default_factory=list)
     layout: LayoutCheck | None = None  # measured at the run's screen size
     scroll_shifts: list[ScrollShift] = Field(default_factory=list)  # A1, at every width probed
     dead_clicks: list[DeadClick] = Field(default_factory=list)  # A2, the start page's CTAs

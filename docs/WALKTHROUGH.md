@@ -1822,3 +1822,41 @@ visible, because typed values are left out.
 2. *Why keep an early step out of the window?* It names the page the later steps happen on.
 3. *How was it checked?* On the real false alarm and on a control run of four real bugs, with
    the model that verifies in real runs.
+
+## Missed bug classes: read-only mode and who a blocked request belongs to (`safety/read_only.py`, `safety/network.py: NetworkGuard.refuses_send, note_refused, caused`, `browser.py: listen(ours=)`, D139)
+
+**What.** A per-run option, "live site: never send data" (`runs.read_only`, a dashboard checkbox
+for interactive and deep tests, `read_only` in API v1 and the MCP tool). Every browser context
+the run opens (the crawl, the agent, the keyboard probes, verification, re-verification) refuses
+every method but GET, HEAD and OPTIONS, never connects a WebSocket and blocks service workers.
+Signing in is the one send allowed. Each refusal is recorded (page, method, URL); pages carry
+them as `read_only_blocked`, the run summary lists them, and the run page shows them.
+
+**Attribution.** Chrome reports our abort as `net::ERR_BLOCKED_BY_CLIENT`, with `.Inspector`
+added when the block comes from the debugging protocol (our routes): the old exact-match filter
+missed that and also hid every such failure, ours or not. Now a failed request is ours only if
+its failure starts with that text AND the guard aborted that exact method and URL. Everything
+else stays the site's finding: a 401 GET next to a refused POST is still reported. The agents
+are told: the loop gets an event line, deep mode a note on the tool result and "NOT SENT
+(blocked by Shakedown, not the site)" in its network log, so a form that seems to do nothing
+isn't filed as the site's bug.
+
+**How.** A context route (`install_read_only`) aborts with "blockedbyclient" and records it; a
+WebSocket route never calls `connect_to_server` (closing it would hold up page loads);
+`service_workers="block"` is set when the context opens, because a worker's requests skip
+routes. Deep mode's toolbox has its own page route, which runs first: it now calls
+`route.fallback()` (not `continue_()`, which would skip the context's route), and its
+measurement blocks are marked as ours too.
+
+**Weak spots.** A "Failed to fetch" console error has no URL, so it stays the site's even when
+our refusal caused it. Verification replays run read-only too, so a bug that needs a submit
+can't be reproduced. A session the site refreshes with a POST is refused, so a long run may be
+signed out (the loop re-signs in, which is allowed). WebSocket refusals have no page URL.
+
+**Interview Q&A**
+1. *Why not block in the safety proxy?* HTTPS traffic is a tunnel there: the proxy sees a host,
+   not a method. The browser's own route sees every request, method included.
+2. *Why must the guard have aborted the exact method and URL?* "Blocked by client" alone could be
+   anything in the page's world; matching our own record means we never hide a site failure.
+3. *Why let signing in through?* The owner gave us the account for that, and every other test
+   needs it; the window is only the sign-in itself (`allow_sending`).

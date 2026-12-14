@@ -6,7 +6,7 @@ describe("parseRunInput", () => {
     const result = parseRunInput({ targetUrl: " https://example.com ", mode: "passive", focus: "" });
     expect(result).toEqual({
       ok: true,
-      value: { targetUrl: "https://example.com/", mode: "passive", focus: null, engine: "loop", engineModel: null },
+      value: { targetUrl: "https://example.com/", mode: "passive", focus: null, engine: "loop", engineModel: null, readOnly: false },
     });
   });
 
@@ -67,7 +67,7 @@ describe("parseRunInput: deep mode (run 9)", () => {
     const result = parseRunInput({ targetUrl: "http://localhost:5173/", mode: "deep" });
     expect(result).toEqual({
       ok: true,
-      value: { targetUrl: "http://localhost:5173/", mode: "interactive", focus: null, engine: "deep", engineModel: null },
+      value: { targetUrl: "http://localhost:5173/", mode: "interactive", focus: null, engine: "deep", engineModel: null, readOnly: false },
     });
   });
 
@@ -86,5 +86,15 @@ describe("parseRunInput: deep mode (run 9)", () => {
   it("leaves the current loop as it was", () => {
     const loop = parseRunInput({ targetUrl: "http://localhost:5173/", mode: "interactive", engineModel: "claude-opus-5-5" });
     expect(loop).toMatchObject({ ok: true, value: { mode: "interactive", engine: "loop", engineModel: null } });
+  });
+
+  it("takes read-only mode, a live site that must never receive data (A5)", () => {
+    for (const mode of ["interactive", "deep", "passive"]) {
+      const result = parseRunInput({ targetUrl: "http://localhost:5173/", mode, readOnly: true });
+      expect(result).toMatchObject({ ok: true, value: { readOnly: true } });
+    }
+    expect(parseRunInput({ targetUrl: "http://localhost:5173/", mode: "deep" })).toMatchObject({ ok: true, value: { readOnly: false } });
+    const wrong = parseRunInput({ targetUrl: "http://localhost:5173/", mode: "deep", readOnly: "yes" });
+    expect(wrong).toMatchObject({ ok: false, errors: { readOnly: expect.any(String) } });
   });
 });

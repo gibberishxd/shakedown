@@ -195,6 +195,9 @@ model Run {
   maxSeconds               Int?      @map("max_seconds")
   /// The screen size the run starts on, "WIDTHxHEIGHT" (e.g. "390x844"); null = desktop 1280x800.
   viewport                 String?
+  /// A5: "live site: never send data". Every browser of the run refuses to send (signing in
+  /// aside); the summary lists what it refused.
+  readOnly                 Boolean   @default(false) @map("read_only")
   /// The API key that started the run (null: started from the dashboard).
   apiKeyId                 String?   @map("api_key_id") @db.Uuid
   /// Run 9: the agent engine (loop = the current agent, deep = deep mode).

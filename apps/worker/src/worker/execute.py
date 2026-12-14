@@ -8,7 +8,7 @@ import itertools
 import logging
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from types import SimpleNamespace
 from urllib.parse import urljoin, urlsplit
 
@@ -37,12 +37,18 @@ from worker.flows import (
 )
 from worker.keyboard_probe import MAX_PROBES, Opened, probe_finding, probe_opened
 from worker.llm import LLMClient, Usage
-from worker.login import LoginConfig, login_for_run, sign_in
+from worker.login import LoginConfig, login_for_run
 from worker.report import BugReport, PageResult
 from worker.review import review_screenshots
 from worker.runner import ExecuteFn
 from worker.safety.network import BlockedError
-from worker.scan import guarded_browser, guarded_context, is_demo_target, passive_scan
+from worker.scan import (
+    guarded_browser,
+    guarded_context,
+    is_demo_target,
+    passive_scan,
+    sign_in_through,
+)
 from worker.spec_store import SpecRetriever, chunk_text, sync_target, target_for
 from worker.specs import OllamaEmbedder
 from worker.storage import Storage
@@ -107,6 +113,7 @@ def run_passive(
         browser=browser,
         login=login,
         viewport=size_or_desktop(run.viewport) if run.viewport else None,
+        read_only=run.read_only,
     )
     bugs = list(report.bugs)
 
@@ -184,14 +191,34 @@ def remaining_budget(settings: Settings, run: Run) -> float:
     return max(settings.max_run_cost_usd - run.estimated_cost_usd, 0)
 
 
-def summarize(pages: list[PageResult], bugs: list[BugReport]) -> dict:
+MAX_READ_ONLY_LINES = 50  # A5: refused sends listed in a run's summary
+
+
+def summarize(
+    pages: list[PageResult], bugs: list[BugReport], agent_pages: Iterable[PageResult] = ()
+) -> dict:
+    """The run's counts. `agent_pages`: what the agent's pages kept (A5's refused sends), which
+    aren't crawled pages and so aren't counted as pages."""
     by_severity = Counter(b.severity for b in bugs if b.status != "dismissed")
-    return {
+    summary = {
         "pages": len(pages),
         "bugs": sum(by_severity.values()),
         "by_severity": {s: by_severity.get(s, 0) for s in ("critical", "high", "medium", "low")},
         "blocked_requests": sum(len(p.blocked_requests) for p in pages),
     }
+    refused = read_only_blocked([*pages, *agent_pages])
+    if refused:
+        summary["read_only_blocked"] = refused
+    return summary
+
+
+def read_only_blocked(pages: list[PageResult]) -> list[dict]:
+    """A5: each send read-only mode refused, once, with the first page it was refused on."""
+    seen: dict[str, str] = {}
+    for page in pages:
+        for line in page.read_only_blocked:
+            seen.setdefault(line, page.url)
+    return [{"request": line, "page": url} for line, url in seen.items()][:MAX_READ_ONLY_LINES]
 
 
 def is_verified_domain(session: Session, workspace_id, url: str) -> bool:
@@ -474,6 +501,7 @@ def run_interactive(
         browser=browser,
         login=login,
         viewport=size_or_desktop(run.viewport) if run.viewport else None,
+        read_only=run.read_only,
     )
     known_titles = {bug.title for bug in report.bugs}
     for bug in report.bugs:
@@ -520,7 +548,10 @@ def run_interactive(
     def save(png: bytes, name: str) -> str:
         return storage.save(f"{run.id}/agent-{next(counter):03d}-{name}.png", png)
 
-    with guarded_context(settings, run.target_url, browser, login) as (context, guard):
+    with guarded_context(settings, run.target_url, browser, login, read_only=run.read_only) as (
+        context,
+        guard,
+    ):
         specs = spec_source(session, run, settings)
 
         def agent_for(focus: str | None, agent_budget: Budget, first_step: int, explore: bool):
@@ -545,7 +576,7 @@ def run_interactive(
                 on_step=on_step,
                 on_bug=on_bug,
                 should_stop=lambda: _stop_requested(session, run),
-                relogin=(lambda: sign_in(context, login)) if login else None,
+                relogin=(lambda: sign_in_through(guard, context, login)) if login else None,
                 reviewer=reviewer if explore else None,  # journeys are judged by replay
             )
 
@@ -602,7 +633,7 @@ def run_interactive(
     verification = verify_and_dedupe(session, run, llm, settings, browser, login)
     all_bugs = [BugReport.model_validate(b, from_attributes=True) for b in run.bugs]
     run.summary = {
-        **summarize(report.pages, all_bugs),
+        **summarize(report.pages, all_bugs, result.pages.values()),
         "stop_reason": result.stop_reason,
         "agent_summary": result.summary,
         "verification": verification,
@@ -631,7 +662,10 @@ def keyboard_findings(
     steps = {s.index: s for s in session.query(Step).filter_by(run_id=run.id)}
     scrub = login.scrub if login else (lambda text: text)
     findings = []
-    with guarded_browser(settings, run.target_url, browser, login) as (new_context, _guard):
+    with guarded_browser(settings, run.target_url, browser, login, read_only=run.read_only) as (
+        new_context,
+        _guard,
+    ):
         for item in opened[:MAX_PROBES]:
             click = first_step + item.step - 1  # the run's index of the click
             target = SimpleNamespace(
@@ -768,7 +802,10 @@ def verify_and_dedupe(
     deep_run = run.engine == "deep"
 
     if candidates and not run.stop_requested:
-        with guarded_browser(settings, run.target_url, browser, login) as (new_context, guard):
+        with guarded_browser(settings, run.target_url, browser, login, read_only=run.read_only) as (
+            new_context,
+            guard,
+        ):
             for bug in candidates:
                 if is_deep_finding(bug):
                     # Deep mode has no cost cap (D112): its findings are always checked.

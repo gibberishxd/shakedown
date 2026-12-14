@@ -30,6 +30,14 @@ describe.skipIf(!hasTestDb)("deep mode (database)", () => {
     expect(run.maxSteps).toBeNull();
   });
 
+  it("stores read-only mode, off unless asked (A5)", async () => {
+    const ws = await db.workspace.create({ data: { name: "r", slug: "r" } });
+    await startRun(member(ws.id), { targetUrl: DEMO, mode: "deep", readOnly: true }, "1.2.3.4");
+    await startRun(member(ws.id), { targetUrl: DEMO, mode: "interactive" }, "1.2.3.4");
+    const runs = await db.run.findMany({ where: { workspaceId: ws.id }, orderBy: { createdAt: "asc" } });
+    expect(runs.map((run) => run.readOnly)).toEqual([true, false]);
+  });
+
   it("keeps the plan's step limit on current-loop runs", async () => {
     const ws = await db.workspace.create({ data: { name: "l", slug: "l" } });
     await startRun(member(ws.id), { targetUrl: DEMO, mode: "interactive" }, "1.2.3.4");
