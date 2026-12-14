@@ -324,7 +324,7 @@ work closes those gaps one class at a time, each with unit tests, a planted bug 
 | Group | Status | Result |
 |---|---|---|
 | A1 Content shifting sideways inside overflow: hidden boxes (D137) | PR open | Probe at 3 widths and after typing; planted bug 14 found at 375 px, clean build quiet |
-| A2 Dead clicks that depend on scroll position (D138) | PR open | CTA matrix after the crawl; deep mode's click reports what lies on top; planted bug 15 found at both widths, clean build quiet |
+| A2 Dead clicks (D138, D140) | PR open | CTA matrix after the crawl, scrolled with the wheel, hide-on-scroll headers retried after scrolling up; deep mode's click reports what lies on top; every agent click on a link or button watched for 2 s, candidates re-clicked on a fresh load, a control dead everywhere is a medium finding. Planted bug 15 found at both widths; bug 8 ("Save changes" does nothing) found by the watch without a model; clean build quiet |
 | A5 Read-only mode and correct attribution of blocked requests | todo | |
 | B1/B2 Evidence that shows the bug; replay that restores conditions | todo | |
 | A3, A4, A6, A7, B3, C | todo | |

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dead controls</title>
+  <link rel="icon" href="data:,">
+  <!-- D140. A header that hides while scrolling down and shows again on the way up (a visitor
+       scrolls up a little to reach it: not a bug). Its "Blog" link does nothing anywhere (a
+       preventDefault with nothing after it); "Learn more" has no handler at all. Every other
+       control does something a test must see: focus moving, a menu shown by CSS alone, the
+       page scrolling, a hash link, content added (once: "Show more" has nothing left after its
+       first click, and works again on a fresh load). "Coming soon" is marked disabled. -->
+  <style>
+    body { margin: 0; font: 16px sans-serif; }
+    header { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 16px; padding: 12px;
+             background: #fff; border-bottom: 1px solid #ccc; transition: transform .15s; }
+    header.hidden { transform: translateY(-100%); }
+    main { padding-top: 60px; }
+    section { min-height: 900px; border-bottom: 1px solid #eee; padding: 12px; }
+    .menu .items { display: none; }
+    .menu:hover .items { display: block; }
+  </style>
+</head>
+<body>
+  <header id="header">
+    <a href="?page=home">Home</a>
+    <a href="?page=pricing">Pricing</a>
+    <a href="?page=blog" id="blog">Blog</a>
+  </header>
+  <main>
+    <section id="top">
+      <button type="button" id="learn-more">Learn more</button>
+      <button type="button" id="focus-email">Enter your email</button>
+      <input id="email" aria-label="Email">
+      <div class="menu">
+        <button type="button" id="menu">Products</button>
+        <div class="items"><a href="?page=shoes">Shoes</a> <a href="?page=hats">Hats</a></div>
+      </div>
+      <a href="#faq" id="faq-link">FAQ</a>
+      <button type="button" id="more">Show more</button>
+      <button type="button" id="soon" aria-disabled="true">Coming soon</button>
+      <ul id="list"><li>One</li></ul>
+    </section>
+    <section id="faq">FAQ<button type="button" id="back-to-top">Back to top</button></section>
+    <section>Bottom</section>
+  </main>
+  <script>
+    const header = document.getElementById("header");
+    let last = 0;
+    window.wheelEvents = 0;
+    addEventListener("wheel", () => { window.wheelEvents++; });
+    addEventListener("scroll", () => {
+      header.classList.toggle("hidden", scrollY > last && scrollY > 80);
+      last = scrollY;
+    });
+    document.getElementById("blog").addEventListener("click", (e) => e.preventDefault());
+    document.getElementById("focus-email").addEventListener("click", () =>
+      document.getElementById("email").focus());
+    document.getElementById("back-to-top").addEventListener("click", () => scrollTo(0, 0));
+    let more = 1;
+    document.getElementById("more").addEventListener("click", () => {
+      if (more-- <= 0) return;  // nothing left to show
+      document.getElementById("list").insertAdjacentHTML("beforeend", "<li>Two</li>");
+    });
+  </script>
+</body>
+</html>

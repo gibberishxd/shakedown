@@ -14,7 +14,9 @@ from urllib.parse import urlsplit
 
 from worker.api_watch import endpoint_of
 from worker.layout import MIN_FONT_PX, MIN_TARGET_PX
-from worker.report import BugReport, ConsoleError, PageResult
+from worker.report import BugReport, ConsoleError, DeadClick, PageResult
+
+WATCH_SECONDS = 2  # how long a click has to show an effect (dead_clicks.WATCH_MS)
 
 SLOW_PAGE_MS = 3000
 
@@ -51,6 +53,7 @@ def findings_from_pages(pages: list[PageResult], signed_in: bool = False) -> lis
         + _layout(pages)
         + _scroll_shifts(pages)
         + _dead_clicks(pages)
+        + _dead_controls(pages)
         + _meta(pages)
     )
 
@@ -591,6 +594,62 @@ def _dead_clicks(pages: list[PageResult]) -> list[BugReport]:
                     },
                 )
             )
+    return bugs
+
+
+def _dead_controls(pages: list[PageResult]) -> list[BugReport]:
+    """D140: a link or button that does nothing when clicked, wherever the page is scrolled: a
+    start-page CTA dead at every position of the matrix at some width, or a click of the
+    agent's that did nothing and still does nothing on a fresh load of its page. One finding
+    per control, listing every page it is dead on. Medium: a visitor clicks and nothing
+    happens (no new page, request, change, focus, dialog or tab)."""
+    groups: dict[tuple[str, str], list[tuple[PageResult, DeadClick]]] = defaultdict(list)
+    for page in pages:
+        for click in page.dead_clicks:
+            confirmed = click.source == "matrix" or click.rechecked
+            if confirmed and not click.state_dependent and click.dead_widths:
+                groups[(click.name, click.selector)].append((page, click))
+    bugs = []
+    for (name, selector), found in groups.items():
+        page, click = found[0]
+        urls = [p.url for p, _ in found]
+        width = click.dead_widths[0]
+        where = _path(page.url) if len(urls) == 1 else f"{len(urls)} pages"
+        how = (
+            "at the top, the middle and near the bottom of the page"
+            if click.source == "matrix"
+            else "where the agent clicked it, and again on a fresh load of the page"
+        )
+        bugs.append(
+            _deterministic(
+                title=f"'{name}' does nothing when clicked ({where}, {width} px)",
+                severity="medium",
+                category="functional",
+                page_url=page.url,
+                expected=f"Clicking '{name}' does something: opens a page, sends a request, "
+                "changes the page or moves focus.",
+                actual=f"Clicked at its centre with nothing on top of it, {how}: for "
+                f"{WATCH_SECONDS} s nothing happened (no new page or history entry, request, "
+                "visible change, scrolling, focus move, dialog, tab or download).",
+                repro_steps=[
+                    f"Open {page.url} in a {width} px wide window",
+                    f"Click '{name}'",
+                    "Nothing happens",
+                ],
+                evidence={
+                    "check": "dead-control",
+                    "control": name,
+                    "selector": selector,
+                    "href": click.href,
+                    "source": click.source,
+                    "trials": [t.model_dump() for t in click.trials],
+                    "suggested_fix": "Check that the click handler is attached and runs (a "
+                    "console error, a handler on the wrong element, a missing href or a "
+                    "preventDefault with nothing after it).",
+                    "pages": urls,
+                },
+            )
+        )
     return bugs
 
 

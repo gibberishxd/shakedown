@@ -459,6 +459,18 @@
             "title": "Scroll Y",
             "type": "integer"
           },
+          "viewport_height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Viewport Height"
+          },
           "viewport_width": {
             "title": "Viewport Width",
             "type": "integer"
@@ -529,8 +541,22 @@
             "title": "Name",
             "type": "string"
           },
+          "rechecked": {
+            "default": false,
+            "title": "Rechecked",
+            "type": "boolean"
+          },
           "selector": {
             "title": "Selector",
+            "type": "string"
+          },
+          "source": {
+            "default": "matrix",
+            "enum": [
+              "matrix",
+              "agent"
+            ],
+            "title": "Source",
             "type": "string"
           },
           "trials": {

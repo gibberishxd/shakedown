@@ -34,6 +34,7 @@ from worker.agent.loop import text_changes
 from worker.agent.observe import CONTEXT_JS, CSS_PATH_JS, Element, fence, read_page
 from worker.agent.policy import card_number_reason, deny_reason
 from worker.browser import from_extension, listen, parse_viewport, run_axe, wait_until_quiet
+from worker.dead_clicks import NOTHING_HAPPENED, AgentClickWatch, keep_candidate
 from worker.keyboard_probe import opened_by, probe, snapshot
 from worker.layout import check_layout
 from worker.meta import check_meta
@@ -374,7 +375,23 @@ class Toolbox:
                 "the click (a visitor's click lands there; if this control should work here, "
                 "that's a bug). Nothing was clicked."
             )
-        return self._act(action, lambda: target.click(timeout=ACTION_TIMEOUT_MS))
+        url = self.page.url
+        watch = AgentClickWatch(
+            self.page, target, element.name, element.href, element.role, element.input_type
+        )
+        with watch:
+            result = self._act(action, lambda: self._click_and_wait(target, watch))
+        if watch.candidate is not None and not action.blocked:
+            # D140: re-clicked on a fresh load after the run; still dead → a finding.
+            page = self.pages.setdefault(url, PageResult(url=url, status=200))
+            keep_candidate(page, watch.candidate)
+            result.text += f"\n{NOTHING_HAPPENED}."
+        return result
+
+    @staticmethod
+    def _click_and_wait(target, watch: AgentClickWatch) -> None:
+        target.click(timeout=ACTION_TIMEOUT_MS)
+        watch.wait()
 
     def _covered(self, target) -> str | None:
         """What lies on top of the target's centre, when the target is fully on the screen and

@@ -2155,3 +2155,52 @@ the owner's, the choice made:
   by a copy once scrolled; the clean build's compact header has no copy.
 - **Alternatives:** click every link at every position (minutes per page); report dead-everywhere
   CTAs too (false alarms on links that only change a hash or open nothing visible).
+
+## D140. Every click watched; a link or button that does nothing anywhere is a finding (2026-12-14)
+- **Context:** the owner's A2 brief, second part: after any click on a link or button, record
+  whether anything happened within about 2 s; before flagging, make sure the click reached the
+  target; hide-on-scroll headers are a known false-alarm trap (scroll back up a little and retry);
+  re-test header CTAs at the top, the middle and near the bottom, scrolling with the wheel as a
+  visitor does, not with `scrollTo`. D138 only watched the start page's matrix and never reported
+  a control dead everywhere.
+- **Decision:**
+  1. **What counts as "something happened"** (`dead_clicks.ClickWatch`): a new URL, a history
+     entry (pushState, replaceState, hashchange, popstate), any request, a visible DOM change (a
+     MutationObserver; style and class changes on the pressed element are ignored), a change in
+     the text a visitor can read (`innerText`, which catches a menu shown by CSS alone), the page
+     or a box scrolling, focus moving to anything but what was clicked, a dialog (dismissed), a
+     new tab (closed), a download (cancelled). It waits up to 2 s and stops as soon as one shows.
+  2. **The matrix scrolls with the mouse wheel** (200 px steps, then 400 ms for scroll handlers),
+     and the target must be fully on the screen, not hidden or faded (it and every ancestor), and
+     on top (`elementFromPoint` at its centre). When it isn't on the screen at that position, it
+     scrolls back up 300 px and tries again ("middle, after scrolling up"); still not there, the
+     trial is skipped, never counted as dead.
+  3. **The agents' clicks are watched too** (`AgentClickWatch`), in deep mode's click tool and in
+     the loop's click: only links, buttons, menu items and tabs (a checkbox or a text field changes
+     nothing visible when it works), only when on the screen, on top and not disabled
+     (`:disabled`, `aria-disabled`, `inert`). A click with no effect is a **candidate** filed on its
+     page, once per element; deep mode's agent is told "Nothing happened within 2 s"; the loop's
+     message to its model is unchanged.
+  4. **Recheck** (`recheck_candidates`, at most 10 per run): after the agent finishes, in the same
+     signed-in context, each candidate is clicked again on a fresh load of its page, at the same
+     size and scroll position, with a real mouse click at its centre. Still dead → kept; works,
+     or not on a fresh page → dropped. This weeds out "Show more" with nothing left to show and
+     controls that need state the agent built up.
+  5. **Finding** (`findings._dead_controls`, medium, check `dead-control`): a matrix CTA dead at
+     every position at some width, or a rechecked agent candidate. One finding per control (name
+     and selector) listing every page it's dead on. Dead at some positions and alive at others
+     stays D138's high finding.
+- **Planted bug 8 ("Save changes" does nothing)**, checked without a model: deep mode's click on
+  the buggy build is a candidate, the recheck confirms it, and the finding is "'Save changes'
+  does nothing when clicked (/profile, 1280 px)". On the clean build the click shows "Profile
+  saved." and nothing is filed. The start page's CTAs on both builds: every trial has an effect.
+- **Why medium:** a dead control is a broken path, but some are only decoration that looks
+  clickable; D138's state-dependent case stays high because it is certainly meant to work.
+- **Weak spots:** a click whose only effect is invisible (copy to clipboard with no toast, audio,
+  a canvas redraw) is a false alarm; a carousel or clock that changes the page by itself hides a
+  dead button (a miss, never a false alarm); the loop's flow agents' candidates aren't
+  rechecked, only the exploring agent's; a control that needs state the fresh load lacks (an
+  open modal) is dropped.
+- **Alternatives:** report candidates without a recheck (one slow handler and it's a false
+  alarm); compare screenshots before and after (slow, and an animated page always differs);
+  watch every click, divs included (most of them do nothing by design).
