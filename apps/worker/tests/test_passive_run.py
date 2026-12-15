@@ -260,3 +260,38 @@ def test_a_dialog_the_agent_opened_is_probed_with_the_keyboard(
     assert probe.severity == "medium"
     assert probe.status == "confirmed"  # deterministic: not replayed again or judged
     assert {f["check"] for f in probe.evidence["failures"]} >= {"focus-in", "escape"}
+
+
+def test_a_read_only_run_sends_nothing_and_its_summary_lists_what_was_refused(
+    sessions, workspace, settings, site_url, tmp_path, browser, received_posts
+):
+    # A5: the run's "live site: never send data" reaches its browser.
+    settings.review_pages = 0
+    with sessions() as session:
+        run = Run(
+            workspace_id=workspace.id,
+            target_url=f"{site_url}/read-only.html",
+            mode="passive",
+            read_only=True,
+        )
+        session.add(run)
+        session.commit()
+    llm = FakeClient(texts=['{"duplicates": []}'] * 3)
+
+    process_next(sessions, llm, make_execute(settings, LocalStorage(tmp_path), browser))
+
+    with sessions() as session:
+        stored = session.get(Run, run.id)
+        assert stored.status == RunStatus.DONE, stored.error
+        titles = [b.title for b in session.query(Bug).filter_by(run_id=run.id)]
+    assert received_posts == []
+    assert {"request": f"POST {site_url}/sink/beacon", "page": f"{site_url}/read-only.html"} in (
+        stored.summary["read_only_blocked"]
+    )
+    assert not any("/sink/" in title for title in titles)
+
+
+def test_a_run_is_not_read_only_unless_asked(sessions, workspace, site_url):
+    run = queue_run(sessions, workspace, f"{site_url}/")
+    with sessions() as session:
+        assert session.get(Run, run.id).read_only is False

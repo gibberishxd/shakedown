@@ -90,6 +90,8 @@ export type RunView = {
   /** Run 9: loop or deep; a deep run's model, coverage (map, plan, progress) and pause reason. */
   engine: string;
   engineModel: string | null;
+  /** A5: a live site: the run's browser never sent data (the summary lists what it stopped). */
+  readOnly: boolean;
   coverage: Coverage | null;
   pausedReason: string | null;
   createdAt: string;
@@ -127,6 +129,7 @@ export function serializeRun(run: RunDetail): RunView {
     summary: (run.summary as Record<string, unknown> | null) ?? null,
     engine: run.engine,
     engineModel: run.engineModel,
+    readOnly: run.readOnly,
     coverage: (run.coverage as Coverage | null) ?? null,
     pausedReason: run.pausedReason,
     createdAt: run.createdAt.toISOString(),

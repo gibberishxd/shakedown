@@ -21,6 +21,16 @@ SITE_DIR = Path(__file__).parent / "fixtures" / "site"
 os.environ.setdefault("CTA_MATRIX", "false")
 
 
+RECEIVED_POSTS: list[str] = []  # paths of the POSTs /sink/ received, in order
+
+
+@pytest.fixture
+def received_posts():
+    """The POSTs the test site received during this test (A5)."""
+    RECEIVED_POSTS.clear()
+    return RECEIVED_POSTS
+
+
 class QuietHandler(SimpleHTTPRequestHandler):
     """Serves the test site's files, plus two test endpoints, without logging each request.
 
@@ -40,6 +50,19 @@ class QuietHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
         super().do_GET()
+
+    def do_POST(self):
+        """/sink/<name> takes any POST and remembers it (A5: did a send reach the site?);
+        everything else answers 501, as a static file server does."""
+        parts = urlsplit(self.path)
+        if not parts.path.startswith("/sink/"):
+            self.send_error(501)
+            return
+        length = int(self.headers.get("Content-Length") or 0)
+        self.rfile.read(length)
+        RECEIVED_POSTS.append(parts.path)
+        self.send_response(204)
+        self.end_headers()
 
     def log_message(self, format, *args):
         pass

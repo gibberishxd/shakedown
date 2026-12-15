@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Profile</title><link rel="icon" href="data:,"></head>
+<body>
+  <main>
+    <h1>Profile</h1>
+    <button id="save" type="button">Save</button>
+    <button id="socket" type="button">Chat</button>
+    <form id="form" method="post" action="/sink/form">
+      <label for="q">Name</label>
+      <input id="q" name="q" value="Ada">
+      <button id="submit" type="submit">Send</button>
+    </form>
+    <p id="out"></p>
+  </main>
+  <script>
+    // A5: the site's own bug (a GET it refuses) next to sends that read-only mode refuses.
+    fetch("/status/401?profile").catch(() => {});
+    navigator.sendBeacon("/sink/beacon", "loaded");
+    const out = document.getElementById("out");
+    document.getElementById("save").onclick = async () => {
+      try {
+        await fetch("/sink/save", { method: "POST", body: "x" });
+        out.textContent = "saved";
+      } catch (e) {
+        out.textContent = "not sent";
+      }
+    };
+    document.getElementById("socket").onclick = () => {
+      const ws = new WebSocket(`ws://${location.host}/sink/socket`);
+      ws.onopen = () => { out.textContent = "socket open"; };
+    };
+  </script>
+</body>
+</html>

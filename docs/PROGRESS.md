@@ -325,11 +325,41 @@ work closes those gaps one class at a time, each with unit tests, a planted bug 
 |---|---|---|
 | A1 Content shifting sideways inside overflow: hidden boxes (D137) | PR open | Probe at 3 widths and after typing; planted bug 14 found at 375 px, clean build quiet |
 | A2 Dead clicks (D138, D140) | PR open | CTA matrix after the crawl, scrolled with the wheel, hide-on-scroll headers retried after scrolling up; deep mode's click reports what lies on top; every agent click on a link or button watched for 2 s, candidates re-clicked on a fresh load, a control dead everywhere is a medium finding. Planted bug 15 found at both widths; bug 8 ("Save changes" does nothing) judged by the watch once an agent clicks it (stays "agent": D141 reverted by D142); clean build quiet. Holdout clean build (5176), deterministic checks only, measured before merging: 5 pages, 0 findings; the matrix clicked 6 start-page CTAs at 1280 and 375 px (page too short to scroll: top only), none dead. One weak spot seen there, not tuned (todo below) |
-| A5 Read-only mode and correct attribution of blocked requests | todo | |
+| A5 Read-only mode and correct attribution of blocked requests (D139) | PR open (stacked on #66) | Every context of a read-only run refuses sends (signing in aside), blocks service workers, never connects WebSockets; refusals listed per page and in the summary; a failure is ours only if we aborted that method+URL. Shop clean/buggy crawls: same findings with and without |
 | A2 follow-up: the click point | todo | The click goes to the centre of an element's box; when that point lands on another element (a link whose long text wraps, so the centre falls on its heading), the click counts as not reached and is skipped: a miss, never a false alarm. Seen on the holdout's clean build (`/rooms/3`). Tune it on the shop only, never on the holdout (e.g. a point inside the element's first line box, `getClientRects()`) |
 | B1/B2 Evidence that shows the bug; replay that restores conditions | todo | |
 | A3, A4, A6, A7, B3, C | todo | |
 | Benchmark v5 (deep mode, owner's login) | todo | plan to the owner first |
+
+**Handoff for the next session (2026-12-14).** The owner's full brief is the message of 2026-12-12
+(rules: quality first; no API spend, DEEP_AUTH=cli only; git status first; one branch + PR per
+group, never merge or push to main; every detector gets unit tests + a planted shop bug (v5) + a
+quiet clean build; holdout changes only with the owner's OK (propose variants in DECISIONS); tell
+the owner the benchmark plan before running it; never name the private target anywhere in the
+repo). Done: A1 = PR #65 (D137, bug 14), A2 = PR #66 (D138, bug 15, stacked on #65).
+A5 is built (D139, see the walkthrough); its design, as agreed:
+1. A per-run option `read_only` ("live site: never send data"): Prisma `Run.readOnly`
+   (`read_only`, default false) + migration, SQLAlchemy column, a dashboard checkbox for
+   interactive and deep tests, `read_only` in API v1.
+2. Read-only lives on the network guard: `make_guard(settings, url, read_only=...)`; every
+   `guarded_browser`/`guarded_context` caller passes `run.read_only` (scan.passive_scan,
+   execute.py at the loop agent, verification and re-measurement, deep/run.py, reverify.py).
+   When on, each new context: `service_workers="block"`, a context route aborting every method
+   but GET/HEAD/OPTIONS (`route.abort("blockedbyclient")`), `route_web_socket` with a handler
+   that never connects (`lambda ws: None`; `ws.close()` hangs page loads). Deep mode's toolbox
+   has its own page route that runs first, so it must apply the same rule.
+3. Record each refused send (page URL, method, URL) on the guard; pages carry
+   `read_only_blocked` ("METHOD url"); the run summary lists them.
+4. Attribution: a failed request is ours only if its failure starts with
+   `net::ERR_BLOCKED_BY_CLIENT` (Chrome adds `.Inspector`; today's exact-match filter misses it)
+   AND that exact method+URL was refused by us. Everything else stays a site finding (a 401 GET,
+   a "Failed to fetch" with no URL). Test: a page with a 401 GET (not a session endpoint, which
+   the run-10 rule excludes) next to a POST that read-only blocks.
+Next: B1/B2 (B2 must also make replay click like a visitor: restore scroll, check coverage, see
+D138's weak spot), A3/A4/A6/A7, B3, C, benchmark v5. Node 24 for web tests: a scratchpad copy on
+PATH (the machine has 20.17). It doesn't survive a reboot: download it again from
+nodejs.org/dist/latest-v24.x (darwin-arm64), check it against that folder's SHASUMS256.txt, put
+its `bin` first on PATH. DB tests need REQUIRE_DB=1 and Postgres up (`npm run db:up`).
 
 ## Needs me
 0. **Run 10's calls: decided on 2026-12-06** ("do everything", D130): #37–#47 merged; shop N1, L1

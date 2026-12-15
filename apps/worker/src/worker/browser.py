@@ -66,8 +66,13 @@ AXE_PATH = Path(__file__).parent / "vendor" / "axe.min.js"
 # D14 left those out as advice; D105 adds them, still one finding per rule.
 AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]
 
-# Failures that aren't the site's fault: navigation cancelled the request, or our guard did.
-IGNORED_FAILURES = {"net::ERR_ABORTED", "net::ERR_BLOCKED_BY_CLIENT"}
+# A failure that isn't the site's fault: navigation cancelled the request. One our own route
+# aborted (read-only mode, deep mode's measurements) is ours only when the guard says so
+# (`NetworkGuard.caused`, A5); any other "blocked by client" stays the site's.
+IGNORED_FAILURES = {"net::ERR_ABORTED"}
+
+# (method, url, failure) -> did we cause this failure? Usually `NetworkGuard.caused`.
+Ours = Callable[[str, str, str | None], bool]
 
 SOFT_404 = re.compile(r"\b(404|page not found|not found)\b", re.IGNORECASE)
 
@@ -87,6 +92,8 @@ class VisitOptions:
     save_evidence: Callable[[bytes, str], str] | None = None
     # og:image and /favicon.ico results (url → problem or None), shared by a scan's pages.
     image_cache: dict = field(default_factory=dict)
+    # A5: which failed requests we caused (the run's guard); None = none of them.
+    ours: Ours | None = None
 
 
 @cache
@@ -104,7 +111,7 @@ def visit_page(
     failed: list[FailedRequest] = []
     warnings: list[ConsoleError] = []
     api: list[ApiCall] = []
-    listen(page, console, failed, warnings, api)
+    listen(page, console, failed, warnings, api, ours=options.ours)
     try:
         started = time.monotonic()
         try:
@@ -171,10 +178,12 @@ def listen(
     failed: list[FailedRequest],
     warnings: list[ConsoleError] | None = None,
     api: list[ApiCall] | None = None,
+    ours: Ours | None = None,
 ) -> None:
     """Collect the page's console errors, uncaught exceptions and failed requests, (with
     `warnings`) its console warnings, each distinct text once, and (with `api`, run 10) its
-    same-site API calls (worker/api_watch.py)."""
+    same-site API calls (worker/api_watch.py). A failed request `ours` says we caused (A5) is
+    left out."""
     if api is not None:
         from worker.api_watch import watch_api
 
@@ -202,6 +211,8 @@ def listen(
     def on_request_failed(request: PlaywrightRequest) -> None:
         if request.failure in IGNORED_FAILURES:
             return
+        if ours is not None and ours(request.method, request.url, request.failure):
+            return  # A5: we refused it (read-only mode, a measurement): not the site's
         failed.append(_failed(request, status=None, failure=request.failure))
 
     def on_response(response: Response) -> None:

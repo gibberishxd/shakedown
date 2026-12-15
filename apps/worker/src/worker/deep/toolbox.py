@@ -40,7 +40,8 @@ from worker.layout import check_layout
 from worker.meta import check_meta
 from worker.report import ApiCall, ConsoleError, FailedRequest, PageResult
 from worker.safety.actions import check_mode
-from worker.safety.network import NetworkGuard
+from worker.safety.network import SAFE_METHODS, NetworkGuard
+from worker.safety.read_only import read_only_events, refused_lines
 from worker.safety.secrets import redact
 from worker.scroll_shift import current_shifts, probe_scroll_shift
 from worker.urls import is_same_site
@@ -53,7 +54,6 @@ MAX_TEXT = 8000  # characters of page text, source or script per call (the rest 
 MAX_TREE = 6000  # characters of the accessibility tree in a snapshot
 MAX_EVENTS = 60  # console or network lines per call
 MAX_FULL_PAGE_HEIGHT = 4000  # px: taller full-page screenshots are cut (and the model told)
-SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 OFF_SITE = "safe mode: this leads to another site ({host}); testing stays on the target site"
 
 # Tools whose effect replay repeats, in order, to rebuild the state a bug was found in.
@@ -221,6 +221,7 @@ class Toolbox:
         self._scripts: dict[str, object] = {}  # url → response, for the current document
         self._measuring = False
         self._blocked_requests: list[str] = []
+        self._refused_filed = 0  # A5: guard.refused_sends already filed under a page
         self._image_cache: dict[str, str | None] = {}
         self._last_site_url = config.target_url
         # Errors per page, as the loop keeps them: they become deterministic findings at the
@@ -280,7 +281,7 @@ class Toolbox:
         self.page.on("request", self._on_request)
         self.page.on("response", self._on_response)
         self.page.on("requestfailed", self._on_request_failed)
-        listen(self.page, self._errors, self._failed, self._warnings, self._api)
+        listen(self.page, self._errors, self._failed, self._warnings, self._api, self.guard.caused)
         self.page.route("**/*", self._route)
 
     # --- the one entry point -------------------------------------------------------------------
@@ -293,8 +294,9 @@ class Toolbox:
         the model's own code, so whatever it logs isn't the site's (as our checks mute the
         console while they run)."""
         self._file_errors(self.page.url)
+        refused_before = len(self.guard.refused_sends)
         try:
-            return self._call(name, args)
+            return self._with_refusals(self._call(name, args), refused_before)
         finally:
             if name == "evaluate_js":
                 self._drop_errors()
@@ -331,7 +333,23 @@ class Toolbox:
         result.text = self._with_mark(result.text)
         return result
 
+    def _with_refusals(self, result: ToolResult, refused_before: int) -> ToolResult:
+        """A5: tell the agent what read-only mode kept from the site during this call, so a
+        form that seems to do nothing isn't reported as the site's bug."""
+        refused = self.guard.refused_sends[refused_before:]
+        if refused:
+            notes = "\n".join(read_only_events(refused))
+            result.text = f"{result.text}\n{self._safe(notes)}"
+        return result
+
     def _file_errors(self, url: str) -> None:
+        refused = self.guard.refused_sends[self._refused_filed :]
+        self._refused_filed += len(refused)
+        if refused:
+            page = self.pages.setdefault(url, PageResult(url=url, status=200))
+            page.read_only_blocked += [
+                line for line in refused_lines(refused) if line not in page.read_only_blocked
+            ]
         if self._errors or self._failed or self._warnings or self._api:
             page = self.pages.setdefault(url, PageResult(url=url, status=200))
             page.console_errors += self._errors
@@ -668,6 +686,8 @@ class Toolbox:
         lines = []
         for r in [r for r in self._logs.requests if r.seq > since][-MAX_EVENTS:]:
             status = r.status if r.status is not None else (r.failure or "pending")
+            if r.status is None and self.guard.aborted(r.method, r.url):
+                status = "NOT SENT (blocked by Shakedown, not the site)"
             took = f" ({r.ms} ms)" if r.ms is not None else ""
             lines.append(f"#{r.seq} {r.method} {status} {r.kind} {r.url}{took}")
         body = "\n".join(lines) or "(no requests)"
@@ -734,9 +754,11 @@ class Toolbox:
         request = route.request
         if self._measuring and request.method.upper() not in SAFE_METHODS:
             self._blocked_requests.append(f"{request.method} {urlsplit(request.url).path}")
+            self.guard.note_ours(request.method, request.url)  # A5: our abort, not the site's
             route.abort("blockedbyclient")
             return
-        route.continue_()
+        # On to the context's routes: read-only mode's (A5), which a continue_() would skip.
+        route.fallback()
 
     # --- our checks ------------------------------------------------------------------------
 

@@ -194,6 +194,7 @@ def run_deep(
             browser=browser,
             login=login,
             viewport=viewport,
+            read_only=run.read_only,
         )
         pages, deterministic = report.pages, report.bugs
         for bug in deterministic:
@@ -205,6 +206,7 @@ def run_deep(
             return
     started = time.monotonic()
     saved = run.coverage or {}
+    agent_pages: dict[str, PageResult] = {}
     if resuming and saved.get("stop_reason") == "finished":
         # The agent had finished; only verification was left when the run paused.
         coverage, stop_reason, agent_summary = saved, "finished", saved.get("summary") or None
@@ -230,7 +232,7 @@ def run_deep(
         verification = {"pending": "verification continues when the run is resumed"}
     all_bugs = [BugReport.model_validate(b, from_attributes=True) for b in run.bugs]
     run.summary = {
-        **summarize(pages, all_bugs),
+        **summarize(pages, all_bugs, agent_pages.values()),
         "engine": "deep",
         "model": model,
         "stop_reason": stop_reason,
@@ -279,7 +281,10 @@ def _run_agent(
     from worker.execute import _stop_requested
     from worker.scan import guarded_context, is_demo_target
 
-    with guarded_context(settings, run.target_url, browser, login, viewport) as (context, guard):
+    with guarded_context(settings, run.target_url, browser, login, viewport, run.read_only) as (
+        context,
+        guard,
+    ):
         toolbox = Toolbox(
             context.new_page(),
             guard,

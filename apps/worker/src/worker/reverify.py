@@ -54,7 +54,10 @@ def reverify_run(
     outcomes = []
     login = login_at_the_time(session, settings, run)  # signed in only if the run was
     scrub = login.scrub if login else (lambda text: text)
-    with guarded_browser(settings, run.target_url, browser, login) as (new_context, _guard):
+    with guarded_browser(settings, run.target_url, browser, login, read_only=run.read_only) as (
+        new_context,
+        _guard,
+    ):
         for bug in bugs:
             outcome = {
                 "title": bug.title,

@@ -2156,6 +2156,40 @@ the owner's, the choice made:
 - **Alternatives:** click every link at every position (minutes per page); report dead-everywhere
   CTAs too (false alarms on links that only change a hash or open nothing visible).
 
+## D139. Read-only mode for live sites, and a blocked request is ours only when we aborted it (2026-12-14)
+- **Context:** the real-world comparison (D137) ran on a live site, where a test must not create
+  orders, messages or accounts. Shakedown had no way to promise that: interactive and deep runs
+  submit forms. And the browser's report of a request we blocked (`net::ERR_BLOCKED_BY_CLIENT`)
+  was filtered by exact text, which missed Chrome's `.Inspector` suffix and hid every such
+  failure, ours or not.
+- **Decision (the design agreed in chat, recorded in the 2026-12-14 handoff):**
+  1. A per-run option `read_only` ("live site: never send data"): `runs.read_only` (default
+     false), a dashboard checkbox for interactive and deep tests, `read_only` in API v1 and the
+     MCP tool (accepted for passive scans too: it stops their beacons).
+  2. It lives on the network guard: `make_guard(..., read_only)`; every `guarded_browser` /
+     `guarded_context` caller passes `run.read_only` (the crawl, the loop agent, the keyboard
+     probes, verification and re-measurement, deep mode, `reverify`). Each context opens with
+     `service_workers="block"`, a route that aborts every method but GET/HEAD/OPTIONS with
+     "blockedbyclient", and a WebSocket route that never connects. Deep mode's page route falls
+     back to it. Signing in (and the loop's re-sign-in) is let through (`allow_sending`).
+  3. Each refusal is recorded (page, method, URL); pages carry `read_only_blocked`; the run
+     summary lists each once with its first page (at most 50); the run page shows them. The
+     agents are told, so a form that seems to do nothing isn't reported.
+  4. Attribution: a failed request is ours only if its failure starts with
+     `net::ERR_BLOCKED_BY_CLIENT` AND the guard aborted that exact method and URL (read-only, or
+     deep mode's measurement blocks). Everything else stays a site finding.
+- **Checked ($0):** the shop's clean and buggy builds crawled with and without read-only give the
+  same findings (1 and 9); the only send refused is Vite's dev-server WebSocket.
+- **No planted shop bug:** this is a mode and an attribution rule, not a detector; benchmarks
+  don't run read-only. The fixture test is the evidence: a 401 GET next to a POST that read-only
+  refuses; the GET is reported, the POST isn't, and the test site never receives it.
+- **Weak spots:** "Failed to fetch" with no URL stays the site's even when we caused it;
+  verification replays are read-only too; a session refreshed by a POST is refused; WebSocket
+  refusals carry no page.
+- **Alternatives:** block in the safety proxy (sees only a tunnel's host for HTTPS, not the
+  method); treat every "blocked by client" as ours (hides real failures); attribute by URL alone
+  (a GET to an endpoint we refused a POST to would be hidden).
+
 ## D140. Every click watched; a link or button that does nothing anywhere is a finding (2026-12-14)
 - **Context:** the owner's A2 brief, second part: after any click on a link or button, record
   whether anything happened within about 2 s; before flagging, make sure the click reached the

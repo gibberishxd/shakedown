@@ -22,9 +22,11 @@ export type RunInput = {
   engine: RunEngine;
   /** Deep runs only: the model asked for; null = the worker's default. */
   engineModel: string | null;
+  /** A5: a live site that must never receive data; the worker's browser refuses every send. */
+  readOnly: boolean;
 };
 
-export type FieldErrors = Partial<Record<"targetUrl" | "mode" | "focus" | "model" | "engineModel", string>>;
+export type FieldErrors = Partial<Record<"targetUrl" | "mode" | "focus" | "model" | "engineModel" | "readOnly", string>>;
 
 export type ParseResult = { ok: true; value: RunInput } | { ok: false; errors: FieldErrors };
 
@@ -53,7 +55,7 @@ export function isDemoTarget(url: string): boolean {
 
 /** Validate the run form. `verifiedOrigins`: domains the workspace has verified. */
 export function parseRunInput(
-  input: { targetUrl?: unknown; mode?: unknown; focus?: unknown; engineModel?: unknown },
+  input: { targetUrl?: unknown; mode?: unknown; focus?: unknown; engineModel?: unknown; readOnly?: unknown },
   verifiedOrigins: string[] = [],
 ): ParseResult {
   const errors: FieldErrors = {};
@@ -98,6 +100,9 @@ export function parseRunInput(
     }
   }
 
+  const readOnly = input.readOnly ?? false;
+  if (typeof readOnly !== "boolean") errors.readOnly = "Read-only is on or off.";
+
   if (Object.keys(errors).length > 0 || !mode) return { ok: false, errors };
-  return { ok: true, value: { targetUrl, mode, focus: focus || null, engine, engineModel } };
+  return { ok: true, value: { targetUrl, mode, focus: focus || null, engine, engineModel, readOnly: readOnly === true } };
 }

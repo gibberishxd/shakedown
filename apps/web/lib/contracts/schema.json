@@ -823,6 +823,13 @@
             "default": null,
             "title": "Mobile Screenshot"
           },
+          "read_only_blocked": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Read Only Blocked",
+            "type": "array"
+          },
           "screenshot": {
             "anyOf": [
               {

@@ -174,6 +174,9 @@ class Run(Base):
     max_seconds: Mapped[int | None]
     # The screen the run starts on, "WIDTHxHEIGHT" (e.g. "390x844"); None = desktop 1280×800.
     viewport: Mapped[str | None]
+    # A5: "live site: never send data": every browser of the run refuses to send (signing in
+    # aside) and records what it refused.
+    read_only: Mapped[bool] = mapped_column(server_default="false")
     api_key_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("api_keys.id"))
     # Run 9: the agent engine, the model a deep run asked for (None = the default), what it
     # covered (map, plan, ticked items, resume state), and why it paused.

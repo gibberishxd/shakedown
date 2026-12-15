@@ -21,7 +21,7 @@ export function initialModel(models: PickerModel[]): string {
   return models.find((m) => m.isDefault && m.usable)?.id ?? SERVER_DEFAULT;
 }
 
-export async function startRun(body: { targetUrl: string; mode: string; focus?: string; modelConfigId?: string; engineModel?: string }) {
+export async function startRun(body: { targetUrl: string; mode: string; focus?: string; modelConfigId?: string; engineModel?: string; readOnly?: boolean }) {
   const response = await fetch("/api/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -39,6 +39,7 @@ export function RunForm({ demoUrl, models = [], serverModel = "the server's defa
   const [mode, setMode] = useState("passive");
   const [focus, setFocus] = useState("");
   const [engineModel, setEngineModel] = useState<string>(DEEP_MODELS[0]);
+  const [readOnly, setReadOnly] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -51,6 +52,7 @@ export function RunForm({ demoUrl, models = [], serverModel = "the server's defa
       focus,
       modelConfigId: modelConfigId || undefined,
       engineModel: mode === "deep" ? engineModel : undefined,
+      readOnly: mode !== "passive" && readOnly ? true : undefined,
     });
     if ("id" in result) {
       router.push(`/runs/${result.id}`);
@@ -129,6 +131,25 @@ export function RunForm({ demoUrl, models = [], serverModel = "the server's defa
             {errors.engineModel && <p className="text-sm text-destructive">{errors.engineModel}</p>}
           </div>
         )}
+        {mode !== "passive" && (
+          <label htmlFor="read-only" className="mt-2 flex cursor-pointer items-start gap-3 text-sm">
+            <input
+              id="read-only"
+              type="checkbox"
+              checked={readOnly}
+              onChange={(event) => setReadOnly(event.target.checked)}
+              className="mt-0.5 size-4"
+            />
+            <span className="grid gap-1">
+              <span className="font-medium">Live site: never send data</span>
+              <span className="text-muted-foreground">
+                Read-only. The test still clicks and types, but nothing that would change your data leaves the browser:
+                forms, saves and other requests are stopped (signing in still works). Findings that need a submit are missed.
+              </span>
+            </span>
+          </label>
+        )}
+        {errors.readOnly && <p className="text-sm text-destructive">{errors.readOnly}</p>}
       </fieldset>
 
       <div className="grid gap-2">

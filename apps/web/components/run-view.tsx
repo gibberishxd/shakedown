@@ -13,6 +13,7 @@ import { StepTimeline } from "@/components/step-timeline";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { ReadOnlyPanel } from "@/components/read-only-panel";
 import { SEVERITIES } from "@/lib/contracts/types";
 import { costHint, formatCost, formatDuration, isFinal } from "@/lib/format";
 import type { BugView, RunView as Run } from "@/lib/serialize";
@@ -151,6 +152,8 @@ export function RunView({
           </CardContent>
         </Card>
       )}
+
+      {run.readOnly && <ReadOnlyPanel summary={run.summary} final={final} />}
 
       {run.coverage && <CoveragePanel coverage={run.coverage} />}
 

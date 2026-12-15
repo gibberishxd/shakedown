@@ -46,6 +46,7 @@ export async function createRun(
       maxSeconds: extras.maxSeconds ?? null,
       engine: input.engine,
       engineModel: input.engine === "deep" ? input.engineModel : null,
+      readOnly: input.readOnly,
     },
   });
 }
@@ -65,7 +66,7 @@ export type StartResult =
  */
 export async function startRun(
   context: RequestContext,
-  body: { targetUrl?: unknown; mode?: unknown; focus?: unknown; modelConfigId?: unknown; engineModel?: unknown },
+  body: { targetUrl?: unknown; mode?: unknown; focus?: unknown; modelConfigId?: unknown; engineModel?: unknown; readOnly?: unknown },
   ip: string,
   extras: RunExtras = {},
 ): Promise<StartResult> {

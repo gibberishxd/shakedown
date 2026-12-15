@@ -37,6 +37,7 @@ export const TOOLS = [
           description: "passive (default) only looks; interactive clicks, types and submits; deep is deep mode.",
         },
         engine_model: { type: "string", enum: ["claude-sonnet-5-5", "claude-opus-5-5"], description: "Deep mode's model (default Sonnet 5.5)." },
+        read_only: { type: "boolean", description: "A live site: the run never sends data (forms and saves are stopped; signing in works)." },
         focus: { type: "string", description: 'What to concentrate on, e.g. "checkout".' },
         max_steps: { type: "integer", minimum: 1, maximum: 100 },
         max_minutes: { type: "integer", minimum: 1, maximum: 60 },
@@ -92,7 +93,7 @@ export function createServer(config: Config, fetchFn: Fetch = fetch) {
   async function callTool(name: unknown, args: Json) {
     if (name === "start_run") {
       if (typeof args.target_url !== "string" || !args.target_url) throw new InvalidParams("target_url is required.");
-      const allowed = ["target_url", "mode", "engine_model", "focus", "max_steps", "max_minutes"];
+      const allowed = ["target_url", "mode", "engine_model", "read_only", "focus", "max_steps", "max_minutes"];
       const body = Object.fromEntries(Object.entries(args).filter(([key]) => allowed.includes(key)));
       return api("/api/v1/runs", { method: "POST", body: JSON.stringify(body) });
     }
