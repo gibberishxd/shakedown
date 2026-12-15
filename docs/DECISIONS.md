@@ -2257,3 +2257,13 @@ the owner's, the choice made:
   nothing there (PROGRESS).
 - **A nuance:** the check needs a click on Save changes, so it finds bug 8 only when an agent
   (any model) reaches the signed-in profile page and clicks it. A crawl alone doesn't click it.
+
+## D142. D141 reverted: bug 8 stays "agent" (2026-12-15)
+- **Decision (the owner's):** D141 reverted. Bug 8 needs the agent to reach it; the click watch
+  makes the judgement reliable but doesn't find it alone. AI-only recall stays over 9 bugs.
+- **Why:** `"deterministic"` means the free checks find a bug whichever model runs. The crawl
+  never clicks Save changes on the signed-in profile; only an agent that gets there does. And
+  moving it out of the denominator rewards a miss: on v4, a run that missed bug 8 would have gone
+  up (0.556 → 0.625).
+- **Kept:** bug 8's `how_to_detect` text, now saying the click watch files it once an agent
+  clicks it. No result was ever scored under D141, so nothing needs recomputing.
