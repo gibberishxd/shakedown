@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { bug } from "./bugs";
 import { useStore } from "./store";
@@ -13,10 +13,17 @@ export function Layout({ children }: { children: ReactNode }) {
     setSearch("");
   };
   const count = cart.reduce((n, item) => n + item.quantity, 0);
+  // v5: the header is sticky and turns compact once the page is scrolled.
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > 120);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <>
-      <header className="header">
+      <header className={compact ? "header compact" : "header"}>
         <Link to="/" className="brand">
           Demo Shop
         </Link>
@@ -30,7 +37,17 @@ export function Layout({ children }: { children: ReactNode }) {
               Log out
             </button>
           ) : (
-            <NavLink to="/login">Log in</NavLink>
+            <span className="login-slot">
+              <NavLink to="/login">Log in</NavLink>
+              {/* Bug 15 (v5): the compact header lays a copy of "Log in" on top of the real link,
+                  with no link behind it: Log in works at the top of a page and does nothing once
+                  the page is scrolled. */}
+              {bug(15) && compact && (
+                <span className="login-copy" aria-hidden="true" tabIndex={-1}>
+                  Log in
+                </span>
+              )}
+            </span>
           )}
           {/* Bug 4 (part 2): an icon-only button with no accessible name. */}
           <button

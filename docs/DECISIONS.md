@@ -2122,3 +2122,114 @@ the owner's, the choice made:
   for a phone, so typing in it shifts the box; the clean build clips.
 - **Alternatives:** type into fields during the crawl (not allowed in passive mode); report every
   hidden-overflow box wider inside than outside (most never move: false alarms).
+
+## D138. Calls to action that die once the page is scrolled: a click matrix, and clicks like a visitor's (2026-12-12)
+- **Context:** the same real-world comparison (D137): the header's Log in and Create account did
+  nothing once the page was scrolled (a compact header laid a copy of the buttons on top). A
+  high-severity bug Shakedown missed. Two reasons: nothing clicked the header after scrolling,
+  and Playwright's click hides the bug: when something covers an element it scrolls or retries
+  until the element can be clicked, then clicks it.
+- **Decision:**
+  1. A CTA matrix after the crawl (`worker/dead_clicks.py`, setting `CTA_MATRIX`, on by
+     default): the start page's primary calls to action (same-site links in the header and
+     navigation first, then the first screen's; never one the deny list refuses, log out when
+     signed in included), each clicked in a fresh page at the top, middle and bottom of the
+     page, at the run's width and on a phone, with a real mouse click at its centre. Anything
+     counts as a response: a new URL or history entry, a request, a visible change, focus moving
+     elsewhere, a dialog, a new tab (it waits up to 2 s, less once something happens). Dead at
+     some positions and alive at others is a **high** finding that says where it works, where it
+     doesn't, and what lies on top (`document.elementFromPoint`). Dead everywhere is not reported
+     (it may be meant to do nothing visible); the agent can still report it.
+  2. Deep mode's click tool clicks like a visitor: if the element is on the screen and something
+     else lies over its centre, nothing is clicked and the agent is told what lies on top ("a
+     visitor's click lands there"). Clicking what lies on top was ruled out: it could be anything,
+     a cookie banner's "Accept" included.
+- **Planted bug 15 (benchmark v5, shop only):** the header is sticky in both builds and turns
+  compact past 120 px of scroll; in the buggy build the compact header lays `span.login-copy`
+  (no link) over Log in. The matrix finds it at both widths, middle and bottom; the clean build
+  is quiet. `verify-bugs`: dead once scrolled on 5173, works on 5174, works at the top on both.
+- **Weak spot:** verification replays still click through Playwright, which can work around a
+  covering element: a deep agent's own dead-click report may be dismissed at replay. B2 (replay
+  restores the conditions: scroll position and a coverage check) is where that gets fixed.
+- **Proposed holdout variant (not applied):** a sticky header whose "My bookings" link is covered
+  by a copy once scrolled; the clean build's compact header has no copy.
+- **Alternatives:** click every link at every position (minutes per page); report dead-everywhere
+  CTAs too (false alarms on links that only change a hash or open nothing visible).
+
+## D140. Every click watched; a link or button that does nothing anywhere is a finding (2026-12-14)
+- **Context:** the owner's A2 brief, second part: after any click on a link or button, record
+  whether anything happened within about 2 s; before flagging, make sure the click reached the
+  target; hide-on-scroll headers are a known false-alarm trap (scroll back up a little and retry);
+  re-test header CTAs at the top, the middle and near the bottom, scrolling with the wheel as a
+  visitor does, not with `scrollTo`. D138 only watched the start page's matrix and never reported
+  a control dead everywhere.
+- **Decision:**
+  1. **What counts as "something happened"** (`dead_clicks.ClickWatch`): a new URL, a history
+     entry (pushState, replaceState, hashchange, popstate), any request, a visible DOM change (a
+     MutationObserver; style and class changes on the pressed element are ignored), a change in
+     the text a visitor can read (`innerText`, which catches a menu shown by CSS alone), the page
+     or a box scrolling, focus moving to anything but what was clicked, a dialog (dismissed), a
+     new tab (closed), a download (cancelled). It waits up to 2 s and stops as soon as one shows.
+  2. **The matrix scrolls with the mouse wheel** (200 px steps, then 400 ms for scroll handlers),
+     and the target must be fully on the screen, not hidden or faded (it and every ancestor), and
+     on top (`elementFromPoint` at its centre). When it isn't on the screen at that position, it
+     scrolls back up 300 px and tries again ("middle, after scrolling up"); still not there, the
+     trial is skipped, never counted as dead.
+  3. **The agents' clicks are watched too** (`AgentClickWatch`), in deep mode's click tool and in
+     the loop's click: only links, buttons, menu items and tabs (a checkbox or a text field changes
+     nothing visible when it works), only when on the screen, on top and not disabled
+     (`:disabled`, `aria-disabled`, `inert`). A click with no effect is a **candidate** filed on its
+     page, once per element; deep mode's agent is told "Nothing happened within 2 s"; the loop's
+     message to its model is unchanged.
+  4. **Recheck** (`recheck_candidates`, at most 10 per run): after the agent finishes, in the same
+     signed-in context, each candidate is clicked again on a fresh load of its page, at the same
+     size and scroll position, with a real mouse click at its centre. Still dead → kept; works,
+     or not on a fresh page → dropped. This weeds out "Show more" with nothing left to show and
+     controls that need state the agent built up.
+  5. **Finding** (`findings._dead_controls`, medium, check `dead-control`): a matrix CTA dead at
+     every position at some width, or a rechecked agent candidate. One finding per control (name
+     and selector) listing every page it's dead on. Dead at some positions and alive at others
+     stays D138's high finding.
+- **Planted bug 8 ("Save changes" does nothing)**, checked without a model: deep mode's click on
+  the buggy build is a candidate, the recheck confirms it, and the finding is "'Save changes'
+  does nothing when clicked (/profile, 1280 px)". On the clean build the click shows "Profile
+  saved." and nothing is filed. The start page's CTAs on both builds: every trial has an effect.
+- **Why medium:** a dead control is a broken path, but some are only decoration that looks
+  clickable; D138's state-dependent case stays high because it is certainly meant to work.
+- **Weak spots:** a click whose only effect is invisible (copy to clipboard with no toast, audio,
+  a canvas redraw) is a false alarm; a carousel or clock that changes the page by itself hides a
+  dead button (a miss, never a false alarm); the loop's flow agents' candidates aren't
+  rechecked, only the exploring agent's; a control that needs state the fresh load lacks (an
+  open modal) is dropped.
+- **Alternatives:** report candidates without a recheck (one slow handler and it's a false
+  alarm); compare screenshots before and after (slow, and an animated page always differs);
+  watch every click, divs included (most of them do nothing by design).
+
+## D141. Bug 8 is reclassified as deterministic after D140 (2026-12-15)
+- **Decision (the owner's):** planted bug 8 ("'Save changes' on the profile does nothing") moves
+  from `"detection": "agent"` to `"deterministic"` in `apps/demo/bugs.json`. D140's click watch
+  files it with no model's judgement: a click with no effect for 2 s, still dead on a fresh load
+  of /profile. That is what the field means.
+- **No version bump:** the apps are unchanged, so results stay `v5`. The v5 note in
+  `benchmark.py` says so. What moves is `ai_recall`: the shop's AI-only recall is now over 8
+  bugs, not 9, and `recall` is unchanged.
+- **Results already saved:** none were measured on v5 when this changed, so no v5 number needed
+  recomputing. Each result stores its own classification in `details.per_bug`, so older results
+  keep theirs. As an illustration only (nothing in the database changed), the v4 results
+  recomputed from their stored per-run decisions with bug 8 as deterministic move from 0.556 to
+  0.625, 0.333 to 0.312 (twice), and 0.778 to 0.750 (twice).
+- **The holdout (`apps/demo2`) is unchanged.** Its clean build was measured with the
+  deterministic checks only (no model) before the merge, to confirm the dead-click checks report
+  nothing there (PROGRESS).
+- **A nuance:** the check needs a click on Save changes, so it finds bug 8 only when an agent
+  (any model) reaches the signed-in profile page and clicks it. A crawl alone doesn't click it.
+
+## D142. D141 reverted: bug 8 stays "agent" (2026-12-15)
+- **Decision (the owner's):** D141 reverted. Bug 8 needs the agent to reach it; the click watch
+  makes the judgement reliable but doesn't find it alone. AI-only recall stays over 9 bugs.
+- **Why:** `"deterministic"` means the free checks find a bug whichever model runs. The crawl
+  never clicks Save changes on the signed-in profile; only an agent that gets there does. And
+  moving it out of the denominator rewards a miss: on v4, a run that missed bug 8 would have gone
+  up (0.556 → 0.625).
+- **Kept:** bug 8's `how_to_detect` text, now saying the click watch files it once an agent
+  clicks it. No result was ever scored under D141, so nothing needs recomputing.

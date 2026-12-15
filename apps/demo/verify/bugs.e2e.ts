@@ -208,3 +208,23 @@ test("v5: no product page is wider than a 375 px screen except bug 10's", async 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
   }
 });
+
+test("bug 15: Log in in the header does nothing once the page is scrolled", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Ceramic Mug" }).waitFor();
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await page.waitForTimeout(300);
+  const box = await page.getByRole("link", { name: "Log in" }).boundingBox();
+  if (!box) throw new Error("no Log in link");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // a visitor's click
+  await page.waitForTimeout(800);
+  expectBug(!page.url().endsWith("/login"));
+});
+
+test("bug 15 is scroll-dependent: Log in works at the top (both builds)", async ({ page }) => {
+  await page.goto("/");
+  const box = await page.getByRole("link", { name: "Log in" }).boundingBox();
+  if (!box) throw new Error("no Log in link");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page).toHaveURL(/\/login$/);
+});

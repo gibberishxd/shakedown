@@ -152,6 +152,18 @@ def passive_scan(
             should_stop=should_stop,
             skip_link=is_logout_link if login else None,
         )
+        if settings.cta_matrix and pages and not (should_stop and should_stop()):
+            # A2 (D138): the start page's primary calls to action, clicked at the top, middle
+            # and bottom of the page, at the run's width and on a phone.
+            from worker.browser import VIEWPORTS
+            from worker.dead_clicks import cta_matrix
+
+            start = pages[0]
+            if start.status is not None and start.status < 400:
+                widths = [viewport or VIEWPORT, VIEWPORTS["mobile"]]
+                start.dead_clicks = cta_matrix(
+                    context, start.url, widths, signed_in=login is not None
+                )
 
     return Report(
         target=target_url,

@@ -102,6 +102,55 @@ class ScrollShift(BaseModel):
     after_screenshot: str | None = None
 
 
+class ClickTrial(BaseModel):
+    """A2 (D138): one click on a call to action, in a fresh page, at one scroll position."""
+
+    # "top", "middle" or "bottom" (", after scrolling up" when a hide-on-scroll header hid it
+    # first); "agent" for an agent's own click, "recheck" for its re-click (D140)
+    position: str
+    scroll_y: int
+    viewport_width: int
+    viewport_height: int | None = None
+    hit: str  # what is under the pointer at the CTA's centre: "tag 'text' (css path)"
+    on_target: bool  # the CTA itself (or something inside it) gets the click
+    # url, history, request, dom, text, scroll, focus, dialog, tab, download
+    effects: list[str] = Field(default_factory=list)
+
+
+class DeadClick(BaseModel):
+    """A2 (D138): a primary call to action and what clicking it did at each scroll position."""
+
+    name: str
+    selector: str
+    href: str | None = None
+    trials: list[ClickTrial] = Field(default_factory=list)
+    # D140: "matrix" (the start page's CTAs) or "agent" (a click of the agent's that did
+    # nothing: a candidate until `rechecked`, still dead on a fresh load of its page)
+    source: Literal["matrix", "agent"] = "matrix"
+    rechecked: bool = False
+
+    @property
+    def dead_widths(self) -> list[int]:
+        """The screen widths at which every click reached it (nothing on top) and none did
+        anything (D140)."""
+        widths = sorted({t.viewport_width for t in self.trials})
+        return [
+            w
+            for w in widths
+            if all(t.on_target and not t.effects for t in self.trials if t.viewport_width == w)
+        ]
+
+    @property
+    def state_dependent(self) -> bool:
+        """Dead at some position and alive at another, at the same screen width."""
+        widths = {t.viewport_width for t in self.trials}
+        for width in widths:
+            here = [t for t in self.trials if t.viewport_width == width]
+            if any(t.effects for t in here) and any(not t.effects for t in here):
+                return True
+        return False
+
+
 class PageResult(BaseModel):
     """Everything the checker found on one visited page."""
 
@@ -122,6 +171,8 @@ class PageResult(BaseModel):
     blocked_requests: list[str] = Field(default_factory=list)  # refused by the safety guard
     layout: LayoutCheck | None = None  # measured at the run's screen size
     scroll_shifts: list[ScrollShift] = Field(default_factory=list)  # A1, at every width probed
+    # A2: the start page's CTAs, and (D140) the agents' clicks that did nothing
+    dead_clicks: list[DeadClick] = Field(default_factory=list)
     meta: MetaCheck | None = None  # Open Graph, twitter:card, canonical, icons
 
 

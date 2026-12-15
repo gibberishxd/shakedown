@@ -22,6 +22,7 @@ from worker.agent.policy import Budget
 from worker.agent.reviewer import review_candidate
 from worker.config import Settings
 from worker.db.models import Bug, Domain, Flow, FlowResult, Run, RunEngine, RunMode, Spec, Step
+from worker.dead_clicks import recheck_candidates
 from worker.deep.measure import verify_measurement
 from worker.findings import findings_from_pages
 from worker.flows import (
@@ -580,6 +581,8 @@ def run_interactive(
         explore_first = run.step_count
         agent = agent_for(run.focus, budget, explore_first, True)
         result = agent.run()
+        # D140: the agent's clicks that did nothing, clicked again on a fresh load.
+        recheck_candidates(context, result.pages.values())
     if reviewer is not None:
         _review_candidates(session, run, reviewer, result.reviewer_usage, login, settings)
 

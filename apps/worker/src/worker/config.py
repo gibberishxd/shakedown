@@ -103,6 +103,9 @@ class Settings(BaseSettings):
 
     # Passive scan
     max_pages: int = 30
+    # A2 (D138): click the start page's primary calls to action at the top, middle and bottom of
+    # the page after the crawl, to find ones that die once the page is scrolled.
+    cta_matrix: bool = True
     max_depth: int = 5
     review_pages: int = 6  # pages whose screenshot the model reviews for visual problems
 
