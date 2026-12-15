@@ -79,8 +79,8 @@
       "severity": "high",
       "title": "'Save changes' on the profile does nothing",
       "description": "When logged in, changing the display name and clicking 'Save changes' shows no confirmation and no error, and the name isn't saved.",
-      "detection": "agent",
-      "how_to_detect": "Log in, edit the display name, click Save changes: nothing happens."
+      "detection": "deterministic",
+      "how_to_detect": "Log in, edit the display name, click Save changes: nothing happens. The click watch (D140) files it: no effect within 2 s, still dead on a fresh load of /profile."
     },
     {
       "id": 9,

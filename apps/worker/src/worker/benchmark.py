@@ -46,7 +46,10 @@ BUGS_JSON = REPO_ROOT / "apps" / "demo" / "bugs.json"
 #       H1-H6. The holdout changes for the first time, so neither app compares directly with v3.
 #   v5 (D137 on): new planted bugs in the shop only, one per new detector (bug 14: a buy box
 #       that shifts sideways on a phone; bug 15: Log in dead once the page is scrolled). The
-#       holdout is unchanged until the owner says so.
+#       holdout is unchanged until the owner says so. Bug 8 ("Save changes" does nothing) was
+#       reclassified from "agent" to "deterministic" after D140 (the click watch finds it with
+#       no model; D141). The apps are unchanged, so no version bump, but ai_recall moves: it is
+#       now over 8 shop bugs, not 9. No v5 result had been saved when it changed.
 BENCHMARK_VERSION = "v5"
 # The holdout app: same kinds of bugs, different specifics. Never tune prompts against it.
 HOLDOUT_BUGS_JSON = REPO_ROOT / "apps" / "demo2" / "bugs.json"

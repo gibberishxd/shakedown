@@ -2204,3 +2204,22 @@ the owner's, the choice made:
 - **Alternatives:** report candidates without a recheck (one slow handler and it's a false
   alarm); compare screenshots before and after (slow, and an animated page always differs);
   watch every click, divs included (most of them do nothing by design).
+
+## D141. Bug 8 is reclassified as deterministic after D140 (2026-12-15)
+- **Decision (the owner's):** planted bug 8 ("'Save changes' on the profile does nothing") moves
+  from `"detection": "agent"` to `"deterministic"` in `apps/demo/bugs.json`. D140's click watch
+  files it with no model's judgement: a click with no effect for 2 s, still dead on a fresh load
+  of /profile. That is what the field means.
+- **No version bump:** the apps are unchanged, so results stay `v5`. The v5 note in
+  `benchmark.py` says so. What moves is `ai_recall`: the shop's AI-only recall is now over 8
+  bugs, not 9, and `recall` is unchanged.
+- **Results already saved:** none were measured on v5 when this changed, so no v5 number needed
+  recomputing. Each result stores its own classification in `details.per_bug`, so older results
+  keep theirs. As an illustration only (nothing in the database changed), the v4 results
+  recomputed from their stored per-run decisions with bug 8 as deterministic move from 0.556 to
+  0.625, 0.333 to 0.312 (twice), and 0.778 to 0.750 (twice).
+- **The holdout (`apps/demo2`) is unchanged.** Its clean build was measured with the
+  deterministic checks only (no model) before the merge, to confirm the dead-click checks report
+  nothing there (PROGRESS).
+- **A nuance:** the check needs a click on Save changes, so it finds bug 8 only when an agent
+  (any model) reaches the signed-in profile page and clicks it. A crawl alone doesn't click it.
