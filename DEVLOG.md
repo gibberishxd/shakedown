@@ -178,3 +178,33 @@ Benchmark scores go here too, once Phase 2 exists.
 - Learned: `run-local` isn't signed in like `bench`, so it can't stand in for a benchmark run;
   a single-page app changes the URL before it draws the page; the judge can be talked into a
   report's story when the replay says otherwise.
+
+## 2026-12-12 (missed bug classes: A1 and A2, PRs #65 and #66)
+- A real-world comparison on a private target showed which bug classes Shakedown misses; the work
+  closes them one group at a time, each with a planted shop bug (benchmark v5) and a quiet clean
+  build.
+- A1 (D137): content that shifts sideways inside an overflow: hidden box, probed at three widths
+  and after typing; planted bug 14 found at 375 px. A2 (D138): calls to action that die once the
+  page is scrolled, a click matrix at the top, middle and bottom; planted bug 15 found at both
+  widths. Deep mode's click now says what lies on top instead of clicking through.
+- Learned: Playwright's click hides this bug class: it scrolls or retries until the element can
+  be clicked. A visitor clicks where they see it.
+
+## 2026-12-14 (A5: read-only mode, PR #67)
+- A per-run "live site: never send data" option (D139): every browser of a read-only run refuses
+  every method but GET/HEAD/OPTIONS, never connects a WebSocket and blocks service workers;
+  signing in is the one send allowed. Refusals are listed per page, in the summary and on the
+  run page.
+- A blocked request is ours only if we aborted that exact method and URL; Chrome's
+  "ERR_BLOCKED_BY_CLIENT.Inspector" had slipped past the old exact-match filter.
+- Learned: in Playwright a page route runs before the context's, and `continue_()` skips the
+  context's route where `fallback()` doesn't; a service worker's requests skip routes entirely.
+
+## 2026-12-15 (A2 finished, D140–D142; #65–#67 merged)
+- Every agent click on a link or button is watched for 2 s (D140); one that did nothing is
+  re-clicked on a fresh load, and only one still dead is a finding. The matrix scrolls with the
+  mouse wheel and retries after scrolling up, so hide-on-scroll headers are no false alarm.
+- Bug 8 stays agent-detected (D141 reverted in D142): the click watch confirms it only after an
+  agent clicks Save. The holdout's clean build passed the new click checks with zero findings.
+- Learned: taking a bug out of a recall denominator rewards a run that missed it; a bug is
+  "deterministic" only if the free checks reach it without any agent.
