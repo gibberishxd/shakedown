@@ -49,6 +49,7 @@ def findings_from_pages(pages: list[PageResult], signed_in: bool = False) -> lis
         + _accessibility(pages)
         + _slow_pages(pages)
         + _layout(pages)
+        + _scroll_shifts(pages)
         + _meta(pages)
     )
 
@@ -458,6 +459,78 @@ def _layout(pages: list[PageResult]) -> list[BugReport]:
                     **common,
                 )
             )
+    return bugs
+
+
+PHONE_MAX_PX = 480  # a shift of the whole page at this width or less leaves it unusable
+
+
+def _scroll_shifts(pages: list[PageResult]) -> list[BugReport]:
+    """A1 (D137): one finding per overflow: hidden box that a field's focus scrolled sideways
+    (or that an action left scrolled), with every width and page it happened on: a shared
+    component (a header, a product's buy box) is one problem, not one per page. High when the
+    whole page moves on a phone (the page is unusable until a reload), medium otherwise."""
+    from worker.scroll_shift import FIX
+
+    by_box: dict[str, list[tuple[str, object]]] = {}
+    for page in pages:
+        for shift in page.scroll_shifts:
+            by_box.setdefault(shift.container, []).append((page.url, shift))
+    bugs = []
+    for box, seen in by_box.items():
+        shifts = [shift for _, shift in seen]
+        urls = list(dict.fromkeys(url for url, _ in seen))
+        first, worst = urls[0], max(shifts, key=lambda s: s.shift_px)
+        widths = sorted({s.viewport_width for s in shifts})
+        on_phone = any(s.page_level and s.viewport_width <= PHONE_MAX_PX for s in shifts)
+        stays = any(s.stays_after_blur is not False for s in shifts)
+        how = f"focusing {worst.field}" if worst.field else "an earlier action"
+        culprit = worst.culprit or {}
+        where = (
+            f" The child sticking out furthest: {culprit['selector']} "
+            f"({culprit['past_px']} px past the right edge)."
+            if culprit
+            else ""
+        )
+        more = f" (and {len(urls) - 1} more page(s))" if len(urls) > 1 else ""
+        subject = "The page" if worst.page_level else f"Content of {box}"
+        bugs.append(
+            _deterministic(
+                title=f"{subject} shifts {worst.shift_px} px sideways when a field is focused "
+                f"on {_path(first)}{more}",
+                severity="high" if on_phone else "medium",
+                category="layout",
+                page_url=first,
+                expected="The page stays in place when a field gets focus; nothing moves "
+                "sideways or gets cut off.",
+                actual=f"At {', '.join(f'{w} px' for w in widths)}, {how} scrolls {box} "
+                f"(overflow: hidden) {worst.shift_px} px to the left"
+                + (", and it stays shifted: the visitor can't scroll it back." if stays else ".")
+                + f" Its content is {worst.scroll_width} px wide in a {worst.client_width} px "
+                f"box.{where}",
+                repro_steps=[
+                    f"Open {first} in a {widths[0]} px wide window",
+                    f"Tap or click the field {worst.field}" if worst.field else "Type in a field",
+                    "Look at the left edge of the content: it is cut off",
+                ],
+                evidence={
+                    "check": "scroll-shift",
+                    "container": box,
+                    "field": worst.field,
+                    "shift_px": worst.shift_px,
+                    "scroll_width": worst.scroll_width,
+                    "client_width": worst.client_width,
+                    "viewport_widths": widths,
+                    "stays_after_blur": stays,
+                    "culprit": worst.culprit,
+                    "suggested_fix": FIX,
+                    "before_screenshot": worst.before_screenshot,
+                    "after_screenshot": worst.after_screenshot,
+                    "pages": urls,
+                },
+                screenshot=worst.after_screenshot,
+            )
+        )
     return bugs
 
 

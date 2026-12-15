@@ -85,6 +85,23 @@ class MetaCheck(BaseModel):
     problems: list[str] = Field(default_factory=list)  # "og:title missing", ...
 
 
+class ScrollShift(BaseModel):
+    """A1 (D137): a box with overflow: hidden that a field's focus scrolled sideways (or that is
+    scrolled sideways now). Measured by worker/scroll_shift.py."""
+
+    container: str  # CSS path of the overflow: hidden box
+    shift_px: int  # its scrollLeft after the focus (or now)
+    scroll_width: int
+    client_width: int
+    viewport_width: int
+    page_level: bool  # the box is about as wide as the screen: the whole page moves
+    field: str | None = None  # the field whose focus scrolled it; None: found already shifted
+    stays_after_blur: bool | None = None  # still shifted when the field loses focus
+    culprit: dict | None = None  # {selector, past_px}: the child sticking out furthest
+    before_screenshot: str | None = None  # storage refs, when the run keeps screenshots
+    after_screenshot: str | None = None
+
+
 class PageResult(BaseModel):
     """Everything the checker found on one visited page."""
 
@@ -104,6 +121,7 @@ class PageResult(BaseModel):
     soft_404: bool = False  # status 200, but the page says "not found" (single-page apps)
     blocked_requests: list[str] = Field(default_factory=list)  # refused by the safety guard
     layout: LayoutCheck | None = None  # measured at the run's screen size
+    scroll_shifts: list[ScrollShift] = Field(default_factory=list)  # A1, at every width probed
     meta: MetaCheck | None = None  # Open Graph, twitter:card, canonical, icons
 
 

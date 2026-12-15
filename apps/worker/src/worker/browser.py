@@ -80,6 +80,11 @@ class VisitOptions:
     run_axe: bool = True
     check_layout: bool = True
     check_meta: bool = True
+    # A1 (D137): focus the fields inside overflow: hidden boxes at the run's size, a tablet and a
+    # phone, and report boxes that scroll sideways. `save_evidence(png, label)` keeps the
+    # before/after screenshots of each one found.
+    probe_scroll_shift: bool = True
+    save_evidence: Callable[[bytes, str], str] | None = None
     # og:image and /favicon.ico results (url → problem or None), shared by a scan's pages.
     image_cache: dict = field(default_factory=dict)
 
@@ -127,16 +132,37 @@ def visit_page(
             result.layout = check_layout(page)  # at the run's own size, before the phone shot
         if options.check_meta and result.status is not None and result.status < 400:
             result.meta = check_meta(page, options.image_cache)  # not on an error page
+        if options.probe_scroll_shift:
+            _probe_shifts(page, result, options)  # at the run's own size
         if options.save_screenshot:
             result.screenshot = options.save_screenshot(page.screenshot(full_page=True), url)
-        if options.save_mobile_screenshot:
+        if options.probe_scroll_shift and page.viewport_size["width"] > TABLET["width"]:
+            page.set_viewport_size(TABLET)
+            wait_until_quiet(page, 1000)
+            _probe_shifts(page, result, options)
+        if options.save_mobile_screenshot or options.probe_scroll_shift:
             page.set_viewport_size(VIEWPORTS["mobile"])
             wait_until_quiet(page, 1000)
-            png = page.screenshot(full_page=True)
-            result.mobile_screenshot = options.save_mobile_screenshot(png, url)
+            if options.probe_scroll_shift:
+                _probe_shifts(page, result, options)
+            if options.save_mobile_screenshot:
+                png = page.screenshot(full_page=True)
+                result.mobile_screenshot = options.save_mobile_screenshot(png, url)
         return result, _links_on(page)
     finally:
         page.close()
+
+
+TABLET = {"width": 768, "height": 1024}
+
+
+def _probe_shifts(page: Page, result: PageResult, options: VisitOptions) -> None:
+    from worker.scroll_shift import capture_shift, probe_scroll_shift
+
+    for shift in probe_scroll_shift(page):
+        if options.save_evidence:
+            capture_shift(page, shift, options.save_evidence)
+        result.scroll_shifts.append(shift)
 
 
 def listen(

@@ -180,3 +180,31 @@ test("fixed (v2): two separate clicks on Add to cart add twice", async ({ page }
   await add.click();
   await expect(page.getByRole("link", { name: /Cart \(2\)/ })).toBeVisible();
 });
+
+test("bug 14: the buy box shifts sideways when the quantity field is focused at 375 px", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/products/1");
+  await page.getByLabel("Quantity").click(); // as a visitor: tap the field and type
+  await page.keyboard.press("End");
+  await page.keyboard.type("2");
+  const box = page.locator(".buy-box");
+  const shifted = await box.evaluate((el) => el.scrollLeft > 20);
+  await page.getByRole("heading", { level: 1 }).click(); // the field loses focus
+  const staysShifted = await box.evaluate((el) => el.scrollLeft > 1);
+  expectBug(shifted && staysShifted);
+});
+
+test("bug 14 is phone-only: no shift at 1280 px (both builds)", async ({ page }) => {
+  await page.goto("/products/1");
+  await page.getByLabel("Quantity").click();
+  expect(await page.locator(".buy-box").evaluate((el) => el.scrollLeft)).toBe(0);
+});
+
+test("v5: no product page is wider than a 375 px screen except bug 10's", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const id of [1, 2, 3, 4, 5]) {
+    await page.goto(`/products/${id}`);
+    await page.getByLabel("Quantity").waitFor();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  }
+});

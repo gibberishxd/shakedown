@@ -723,6 +723,13 @@
             "default": null,
             "title": "Screenshot"
           },
+          "scroll_shifts": {
+            "items": {
+              "$ref": "#/$defs/ScrollShift"
+            },
+            "title": "Scroll Shifts",
+            "type": "array"
+          },
           "soft_404": {
             "default": false,
             "title": "Soft 404",
@@ -761,6 +768,106 @@
           "status"
         ],
         "title": "PageResult",
+        "type": "object"
+      },
+      "ScrollShift": {
+        "description": "A1 (D137): a box with overflow: hidden that a field's focus scrolled sideways (or that is\nscrolled sideways now). Measured by worker/scroll_shift.py.",
+        "properties": {
+          "after_screenshot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "After Screenshot"
+          },
+          "before_screenshot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Before Screenshot"
+          },
+          "client_width": {
+            "title": "Client Width",
+            "type": "integer"
+          },
+          "container": {
+            "title": "Container",
+            "type": "string"
+          },
+          "culprit": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Culprit"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Field"
+          },
+          "page_level": {
+            "title": "Page Level",
+            "type": "boolean"
+          },
+          "scroll_width": {
+            "title": "Scroll Width",
+            "type": "integer"
+          },
+          "shift_px": {
+            "title": "Shift Px",
+            "type": "integer"
+          },
+          "stays_after_blur": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Stays After Blur"
+          },
+          "viewport_width": {
+            "title": "Viewport Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "container",
+          "shift_px",
+          "scroll_width",
+          "client_width",
+          "viewport_width",
+          "page_level"
+        ],
+        "title": "ScrollShift",
         "type": "object"
       }
     },
