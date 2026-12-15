@@ -170,7 +170,8 @@ def test_ai_recall_counts_only_the_bugs_that_need_judgement():
 def test_load_planted_reads_how_each_bug_can_be_detected():
     shop = load_planted()
     assert {b.detection for b in shop} == {"deterministic", "agent"}
-    assert [b.id for b in shop if b.detection == "deterministic"] == [1, 2, 3, 4, 14, 15]
+    # Bug 8 since D141: the click watch (D140) finds it with no model.
+    assert [b.id for b in shop if b.detection == "deterministic"] == [1, 2, 3, 4, 8, 14, 15]
 
 
 def test_holdout_has_its_own_planted_bugs_of_the_same_kinds():
