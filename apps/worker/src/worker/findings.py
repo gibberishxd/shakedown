@@ -55,6 +55,7 @@ def findings_from_pages(pages: list[PageResult], signed_in: bool = False) -> lis
         + _dead_clicks(pages)
         + _dead_controls(pages)
         + _stale_deploys(pages)
+        + _link_targets(pages)
         + _polling(pages)
         + _duplicate_requests(pages)
         + ([] if signed_in else _internal_fields(pages))
@@ -749,6 +750,100 @@ def _stale_deploys(pages: list[PageResult]) -> list[BugReport]:
             )
         )
     return bugs
+
+
+HOME_LABELS = {"home", "homepage", "home page", "start", "start page", "main page", "back home"}
+STOP_WORDS = {"the", "a", "an", "and", "of", "to", "our", "your", "for", "in", "on", "&"}
+
+
+def _words(text: str | None) -> set[str]:
+    return {w for w in re.findall(r"\w{2,}", (text or "").lower()) if w not in STOP_WORDS}
+
+
+def _names_target(label: str, target: PageResult | None) -> bool:
+    """Does the label name the page it leads to (its title or main heading)?"""
+    if target is None:
+        return False
+    names = _words(target.title) | _words(target.heading)
+    words = _words(label)
+    return bool(words) and (words <= names or bool(_words(target.heading)) and _words(
+        target.heading) <= words)  # fmt: skip
+
+
+def _link_targets(pages: list[PageResult]) -> list[BugReport]:
+    """A4 (D147): menus whose labels don't match where they lead, in the header, navigation or
+    footer: a link named after a page that leads to the home page, or different labels in the
+    same area that lead to the same page (one of them not naming it). The site's logo and links
+    named after the page they lead to are fine. One finding per problem across pages; low."""
+    by_url = {_no_slash(p.url): p for p in pages}
+    found: dict[tuple, dict] = {}
+    for page in pages:
+        root = _no_slash(f"{urlsplit(page.url).scheme}://{urlsplit(page.url).netloc}/")
+        links = [link for link in page.nav_links if not link.get("brand")]
+        for link in links:
+            target = _no_slash(link["href"])
+            label = link["label"]
+            if target != root or label.lower() in HOME_LABELS:
+                continue
+            if _names_target(label, by_url.get(target)):
+                continue
+            key = ("home", link["area"], label, target)
+            found.setdefault(key, {"pages": []})["pages"].append(page.url)
+        groups: dict[tuple[str, str], set[str]] = defaultdict(set)
+        for link in links:
+            groups[(link["area"], _no_slash(link["href"]))].add(link["label"])
+        for (area, target), labels in groups.items():
+            distinct = {label.lower(): label for label in labels}
+            if len(distinct) < 2 or target == root:
+                continue  # the home page's own links are judged above
+            if all(_names_target(label, by_url.get(target)) for label in distinct.values()):
+                continue
+            key = ("same", area, tuple(sorted(distinct.values())), target)
+            found.setdefault(key, {"pages": []})["pages"].append(page.url)
+    bugs = []
+    for (kind, area, labels, target), group in found.items():
+        urls = _unique(group["pages"])
+        where = _path(urls[0]) if len(urls) == 1 else f"{len(urls)} pages"
+        place = "the navigation" if area == "navigation" else f"the {area}"
+        if kind == "home":
+            title = f"'{labels}' in {place} leads to the home page ({where})"
+            expected = f"A link labelled '{labels}' leads to that page."
+            actual = f"'{labels}' in {place} goes to {_path(target)}, the home page."
+            named = [labels]
+        else:
+            named = list(labels)
+            quoted = " and ".join(f"'{label}'" for label in named)
+            title = f"{quoted} in {place} both lead to {_path(target)} ({where})"
+            expected = "Different links in one menu lead to different pages."
+            actual = f"{quoted} in {place} lead to the same page, {_path(target)}."
+        bugs.append(
+            _deterministic(
+                title=title,
+                severity="low",
+                category="content",
+                page_url=urls[0],
+                expected=expected,
+                actual=actual,
+                repro_steps=[f"Open {urls[0]}", f"Follow {named[0]!r} in {place}"],
+                evidence={
+                    "check": "link-target",
+                    "kind": kind,
+                    "area": area,
+                    "labels": named,
+                    "target": target,
+                    "suggested_fix": "Point the link at the page its label names, or rename it.",
+                    "pages": urls,
+                },
+            )
+        )
+    return bugs
+
+
+def _no_slash(url: str) -> str:
+    """A URL for comparing targets: no fragment, no trailing slash on the path."""
+    parts = urlsplit(url)
+    path = parts.path.rstrip("/") or "/"
+    return f"{parts.scheme}://{parts.netloc}{path}" + (f"?{parts.query}" if parts.query else "")
 
 
 def _polling(pages: list[PageResult]) -> list[BugReport]:

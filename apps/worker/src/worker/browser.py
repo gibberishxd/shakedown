@@ -161,12 +161,49 @@ def visit_page(
         from worker.api_efficiency import duplicates
 
         result.duplicate_requests = duplicates(api)  # A3: this visit's repeated GETs
+        _read_links(page, result)  # A4: where the page's menus lead
         return result, _links_on(page)
     finally:
         page.close()
 
 
 TABLET = {"width": 768, "height": 1024}
+
+
+# A4 (D147): the links of the page's header, navigation and footer, as a visitor sees them.
+NAV_LINKS_JS = """() => {
+  const area = (a) => a.closest('footer, [role=contentinfo]') ? 'footer'
+    : a.closest('nav, [role=navigation]') ? 'navigation'
+    : a.closest('header, [role=banner]') ? 'header' : null;
+  const out = [];
+  for (const a of document.querySelectorAll('a[href]')) {
+    const where = area(a);
+    if (!where) continue;
+    const r = a.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || getComputedStyle(a).visibility === 'hidden') continue;
+    const href = a.href.split('#')[0];
+    if (!/^https?:/.test(href)) continue;
+    // A link to a place on this same page ("#top", a skip link) doesn't lead anywhere else.
+    if ((a.getAttribute('href') || '').startsWith('#') || href === location.href.split('#')[0]
+        && a.hash) continue;
+    const label = (a.innerText || a.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ');
+    if (!label) continue;
+    const brand = a.matches('[class*=logo i], [class*=brand i], [id*=logo i], [id*=brand i]')
+      || !!a.querySelector('img, svg');
+    out.push({ area: where, label: label.slice(0, 80), href, brand });
+    if (out.length >= 80) break;
+  }
+  const h1 = document.querySelector('h1');
+  return { links: out, heading: h1 ? h1.innerText.trim().slice(0, 120) : null };
+}"""
+
+
+def _read_links(page: Page, result: PageResult) -> None:
+    try:
+        found = page.evaluate(NAV_LINKS_JS)
+    except PlaywrightError:
+        return
+    result.nav_links, result.heading = found["links"], found["heading"]
 
 
 def evidence_targets(result: PageResult) -> list[tuple[str, str]]:
