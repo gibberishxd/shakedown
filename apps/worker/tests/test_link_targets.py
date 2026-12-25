@@ -23,6 +23,7 @@ def test_a_visit_records_the_menus_and_the_main_heading(context, site_url):
     assert links[("navigation", "Shop")]["href"] == f"{site_url}/"
     assert links[("footer", "Help")]["href"] == f"{site_url}/help.html"  # the fragment dropped
     assert ("footer", "Hidden") not in links  # a visitor can't see it
+    assert ("footer", "Back to top") not in links  # a place on this page, not another page
 
 
 def _menus(help_heading: str = "Help center") -> list[PageResult]:
