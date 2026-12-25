@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Typing</title>
+  <link rel="icon" href="data:,">
+  <!-- A8. "Amount" looks ready but empties itself until an asset is chosen (no hint), "Rate" is
+       read-only, "Note" works, "Phone" formats what is typed. -->
+</head>
+<body>
+  <main>
+    <label for="asset">Asset</label>
+    <select id="asset"><option value="">Choose</option><option>BTC</option></select>
+    <label for="amount">Amount</label> <input id="amount">
+    <label for="rate">Rate</label> <input id="rate" readonly value="1.00">
+    <label for="note">Note</label> <input id="note">
+    <label for="phone">Phone</label> <input id="phone">
+  </main>
+  <script>
+    const amount = document.getElementById("amount");
+    amount.addEventListener("input", () => {
+      if (!document.getElementById("asset").value) amount.value = "";
+    });
+    const phone = document.getElementById("phone");
+    phone.addEventListener("input", () => { phone.value = phone.value.replace(/\D/g, "").replace(/(\d{3})(?=\d)/g, "$1 "); });
+  </script>
+</body>
+</html>
