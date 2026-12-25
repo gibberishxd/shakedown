@@ -613,7 +613,7 @@ def run_interactive(
         agent = agent_for(run.focus, budget, explore_first, True)
         result = agent.run()
         # D140: the agent's clicks that did nothing, clicked again on a fresh load.
-        recheck_candidates(context, result.pages.values())
+        recheck_candidates(context, result.pages.values(), save=save)  # B1: pictured
     if reviewer is not None:
         _review_candidates(session, run, reviewer, result.reviewer_usage, login, settings)
 
@@ -828,7 +828,7 @@ def verify_and_dedupe(
                     bug.status, bug.dismiss_reason = "dismissed", f"replay: {verdict.reason}"
                 else:
                     bug.status = "dismissed"
-                    bug.dismiss_reason = f"could not replay: {verdict.reason}"
+                    bug.dismiss_reason = unreplayed_reason(verdict)
                 stale = ("replay_failure", "replay_diff")
                 evidence = {k: v for k, v in (bug.evidence or {}).items() if k not in stale}
                 bug.evidence = {**evidence, "replay": verdict.reason, "replay_start": start_url}
@@ -846,6 +846,17 @@ def verify_and_dedupe(
             stats["unverified"] += 1
     session.commit()
     return stats
+
+
+def unreplayed_reason(verdict: Verdict) -> str:
+    """Why a replay that couldn't run decided nothing: B2's "not reproduced: couldn't reach X"
+    as it is, anything else "could not replay: ..."."""
+    if verdict.reason.startswith(NOT_REACHED):
+        return verdict.reason
+    return f"could not replay: {verdict.reason}"
+
+
+NOT_REACHED = "not reproduced: couldn't reach"
 
 
 def is_deep_finding(bug: Bug) -> bool:
@@ -897,7 +908,7 @@ def _verify_deep(
         elif verdict.replayed:
             status, reason = "dismissed", f"replay: {verdict.reason}"
         else:
-            status, reason = "unverified", f"could not replay: {verdict.reason}"
+            status, reason = "unverified", unreplayed_reason(verdict)
     elif kind in ("measure", "check"):
         measured, tried = None, []
         for start_url, setup in measure_plans(bug, spec, steps, run.target_url):
@@ -1111,6 +1122,8 @@ def _took_effect(step) -> bool:
     (an element that wasn't there, text a number field refused) left the page as it was, so
     they aren't part of how the bug was reached, and repeating them would only fail replay."""
     result = str((step.args or {}).get("result") or "")
+    if step.action == "click" and result.startswith("error: the click never reached it"):
+        return not step.blocked  # B2: the visitor's click a report is about (verify.never_reached)
     return not step.blocked and not result.startswith("error:")
 
 

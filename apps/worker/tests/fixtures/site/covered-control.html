@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Covered by a control</title>
+  <link rel="icon" href="data:,">
+  <!-- B2. A floating "Chat" button lies over the "Pricing" link: a visitor's click lands on
+       Chat. A replay must never click Chat in Pricing's place ("couldn't reach"). -->
+  <style>
+    body { margin: 0; font: 16px sans-serif; padding: 20px; }
+    #chat { position: fixed; left: 10px; top: 10px; width: 200px; height: 60px; }
+  </style>
+</head>
+<body>
+  <a href="?page=pricing" id="pricing">Pricing</a>
+  <button type="button" id="chat" onclick="document.title = 'chat opened'">Chat</button>
+</body>
+</html>

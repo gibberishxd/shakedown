@@ -115,6 +115,8 @@ class ClickTrial(BaseModel):
     on_target: bool  # the CTA itself (or something inside it) gets the click
     # url, history, request, dom, text, scroll, focus, dialog, tab, download
     effects: list[str] = Field(default_factory=list)
+    # B1: a click that did nothing, pictured right after it (storage ref), the element outlined
+    screenshot: str | None = None
 
 
 class DeadClick(BaseModel):
@@ -160,6 +162,8 @@ class PageResult(BaseModel):
     found_on: str | None = None  # the page that linked here; None for the start URL
     screenshot: str | None = None  # path relative to the report folder
     mobile_screenshot: str | None = None  # the same page at 375 px wide
+    # B1: elements outlined at the visit, "a11y:<rule>" or "layout:<check>" → storage reference
+    evidence_shots: dict[str, str] = Field(default_factory=dict)
     console_errors: list[ConsoleError] = Field(default_factory=list)
     console_warnings: list[ConsoleError] = Field(default_factory=list)  # each text once
     failed_requests: list[FailedRequest] = Field(default_factory=list)

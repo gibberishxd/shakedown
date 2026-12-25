@@ -455,6 +455,18 @@
             "title": "Position",
             "type": "string"
           },
+          "screenshot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Screenshot"
+          },
           "scroll_y": {
             "title": "Scroll Y",
             "type": "integer"
@@ -757,6 +769,13 @@
             ],
             "default": null,
             "title": "Error"
+          },
+          "evidence_shots": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Evidence Shots",
+            "type": "object"
           },
           "failed_requests": {
             "items": {

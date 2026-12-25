@@ -111,7 +111,11 @@ FAILURE_KINDS = (
     "navigation_error",
     "action_failed",
     "no_element_recorded",
+    "covered",  # B2: a control of its own lies on top of it, where a visitor's click lands
 )
+# B2: failures that mean the replay never got to the element: the bug is "not reproduced:
+# couldn't reach X", never a sign that it's gone.
+REACH_FAILURES = ("element_not_found", "ambiguous_element", "page_differs", "covered", "timeout")
 
 
 class ReplayError(Exception):
@@ -128,6 +132,7 @@ def replay(
     steps: list[ReplayStep],
     before_last: Callable[[ReplayStep], None] | None = None,
     before_recheck: Callable[[ReplayStep], None] | None = None,
+    seen: dict | None = None,
 ) -> None:
     """Open `start_url` and repeat `steps`. Raises ReplayError if a step can't be repeated.
 
@@ -139,6 +144,10 @@ def replay(
     the end are a re-check, not the action under test: `before_last` gets the action before
     them, and `before_recheck` is called with the first re-check, once the page has settled
     after the action ("after the action, before the re-check").
+
+    B2: each step is taken where the agent took it (its scroll position, with the wheel), and
+    the action under test is clicked as a visitor clicks; `seen["covered_by"]` says what lay
+    on top when that click landed on something else.
     """
     if before_recheck is None:
         last, recheck = last_action_index(steps), None
@@ -150,14 +159,20 @@ def replay(
         raise _located(ReplayError(_first_line(error), "navigation_error"), 0, "open") from error
     for number, step in enumerate(steps, start=1):
         wait_until_quiet(page, SETTLE_MS)
+        if step.element and step.action in ("click", "double_click", "type", "select", "hover"):
+            restore_scroll(page, step, wait_for_page(page, step.url))  # before "before" is taken
         if before_last is not None and number - 1 == last:
             wait_until_drawn(page)
             before_last(step)
         if before_recheck is not None and number - 1 == recheck:
             wait_until_drawn(page)
             before_recheck(step)
+        if never_reached(step) and number - 1 != last:
+            continue  # nothing was clicked in the agent's run either
         try:
-            _replay_step(page, step)
+            covered_by = _replay_step(page, step, under_test=number - 1 == last)
+            if covered_by and seen is not None:
+                seen["covered_by"] = covered_by
         except ReplayError as error:
             raise _located(error, number, step.action) from error
         except PlaywrightTimeoutError as error:
@@ -407,12 +422,20 @@ def find_target(page: Page, element: dict) -> Locator:
     )
 
 
-def _replay_step(page: Page, step: ReplayStep) -> None:
+def never_reached(step: ReplayStep) -> bool:
+    """A deep-mode click that was refused because something lay on top (D138): kept in the
+    steps only as the action under test, where a visitor's click is what the report is about."""
+    result = str(step.args.get("result") or "")
+    return step.action == "click" and result.startswith("error: the click never reached it")
+
+
+def _replay_step(page: Page, step: ReplayStep, under_test: bool = False) -> str | None:
     if step.action in ("click", "double_click", "type", "select"):
         if not step.element:
             raise ReplayError("no element was recorded", "no_element_recorded")
         on_page = wait_for_page(page, step.url)
         wait_for_target(page, step.element)
+        restore_scroll(page, step, on_page)
         try:
             target = find_target(page, step.element)
         except ReplayError as error:
@@ -423,12 +446,14 @@ def _replay_step(page: Page, step: ReplayStep) -> None:
                     "page_differs",
                 ) from error
             raise
-        if step.action == "click":
+        if step.action == "click" and under_test:
+            return click_like_a_visitor(page, target, step)
+        elif step.action == "click":
             target.click(timeout=ACTION_TIMEOUT_MS)
         elif step.action == "double_click":
             target.dblclick(timeout=ACTION_TIMEOUT_MS)
         elif step.action == "type":
-            target.fill(str(step.args.get("text", "")), timeout=ACTION_TIMEOUT_MS)
+            type_like_a_visitor(target, str(step.args.get("text", "")))
         else:
             target.select_option(label=str(step.args.get("option", "")), timeout=ACTION_TIMEOUT_MS)
     elif step.action == "navigate":
@@ -444,10 +469,14 @@ def _replay_step(page: Page, step: ReplayStep) -> None:
             size = VIEWPORTS.get(str(step.args.get("size")), VIEWPORTS["desktop"])
         page.set_viewport_size(size)
     elif step.action == "scroll":
+        from worker.dead_clicks import scroll_like_a_visitor
+
         pixels = int(step.args.get("pixels") or 700)  # deep mode records its distance
-        page.evaluate(
-            "y => window.scrollBy(0, y)", -pixels if step.args.get("direction") == "up" else pixels
-        )
+        distance = -pixels if step.args.get("direction") == "up" else pixels
+        start = step.args.get("scroll_y")
+        if not isinstance(start, int):
+            start = int(page.evaluate("() => scrollY"))
+        scroll_like_a_visitor(page, max(start + distance, 0))  # B2: the wheel, as a visitor
     elif step.action == "press_key":  # deep mode (run 9): on its element, else the focused one
         key = str(step.args.get("key", ""))
         if step.element:
@@ -459,8 +488,72 @@ def _replay_step(page: Page, step: ReplayStep) -> None:
         if not step.element:
             raise ReplayError("no element was recorded", "no_element_recorded")
         wait_for_target(page, step.element)
+        restore_scroll(page, step, wait_for_page(page, step.url))
         find_target(page, step.element).hover(timeout=ACTION_TIMEOUT_MS)
     # take_screenshot, note, report_bug, finish, blocked or failed steps: nothing to repeat
+    return None
+
+
+def restore_scroll(page: Page, step: ReplayStep, on_page: bool) -> None:
+    """B2: scroll to where the agent was when it took this step (deep mode records it), with
+    the wheel as a visitor would: a header that hides or turns compact on scroll reacts as it
+    did for the agent. Only on the page the step was taken on."""
+    from worker.dead_clicks import scroll_like_a_visitor
+
+    wanted = step.args.get("scroll_y")
+    if not on_page or not isinstance(wanted, int):
+        return
+    try:
+        if abs(int(page.evaluate("() => scrollY")) - wanted) >= 2:
+            scroll_like_a_visitor(page, wanted)
+    except PlaywrightError:
+        pass  # the step itself will say what's wrong
+
+
+TEXT_INPUTS = ("text", "search", "email", "tel", "url", "password", "number", "")
+
+
+def type_like_a_visitor(target: Locator, text: str) -> None:
+    """B2: type key by key into a text field, as a visitor does (the field keeps its focus and
+    the browser scrolls to the text cursor, which `fill` skips: D137's shift showed only when
+    typed); other fields (a date, a colour) are filled."""
+    kind = target.evaluate(
+        "(el) => el.isContentEditable ? 'editable' : el.tagName === 'TEXTAREA' ? 'textarea'"
+        " : el.tagName === 'INPUT' ? (el.getAttribute('type') || '').toLowerCase() : 'other'"
+    )
+    if kind in ("editable", "textarea") or kind in TEXT_INPUTS:
+        target.fill("", timeout=ACTION_TIMEOUT_MS)
+        target.press_sequentially(text, timeout=ACTION_TIMEOUT_MS)
+    else:
+        target.fill(text, timeout=ACTION_TIMEOUT_MS)
+
+
+def click_like_a_visitor(page: Page, target: Locator, step: ReplayStep) -> str | None:
+    """B2: the action under test, clicked as a visitor clicks (D138): with the mouse at the
+    point a visitor aims at, where the page is scrolled, so whatever lies on top takes the
+    click. A header that slid away is reached by scrolling up a little first. A control of its
+    own on top is never clicked in its place: "couldn't reach". Off the screen, Playwright
+    scrolls to it as before. Returns what lay on top when the click landed on something else."""
+    from worker.dead_clicks import BACK_UP_PX, scroll_like_a_visitor, visible_point
+
+    point = visible_point(target)
+    if point is None and int(page.evaluate("() => scrollY")) > 0:
+        scroll_like_a_visitor(page, max(int(page.evaluate("() => scrollY")) - BACK_UP_PX, 0))
+        point = visible_point(target)
+    if point is None:
+        target.click(timeout=ACTION_TIMEOUT_MS)
+        return None
+    if not point["on_target"] and point.get("hit_control"):
+        raise ReplayError(
+            f"couldn't reach {_named(step)}: {point['hit']} lies on top of it", "covered"
+        )
+    page.mouse.click(point["x"], point["y"])
+    return None if point["on_target"] else point["hit"]
+
+
+def _named(step: ReplayStep) -> str:
+    element = step.element or {}
+    return f'{element.get("role", "element")} "{str(element.get("name", ""))[:80]}"'
 
 
 def parse_json_object(text: str) -> dict | None:
@@ -536,10 +629,21 @@ def verify_bug(
     try:
         try:
             page.set_viewport_size(size)
-            replay(page, start_url, steps, before_last=before_last, before_recheck=before_recheck)
+            replay(
+                page,
+                start_url,
+                steps,
+                before_last=before_last,
+                before_recheck=before_recheck,
+                seen=captured,
+            )
         except ReplayError as error:
             failure = failure_of(error)
             reason = f"step {failure['step']} ({failure['action']}): {failure['detail']}"
+            if failure["kind"] in REACH_FAILURES and 0 < error.step <= len(steps):
+                # B2: says what it couldn't reach; never read as "the bug is gone"
+                target = _named(steps[error.step - 1])
+                reason = f"not reproduced: couldn't reach {target} ({reason})"
             return Verdict(False, reason, replayed=False, failure=failure)
         _quiet_pointer(page)  # the pointer off the page and animations finished, as before
         after_shot = _screenshot(page)
@@ -553,6 +657,9 @@ def verify_bug(
             action_shot = captured.get("recheck_shot", after_shot)
             state_diff = diff_states(captured["state"], after, typed=typed)
             summary = redact(scrub(state_diff.summary()))
+            conditions = _conditions(page, step, captured)
+            if conditions:
+                summary = "\n".join([summary, *conditions]) if summary else "\n".join(conditions)
             diff = {"meaningful": state_diff.meaningful, "summary": summary}
             if "recheck_state" in captured:
                 rechecked = diff_states(after, end)
@@ -593,6 +700,27 @@ def verify_bug(
 SECOND_SHOT_MS = 500  # between the two "before" screenshots
 
 
+def _conditions(page: Page, step: ReplayStep, captured: dict) -> list[str]:
+    """B2: what a visitor met at the action under test that the page-state diff doesn't show:
+    the click landing on something lying on top, a box left scrolled sideways after typing."""
+    lines = []
+    if captured.get("covered_by"):
+        lines.append(
+            f"the click landed on {captured['covered_by']}, which lies on top of the element"
+        )
+    if step.action == "type":
+        from worker.scroll_shift import current_shifts
+
+        try:
+            shifts = current_shifts(page)
+        except PlaywrightError:
+            shifts = []
+        lines += [
+            f"after typing, {s.container} stays scrolled {s.shift_px} px sideways" for s in shifts
+        ]
+    return lines
+
+
 def _picture(captured: dict, after_shot: bytes) -> bytes:
     """Before and after the action; with a re-check, after the re-check as a third panel."""
     if "recheck_shot" not in captured:
@@ -622,10 +750,13 @@ def _bring_into_view(page: Page, step: ReplayStep) -> dict | None:
     if step.action not in ("click", "double_click") or not step.element:
         return None
     try:
+        from worker.dead_clicks import visible_point
+
         wait_for_target(page, step.element)
         target = find_target(page, step.element)
-        target.scroll_into_view_if_needed(timeout=ACTION_TIMEOUT_MS)
-        wait_until_drawn(page)
+        if visible_point(target) is None:  # B2: on the screen already: stay where the agent was
+            target.scroll_into_view_if_needed(timeout=ACTION_TIMEOUT_MS)
+            wait_until_drawn(page)
         return target.bounding_box()
     except (ReplayError, PlaywrightError):
         return None  # replay itself will say why the step can't be repeated

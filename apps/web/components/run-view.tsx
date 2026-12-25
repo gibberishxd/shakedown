@@ -226,6 +226,22 @@ export function RunView({
             </CollapsibleContent>
           </Collapsible>
         )}
+        {history && (history.unchecked?.length ?? 0) > 0 && (
+          <div className="text-sm text-muted-foreground" data-testid="unchecked">
+            <p>
+              Not checked this time ({history.unchecked.length}): the previous run reported{" "}
+              {history.unchecked.length === 1 ? "this" : "these"}, and this run&apos;s replay couldn&apos;t reach the element, so{" "}
+              {history.unchecked.length === 1 ? "it isn't" : "they aren't"} counted as fixed.
+            </p>
+            <ul className="mt-1 list-disc pl-5">
+              {history.unchecked.map((bug, i) => (
+                <li key={i}>
+                  {bug.title} ({bug.severity} · {bug.pageUrl})
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {history && history.suppressed > 0 && (
           <p className="text-sm text-muted-foreground">
             {history.suppressed} finding{history.suppressed === 1 ? " was" : "s were"} hidden: your team marked{" "}
