@@ -924,6 +924,17 @@
             "title": "Nav Links",
             "type": "array"
           },
+          "page_text": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PageText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "polling": {
             "items": {
               "$ref": "#/$defs/PolledEndpoint"
@@ -1006,6 +1017,71 @@
           "status"
         ],
         "title": "PageResult",
+        "type": "object"
+      },
+      "PageText": {
+        "description": "A6 (D148): what a page says, for comparing it with its translation (localisation.py).",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lang"
+          },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Texts",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "toasts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Toasts",
+            "type": "array"
+          },
+          "truncated": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Truncated",
+            "type": "array"
+          }
+        },
+        "title": "PageText",
         "type": "object"
       },
       "PolledEndpoint": {
