@@ -335,7 +335,7 @@ work closes those gaps one class at a time, each with unit tests, a planted bug 
 | A8 Inputs that ignore typing (D149) | PR open (stacked on A6); measurement pending | After typing, the loop and deep mode read the value back: "this input did not accept typing (value still '')", or read-only/disabled. Fixture tests ($0). Regression measurement planned at $0 with gemma4:12b (D149); claude-cli only with the owner's yes |
 | A9 Interaction hazards (D150) | PR open (stacked on A8) | Scroll traps (wheel over maps, canvases, frames) and controls a fixed or sticky element covers at every scroll position on a phone (pictured). Planted bugs 21 and 22 found on 5173 (bug 22 on 9 pages); 5174 quiet; holdout clean build: no A9 finding. Fixed on the way: A4 read a same-page "#top" link as a menu link |
 | B3 The focus and the charter (D151) | PR open (stacked on A9) | `parse_focus`: a forbidden action is its final send; deep mode gets the focus (it didn't) with guidance, its toolbox refuses only the final control, its checklist gets the six techniques. Tests ($0). The loop unchanged (owner's call) |
-| C Benchmark v5 plan | todo | |
+| C Benchmark v5 plan | written, waiting for the owner | `docs/RUN_PLAN_11.md`: 22 runs, about 2–3.5 hours, about $9 API-equivalent on claude-cli; nothing runs before the owner's yes |
 | Benchmark v5 (deep mode, owner's login) | todo | plan to the owner first |
 
 **Handoff for the next session (2026-12-14).** The owner's full brief is the message of 2026-12-12
