@@ -2357,3 +2357,48 @@ the owner's, the choice made:
 - **Alternatives:** full-page screenshots with the outline (too tall to read on a phone-width
   bug); outlining by injecting CSS (changes the page under test); replaying every click like a
   visitor (a cover the agent's Playwright click went around would break the setup).
+
+## D145. Stale deploys: missing static files answered with the HTML page, and HTML caching (A7) (2026-12-25)
+- **Context:** ground truth G1 of the private logged-in comparison (confirmed by hand on 14 Dec):
+  after a deploy, pages a browser kept load blank. The HTML has no Cache-Control, and a request
+  for a removed hashed bundle (`/static/js/main.<hash>.js`), or any missing `/static/` file,
+  returns 200 with the HTML page, so the console shows "Unexpected token '<'". No check of ours
+  looked at how missing files or HTML caching are answered.
+- **Decision:** a probe (`worker/static_probe.py`), once per run on the start page, inside the
+  passive scan (so every mode has it), $0: open the page; read its HTML's Cache-Control from a
+  fresh `no-store` copy (a second visit is often a 304, which doesn't repeat the header); list
+  its own same-origin scripts and stylesheets; for each folder they come from (at most 3), ask
+  for `shakedown-missing-<random>.js` (or `.css`) next to them, through the page so the run's
+  guard and read-only rules apply. A 200 with `text/html` is a finding:
+  - **high**, titled as the owner wrote it ("Missing script files return the HTML page instead
+    of 404, so after every deploy, pages browsers cached earlier load blank"), when the HTML
+    may outlive a deploy (no Cache-Control, `immutable`, or a max-age over
+    `HTML_MAX_AGE_S` = 600 s; no-cache, no-store or a shorter max-age don't) and the page loads
+    a hashed bundle (8 to 32 letters and digits, both, before `.js`/`.css`);
+  - **medium** otherwise ("Missing files under /x/ return the HTML page instead of 404").
+  Evidence: every probe (URL, status, type), the HTML's Cache-Control, the hashed bundle, and
+  the fix (keep asset folders out of the single-page-app fallback; `Cache-Control: no-cache` on
+  index.html).
+- **Planted bug 16 (benchmark v5, shop only, `deterministic`):** both builds load a hashed
+  script, `/static/js/main.3f9a1c2b.js` (served by the shop's dev-server plugin, immutable).
+  The buggy build sends its HTML pages without Cache-Control and lets the dev server's fallback
+  answer missing files with the HTML page; the clean build answers any missing asset file (by
+  extension, not a Vite module id, not on disk) with 404 and keeps the dev server's `no-cache`.
+  `verify-bugs`: present on 5173, absent on 5174; every other check still passes (75 passed).
+- **Measured ($0, no model):** shop 5173: high (no Cache-Control, `/src/` and `/static/js/`
+  both answered with HTML), 10 findings; 5174: quiet (no-cache, 404s), 1 finding as before.
+- **Holdout clean build (5176), deterministic checks only: 1 false alarm**, medium: "Missing
+  files under /src/ return the HTML page instead of 404". Its Vite dev server answers a missing
+  `/src/` file with the app's page (true of any Vite dev server), its HTML is no-cache and it
+  loads no hashed bundle, so the deploy consequence doesn't apply. Not tuned. **Proposed, for
+  the owner's decision:** report only when the probed folder holds a hashed bundle (the files a
+  deploy removes; unhashed names are overwritten in place), which would make this case quiet;
+  or keep it as a medium finding and accept the holdout's clean false alarm. Either way the
+  shop's planted and clean results stay the same.
+- **Proposed holdout variant (not applied):** the holdout's buggy build sends HTML without
+  Cache-Control and loads a hashed bundle whose folder falls back to the page; the clean build
+  answers 404 there.
+- **Weak spots:** only the start page's folders; a server that answers 200 with a JavaScript
+  error page or an empty body isn't caught; a CDN in front can change Cache-Control per edge.
+- **Alternatives:** request an old bundle name from the Wayback Machine (outside the target);
+  flag every HTML page without Cache-Control (most sites without hashed bundles are fine).

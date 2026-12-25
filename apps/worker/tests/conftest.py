@@ -36,10 +36,18 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
     /status/<code>  → an empty response with that HTTP status (e.g. /status/500)
     /redirect?to=X  → a 302 redirect to X
+    /spa/...        → A7: a missing file gets the app's page (200, text/html, no Cache-Control)
+    /spa-ok/        → its page with Cache-Control: no-cache; a missing file is a 404
     """
 
     def do_GET(self):
         parts = urlsplit(self.path)
+        if parts.path.startswith("/spa/") and not (SITE_DIR / parts.path[1:]).is_file():
+            self._send_page(SITE_DIR / "spa" / "index.html", cache_control=None)
+            return
+        if parts.path == "/spa-ok/":
+            self._send_page(SITE_DIR / "spa-ok" / "index.html", cache_control="no-cache")
+            return
         if parts.path.startswith("/status/"):
             self.send_response(int(parts.path.rsplit("/", 1)[1]))
             self.end_headers()
@@ -50,6 +58,16 @@ class QuietHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
         super().do_GET()
+
+    def _send_page(self, path: Path, cache_control: str | None) -> None:
+        body = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        if cache_control:
+            self.send_header("Cache-Control", cache_control)
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self):
         """/sink/<name> takes any POST and remembers it (A5: did a send reach the site?);
