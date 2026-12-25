@@ -208,6 +208,28 @@
       "detection": "deterministic",
       "how_to_detect": "Click 'Shipping information' in the footer: it opens the product list (/), not a shipping page.",
       "cause": "The footer link points at / instead of /shipping."
+    },
+    {
+      "id": 21,
+      "page": "/stores",
+      "category": "usability",
+      "severity": "low",
+      "title": "The store map takes the mouse wheel and stops the page from scrolling",
+      "description": "On the store page (/stores), turning the mouse wheel with the pointer over the map zooms the map and the page stops scrolling; a visitor scrolling down to the directions gets stuck. The clean build zooms only with Ctrl held.",
+      "detection": "deterministic",
+      "how_to_detect": "Open /stores at desktop width, put the pointer on the map and turn the wheel: scrollY doesn't change.",
+      "cause": "The map's wheel listener calls preventDefault() on every wheel event."
+    },
+    {
+      "id": 22,
+      "page": "/",
+      "category": "layout",
+      "severity": "medium",
+      "title": "On a phone the floating Help button covers 'Back to top' at the end of every page",
+      "description": "Under 640 px a round Help button is fixed in the bottom-right corner. The footer's right-aligned 'Back to top' link ends up under it at the end of the page, and the page can't scroll any further: the link can't be tapped. The clean footer leaves room below it.",
+      "detection": "deterministic",
+      "how_to_detect": "At 375 px, scroll to the end of any page: document.elementFromPoint at the centre of 'Back to top' is the Help button.",
+      "cause": "The footer has no bottom padding for the floating button."
     }
   ],
   "not_bugs": [

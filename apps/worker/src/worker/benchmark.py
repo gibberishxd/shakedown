@@ -49,7 +49,8 @@ BUGS_JSON = REPO_ROOT / "apps" / "demo" / "bugs.json"
 #       missing static files answered with the HTML page, the HTML not cache-controlled; bugs
 #       17-19: a 150 KB answer polled every 15 s, a GET three times per page load, internal
 #       fields in a public answer; bug 20: a footer link named after a page that leads
-#       home). The
+#       home; bug 21: a map that takes the mouse wheel; bug 22: a floating button covering a
+#       link on a phone). The
 #       holdout is unchanged until the owner says so. Bug 8 stays "agent" (D142, reverting
 #       D141): an agent must reach it before the click watch (D140) can judge it, so AI-only
 #       recall stays over 9 shop bugs.

@@ -45,14 +45,15 @@ def test_bugs_json_has_the_v5_planted_bugs():
     # D138): Log in dead once the page is scrolled, found by the CTA matrix. Bug 16 (v5, D145):
     # missing static files answered with the HTML page, found by the static probe. Bugs 17-19
     # (v5, D146): polling, duplicate requests and internal fields, found by the API checks. Bug
-    # 20 (v5, D147): a footer link that leads home, found by the link-target check.
+    # 20 (v5, D147): a footer link that leads home, found by the link-target check. Bugs 21, 22
+    # (v5, D150): a scroll trap and a covered link, found by the hazard probes.
     planted = load_planted()
-    assert [b.id for b in planted] == list(range(1, 21))
+    assert [b.id for b in planted] == list(range(1, 23))
     assert planted[12].page == "/orders" and planted[12].detection == "agent"
     assert planted[13].detection == "deterministic" and planted[13].page == "/products/1"
     assert planted[14].detection == "deterministic" and planted[14].page == "/"
     assert planted[15].detection == "deterministic" and planted[15].page == "/"
-    assert all(b.detection == "deterministic" for b in planted[16:20])
+    assert all(b.detection == "deterministic" for b in planted[16:22])
 
 
 def test_candidates_are_narrowed_by_page():
@@ -176,7 +177,7 @@ def test_load_planted_reads_how_each_bug_can_be_detected():
     shop = load_planted()
     assert {b.detection for b in shop} == {"deterministic", "agent"}
     deterministic = [b.id for b in shop if b.detection == "deterministic"]
-    assert deterministic == [1, 2, 3, 4, *range(14, 21)]
+    assert deterministic == [1, 2, 3, 4, *range(14, 23)]
 
 
 def test_holdout_has_its_own_planted_bugs_of_the_same_kinds():
