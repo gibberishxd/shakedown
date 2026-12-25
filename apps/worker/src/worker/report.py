@@ -211,6 +211,10 @@ class PageResult(BaseModel):
     evidence_shots: dict[str, str] = Field(default_factory=dict)
     static_probe: StaticProbe | None = None  # A7: the start page only
     polling: list[PolledEndpoint] = Field(default_factory=list)  # A3: the start page only
+    # A4 (D147): links in the header, navigation and footer {area, label, href, brand}, and the
+    # page's main heading (what a link to it should be called)
+    nav_links: list[dict] = Field(default_factory=list)
+    heading: str | None = None
     duplicate_requests: list[DuplicateRequest] = Field(default_factory=list)  # A3: crawl visits
     console_errors: list[ConsoleError] = Field(default_factory=list)
     console_warnings: list[ConsoleError] = Field(default_factory=list)  # each text once

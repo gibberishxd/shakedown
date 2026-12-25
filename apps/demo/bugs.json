@@ -197,6 +197,17 @@
       "detection": "deterministic",
       "how_to_detect": "Signed out, open the home page and look at the answer of GET /api/rates: each row has internal_margin and commission_override.",
       "cause": "The rates endpoint serializes the internal pricing row instead of a public one."
+    },
+    {
+      "id": 20,
+      "page": "/",
+      "category": "content",
+      "severity": "low",
+      "title": "The footer's 'Shipping information' leads to the home page",
+      "description": "Every page's footer has a 'Shipping information' link that goes to the home page instead of the shipping page (/shipping, which exists).",
+      "detection": "deterministic",
+      "how_to_detect": "Click 'Shipping information' in the footer: it opens the product list (/), not a shipping page.",
+      "cause": "The footer link points at / instead of /shipping."
     }
   ],
   "not_bugs": [
