@@ -1990,3 +1990,31 @@ hashed bundle must be in the folder).
    names them is always fresh; a cached HTML page points at files the next deploy deletes.
 3. *Why read Cache-Control with a second fetch?* A revisit is often a 304 Not Modified, which
    doesn't repeat Cache-Control; a `no-store` fetch gets the full 200 headers.
+
+## Missed bug classes: API efficiency and data exposure (`api_efficiency.py: IdleWatch, polled, duplicates, endpoint_key`, `api_watch.py: internal_fields`, `findings.py: _polling, _duplicate_requests, _internal_fields`, D146)
+
+**What.** Three questions about a site's API traffic that no single answer shows. Does an open
+page keep downloading something large while nobody uses it? Does one page load ask for the
+same thing several times? Does a signed-out visitor's browser receive fields that look
+internal?
+
+**How.** `IdleWatch` opens the start page, notes each same-site GET (time since the page
+settled, bytes on the wire), and is read back after the other post-crawl checks; `polled`
+groups by `endpoint_key` (path plus query names) and keeps groups with a repeat at least 5 s
+after load, interval = median gap. `duplicates` runs on each crawl visit's `ApiCall`s, grouped
+by URL and body hash. `internal_fields` walks a JSON answer's keys, splits each into words and
+looks for commission, override, cost, margin, admin, internal.
+
+**Why these thresholds.** 100 KB per poll is where an open tab costs real data (36 MB an hour at
+15 s); three duplicates, because React's development mode doubles effects; low severity and a
+question for internal fields, because a key name can't tell intent.
+
+**Weak spots.** Only the start page is watched, for 40 s; harmless keys like marginTop match.
+
+**Interview Q&A**
+1. *Why measure bytes on the wire rather than the body?* Compression: the data plan and the
+   server pay for what is transferred.
+2. *Why does the idle watch overlap with the CTA matrix?* Playwright handles events while other
+   calls run, so the idle tab keeps recording while the matrix clicks in other tabs.
+3. *Why only signed-out runs for internal fields?* A signed-in user's own data, even "admin"
+   flags, is meant for them; the question is what any visitor receives.

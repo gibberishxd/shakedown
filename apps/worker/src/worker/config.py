@@ -106,6 +106,9 @@ class Settings(BaseSettings):
     # A2 (D138): click the start page's primary calls to action at the top, middle and bottom of
     # the page after the crawl, to find ones that die once the page is scrolled.
     cta_matrix: bool = True
+    # A3 (D146): how long the start page is left open, untouched, to see what it polls (the CTA
+    # matrix and the static probe run meanwhile); 0 turns the watch off.
+    idle_watch_seconds: int = 40
     max_depth: int = 5
     review_pages: int = 6  # pages whose screenshot the model reviews for visual problems
 

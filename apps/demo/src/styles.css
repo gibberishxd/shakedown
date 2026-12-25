@@ -327,3 +327,26 @@ input {
   color: var(--text);
   cursor: pointer;
 }
+
+/* Benchmark v5 (A3): the footer's live notes (src/live.ts). */
+.footer-note {
+  margin: 4px 0 0;
+}
+
+.updates-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #4338ca;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

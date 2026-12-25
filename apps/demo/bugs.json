@@ -164,6 +164,39 @@
       "detection": "deterministic",
       "how_to_detect": "Request a missing file next to the page's own scripts, e.g. /static/js/missing.js: it returns 200 text/html. The page itself has no Cache-Control header.",
       "cause": "The server's single-page-app fallback answers every unknown path, asset folders included, with index.html, and index.html is sent without Cache-Control."
+    },
+    {
+      "id": 17,
+      "page": "/",
+      "category": "performance",
+      "severity": "medium",
+      "title": "The exchange rates (about 150 KB) are downloaded again every 15 seconds while the page sits open",
+      "description": "The footer's exchange-rate note fetches /api/rates, about 150 KB, and the buggy build fetches it again every 15 seconds on every page, with nobody doing anything: about 36 MB per hour per open tab. The clean build fetches it once. Both builds poll a tiny /api/health every 15 seconds, which is fine.",
+      "detection": "deterministic",
+      "how_to_detect": "Open the home page and leave it alone for 40 seconds: GET /api/rates repeats every 15 s, about 150 KB each time.",
+      "cause": "useRates() sets an interval that reloads the whole rates answer."
+    },
+    {
+      "id": 18,
+      "page": "/",
+      "category": "performance",
+      "severity": "low",
+      "title": "The store updates are requested three times per page load",
+      "description": "Three parts of every page (a footer note, a screen-reader status and a dot in the header) each fetch /api/notifications on their own, with the same answer: three requests per page load (six in development, where React runs effects twice). The clean build shares one request.",
+      "detection": "deterministic",
+      "how_to_detect": "Load any page with the network panel open: GET /api/notifications three or more times, each answer the same.",
+      "cause": "loadUpdates() starts a new fetch for every caller instead of sharing one promise."
+    },
+    {
+      "id": 19,
+      "page": "/",
+      "category": "security",
+      "severity": "low",
+      "title": "The public rates answer includes internal pricing fields",
+      "description": "Signed out, /api/rates returns internal_margin and commission_override for every currency pair: internal pricing data in an answer any visitor's browser receives. The clean build leaves them out.",
+      "detection": "deterministic",
+      "how_to_detect": "Signed out, open the home page and look at the answer of GET /api/rates: each row has internal_margin and commission_override.",
+      "cause": "The rates endpoint serializes the internal pricing row instead of a public one."
     }
   ],
   "not_bugs": [

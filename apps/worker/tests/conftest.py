@@ -19,6 +19,9 @@ SITE_DIR = Path(__file__).parent / "fixtures" / "site"
 # widths after every crawl; most tests crawl small pages for other reasons, so it's off here
 # and on in the tests about it (Settings(cta_matrix=True), or cta_matrix() itself).
 os.environ.setdefault("CTA_MATRIX", "false")
+# A3 (D146): the idle watch keeps the start page open for 40 s after every crawl; off here too,
+# on in the tests about it.
+os.environ.setdefault("IDLE_WATCH_SECONDS", "0")
 
 
 RECEIVED_POSTS: list[str] = []  # paths of the POSTs /sink/ received, in order
@@ -38,12 +41,16 @@ class QuietHandler(SimpleHTTPRequestHandler):
     /redirect?to=X  → a 302 redirect to X
     /spa/...        → A7: a missing file gets the app's page (200, text/html, no Cache-Control)
     /spa-ok/        → its page with Cache-Control: no-cache; a missing file is a 404
+    /gen/<name>     → A3: generated JSON (rates: large, with internal fields; health; updates)
     """
 
     def do_GET(self):
         parts = urlsplit(self.path)
         if parts.path.startswith("/spa/") and not (SITE_DIR / parts.path[1:]).is_file():
             self._send_page(SITE_DIR / "spa" / "index.html", cache_control=None)
+            return
+        if parts.path.startswith("/gen/"):
+            self._send_json(parts.path.removeprefix("/gen/"))
             return
         if parts.path == "/spa-ok/":
             self._send_page(SITE_DIR / "spa-ok" / "index.html", cache_control="no-cache")
@@ -58,6 +65,28 @@ class QuietHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
         super().do_GET()
+
+    def _send_json(self, name: str) -> None:
+        """A3: /gen/rates (about 120 KB, internal fields), /gen/health (tiny), /gen/updates."""
+        import json
+
+        if name == "rates":
+            rows = [
+                {"pair": f"P{i}", "history": [i + t / 1000 for t in range(400)],
+                 "internal_margin": 0.01, "commissionOverride": 0.002, "shipping_cost": 4.5}
+                for i in range(40)
+            ]  # fmt: skip
+            data = {"rates": rows}
+        elif name == "health":
+            data = {"ok": True}
+        else:
+            data = {"unread": 2}
+        body = json.dumps(data).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _send_page(self, path: Path, cache_control: str | None) -> None:
         body = path.read_bytes()

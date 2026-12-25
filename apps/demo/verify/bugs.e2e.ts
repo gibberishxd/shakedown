@@ -242,3 +242,28 @@ test("bug 16's bundle loads in both builds", async ({ request }) => {
   expect(bundle.status()).toBe(200);
   expect(bundle.headers()["content-type"]).toContain("javascript");
 });
+
+test("bug 17: the 150 KB rates are fetched again every 15 s while the page sits open", async ({ page }) => {
+  test.setTimeout(60_000);
+  const rates: number[] = [];
+  page.on("requestfinished", (r) => r.url().endsWith("/api/rates") && rates.push(Date.now()));
+  await page.goto("/");
+  await page.waitForTimeout(17_000);
+  expectBug(rates.length >= 2 && rates[rates.length - 1] - rates[0] > 10_000);
+  const body = await (await page.request.get("/api/rates")).body();
+  expect(body.length).toBeGreaterThan(100_000); // both builds: the answer itself is large
+});
+
+test("bug 18: the store updates are requested three times per page load", async ({ page }) => {
+  let updates = 0;
+  page.on("requestfinished", (r) => r.url().endsWith("/api/notifications") && updates++);
+  await page.goto("/");
+  await page.locator(".footer-note", { hasText: "2 store updates" }).waitFor();
+  await page.waitForTimeout(500);
+  expectBug(updates >= 3);
+});
+
+test("bug 19: the public rates answer has internal pricing fields", async ({ request }) => {
+  const rates = await (await request.get("/api/rates")).json();
+  expectBug("internal_margin" in rates.rates[0] && "commission_override" in rates.rates[0]);
+});
