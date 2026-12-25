@@ -2267,3 +2267,27 @@ the owner's, the choice made:
   up (0.556 → 0.625).
 - **Kept:** bug 8's `how_to_detect` text, now saying the click watch files it once an agent
   clicks it. No result was ever scored under D141, so nothing needs recomputing.
+
+## D143. A click goes inside the element's own line box when its box's centre isn't on it (2026-12-25)
+- **Context:** the todo from D140's holdout measurement: the matrix and the agents' click watch
+  aim at the centre of an element's box. An inline link whose text wraps has a box as wide as
+  both lines, and its centre can fall on the words around it, so the click "never reached" the
+  link and the trial was skipped (deep mode's click even said something "lies on top of it" and
+  refused). A miss, never a false alarm. Seen on the holdout's clean build, tuned on the shop
+  and a fixture only.
+- **Decision:** one shared point (`dead_clicks.CLICK_POINT_JS`): the box's centre; when
+  `elementFromPoint` there isn't the element or inside it, the centre of each of its own line
+  boxes (`getClientRects()`), first line first. The first point on the element is where the
+  matrix and the recheck click and what the agent watch checks; deep mode's "lies on top" check
+  uses the same points. When none is on the element, the box's centre and what lies there, as
+  before (something really covers it: planted bug 15 is still found that way). Playwright's own
+  click aims at the first line box too, so deep mode's click and its watch now agree.
+- **Measured ($0, no model):** the fixture's wrapped links (box centre on the bold words
+  around them) are reached; the dead one is a medium `dead-control` finding, the working one
+  navigates; the three new tests fail without the change. Shop: planted 9 findings, bugs 14 and
+  15 found, clean build 1 finding (the scrollable region's keyboard access, as before). Holdout
+  clean build (5176), deterministic checks only: `/rooms/3` (a long room name) now reached at
+  1280 and 375 px, 6 CTAs, 0 findings.
+- **Alternatives:** Playwright's `click()` (scrolls and retries around a covering element: the
+  D138 bug class disappears); try a grid of points inside the box (slower, and a point on the
+  gap between two line boxes is the same miss).

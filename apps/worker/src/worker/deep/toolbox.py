@@ -34,7 +34,12 @@ from worker.agent.loop import text_changes
 from worker.agent.observe import CONTEXT_JS, CSS_PATH_JS, Element, fence, read_page
 from worker.agent.policy import card_number_reason, deny_reason
 from worker.browser import from_extension, listen, parse_viewport, run_axe, wait_until_quiet
-from worker.dead_clicks import NOTHING_HAPPENED, AgentClickWatch, keep_candidate
+from worker.dead_clicks import (
+    CLICK_POINT_JS,
+    NOTHING_HAPPENED,
+    AgentClickWatch,
+    keep_candidate,
+)
 from worker.keyboard_probe import opened_by, probe, snapshot
 from worker.layout import check_layout
 from worker.meta import check_meta
@@ -412,8 +417,9 @@ class Toolbox:
         watch.wait()
 
     def _covered(self, target) -> str | None:
-        """What lies on top of the target's centre, when the target is fully on the screen and
-        something that isn't it, inside it or around it would take a click there."""
+        """What lies on top of the target, when the target is fully on the screen and something
+        that isn't it, inside it or around it would take a click at its centre and at the centre
+        of each of its line boxes (a wrapped link's box centre can fall on the words around it)."""
         try:
             return target.first.evaluate(COVERED_JS)
         except PlaywrightError:
@@ -855,11 +861,11 @@ COVERED_JS = """(el) => {
   const r = el.getBoundingClientRect();
   if (r.width < 1 || r.height < 1 || r.top < 0 || r.left < 0 ||
       r.bottom > innerHeight || r.right > innerWidth) return null;  // off screen: scroll as usual
-  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-  if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return null;
+  const { hit, on } = (/*CLICK_POINT*/)(el);  // its centre, else its own line boxes' centres
+  if (on || !hit || hit.contains(el)) return null;
   const text = (hit.innerText || hit.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
   return `${hit.tagName.toLowerCase()} '${text}'`;
-}"""
+}""".replace("/*CLICK_POINT*/", CLICK_POINT_JS)
 INTERCEPTED = re.compile(
     r"(<[^\n]{1,200}?>[^\n]{0,80}?)(?: from [^\n]{0,200}? subtree)? intercepts pointer events"
 )
