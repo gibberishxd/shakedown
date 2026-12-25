@@ -2041,3 +2041,26 @@ paragraph should be in a dropdown needs reading the page, which the agent does.
    same words names it.
 3. *Why only header, navigation and footer?* That's where labels act as signposts; links in body
    text often point home on purpose ("back to the shop").
+
+## Missed bug classes: localisation (`localisation.py: PAGE_TEXT_JS, pair_key, language, english_like`, `findings.py: _localisation, _site_names`, D148)
+
+**What.** A page and its translation, compared: English text left in the translation, an English
+title or description, text cut off only in the translation (longer words), English toasts.
+
+**How.** Every crawl visit stores a `PageText`. `pair_key` removes the language from the URL, so
+`/orders?lang=KA` pairs with `/orders?lang=EN`; `language` reads `<html lang>` or the URL.
+`english_like` keeps the check from flagging names and codes: a text counts only if it's Latin
+letters and at least half its words are common interface words.
+
+**Why selectors for cut-off text.** The same button in two languages has the same place in the
+page; if it fits in English and has an ellipsis in Georgian, the translation broke it.
+
+**Weak spots.** Language in a cookie (no URL to pair); Latin-script languages; the word list.
+
+**Interview Q&A**
+1. *Why not translate the English text to check?* An identical string on both pages is already
+   proof it wasn't translated; no model or dictionary needed.
+2. *How does it avoid flagging the brand name?* Names aren't common words, and the parts of the
+   English title around its separator (usually the site's name) are skipped.
+3. *Why are toasts checked without a pair?* An error toast appears on a specific action or URL;
+   the English page may never show it, but English text in a Georgian toast is enough.

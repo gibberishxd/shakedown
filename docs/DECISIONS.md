@@ -2492,3 +2492,50 @@ the owner's, the choice made:
   checked; synonyms ("Contact" for a "Support" page) read as different pages.
 - **Alternatives:** follow each link and compare its label with the target page's text by model
   (the agent does that); flag every duplicate target (logo plus Home is normal).
+
+## D148. Localisation checks for pages seen in more than one language (A6) (2026-12-25)
+- **Context:** ground truth G5, G6, G7 and G11 of the private logged-in comparison (an English
+  "Not Found" toast on a Georgian page, an "Email" label that stays English in KA and RU,
+  "Select asset" buttons cut off in KA, page titles that stay English), and the public site's
+  English title. Nothing compared a page with its translation.
+- **Decision (`worker/localisation.py`, `findings._localisation`, $0):** each crawl visit reads
+  what the page says (`PAGE_TEXT_JS`: its `<html lang>`, title, description, up to 250 short
+  visible texts and placeholders or aria-labels, elements cut off by an ellipsis or clipped
+  overflow with their selector, and the text of alerts, status regions and toasts). Pages pair
+  by URL with the language taken out (a `lang`, `locale`, `hl`, `language` or `lng` parameter,
+  or a leading `/ka/` or `/ka-GE/` segment); a page's language is its `<html lang>`, else the
+  URL's. Against the English version:
+  (a) a visible text identical on both and "English-like": Latin letters only, at least half its
+  words in `COMMON_WORDS` (about 250 interface words, in the module; extend it there), so names,
+  codes (USD), units and numbers don't count, nor the parts of the English title around a
+  separator (the site's name). Low.
+  (b) the same English-like title or description. Low.
+  (c) an element cut off on the translation whose selector isn't cut off on the English page.
+  Medium (text a visitor can't read).
+  (d) an English-like toast or alert on a non-English page, paired or not. Low.
+  One finding per kind and language, listing the pages and items.
+- **Measured:** fixture `i18n.html` (EN and KA; the KA version with an untranslated "Email", an
+  English title and description, Georgian "Select asset" buttons cut off, an English "Not found"
+  toast): each is found; with `&fixed` nothing is. Shop and holdout clean build: see PROGRESS
+  (both are single-language: nothing to pair).
+- **No planted shop bug yet: the shop has one language.** Proposed, for the owner's OK (not
+  built): the smallest second language.
+  1. `?lang=ru` read by a small `src/i18n.ts` (about 40 strings: header and footer, the product
+     list, the product page, page titles), `<html lang>` set to match; no storage, so a URL
+     always shows one language and the crawl can pair them.
+  2. A footer switcher, "English · Русский", as links to the same page with and without
+     `?lang=ru`; the shop's own links keep the parameter while it is set. The crawl then visits
+     both versions of each page it reaches (about 12 more pages).
+  3. Planted bug 21: the Russian product page keeps the English "Quantity" label. Planted bug
+     22: the Russian "Add to cart" ("Добавить в корзину") in a fixed-width button with an
+     ellipsis, cut off; the clean build translates the label and lets the button grow.
+  About 150 lines in the shop, both builds; the holdout unchanged. A Georgian variant would test
+  the same paths; Russian is easier to read in reviews.
+- **Proposed holdout variant (not applied):** a Spanish version of the room page with an
+  untranslated "Check-in" label.
+- **Weak spots:** a site that switches language without changing the URL (a cookie, a button) is
+  only compared when the agent visits both; Latin-script translations that keep an English word
+  on purpose (a product name made of common words) are reported; the cut-off comparison trusts
+  that a selector is the same element in both languages.
+- **Alternatives:** detect language from the text itself (a language-identification library; a
+  dependency for a few strings); ask a model to read both pages (the agent's job, not a $0 check).
