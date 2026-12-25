@@ -183,6 +183,9 @@ NAV_LINKS_JS = """() => {
     if (r.width < 1 || r.height < 1 || getComputedStyle(a).visibility === 'hidden') continue;
     const href = a.href.split('#')[0];
     if (!/^https?:/.test(href)) continue;
+    // A link to a place on this same page ("#top", a skip link) doesn't lead anywhere else.
+    if ((a.getAttribute('href') || '').startsWith('#') || href === location.href.split('#')[0]
+        && a.hash) continue;
     const label = (a.innerText || a.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ');
     if (!label) continue;
     const brand = a.matches('[class*=logo i], [class*=brand i], [id*=logo i], [id*=brand i]')
