@@ -2064,3 +2064,26 @@ page; if it fits in English and has an ellipsis in Georgian, the translation bro
    English title around its separator (usually the site's name) are skipped.
 3. *Why are toasts checked without a pair?* An error toast appears on a specific action or URL;
    the English page may never show it, but English text in a Georgian toast is enough.
+
+## Missed bug classes: inputs that ignore typing (`typed_value.py: field_value, refused, refused_by_error`, `agent/loop.py: _execute`, `deep/toolbox.py: _type`, D149)
+
+**What.** After the agent types into a field, it's told when the field didn't take it: the value
+is what it was before, or the field can't be edited at all.
+
+**How.** Read the value before `fill`, read it again after the page settles. Same value and not
+the typed text: a note in the tool result. A `fill` error mentioning "not editable" or "disabled":
+an error that says so.
+
+**Why the agent decides.** A field that ignores typing until something else is chosen can be a
+bug (no hint) or intended (a step order); the agent sees the page and can tell.
+
+**Weak spots.** A value dropped later (on blur); fields whose value lives elsewhere (custom
+widgets with no `value`).
+
+**Interview Q&A**
+1. *Why compare with the value before typing, not with the typed text?* Pages format input
+   ("1,250.00", "555 123 4"); only "nothing changed" is a sure sign.
+2. *Why tell the model rather than report a bug?* Intent: a disabled amount before choosing a
+   currency may be correct; the agent judges the page.
+3. *Why is this an agent-loop change?* It changes what the model reads after each typing step,
+   which can change what it does next; that is measured on the benchmarks before it stays.

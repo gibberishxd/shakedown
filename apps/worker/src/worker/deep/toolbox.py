@@ -51,6 +51,7 @@ from worker.safety.network import SAFE_METHODS, NetworkGuard
 from worker.safety.read_only import read_only_events, refused_lines
 from worker.safety.secrets import redact
 from worker.scroll_shift import current_shifts, probe_scroll_shift
+from worker.typed_value import field_value, refused, refused_by_error
 from worker.urls import is_same_site
 
 ACTION_TIMEOUT_MS = 5000
@@ -485,7 +486,15 @@ class Toolbox:
         )
         if reason:
             return self._blocked(action, reason)
-        result = self._act(action, lambda: target.fill(text, timeout=ACTION_TIMEOUT_MS))
+        before = field_value(target)
+        try:
+            result = self._act(action, lambda: target.fill(text, timeout=ACTION_TIMEOUT_MS))
+        except PlaywrightError as error:
+            if note := refused_by_error(error, before):
+                raise ToolError(note) from error  # A8 (D149): a field that can't be edited
+            raise
+        if note := refused(before, field_value(target), text):
+            result.text = f"{result.text}\n{note}"  # A8: what it means is the agent's call
         return self._note_shifts(result)
 
     def _note_shifts(self, result: ToolResult) -> ToolResult:
