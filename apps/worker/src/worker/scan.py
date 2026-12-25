@@ -199,6 +199,14 @@ def passive_scan(
                         f"{key_prefix}/matrix-{label}-{next(evidence)}.png", png
                     ),
                 )
+        if pages and not (should_stop and should_stop()):
+            # A7 (D145): missing files next to the start page's own scripts, and its HTML's
+            # caching (two to four GETs).
+            from worker.static_probe import probe_static
+
+            start = pages[0]
+            if start.status is not None and start.status < 400:
+                start.static_probe = probe_static(context, start.url)
 
     return Report(
         target=target_url,

@@ -228,3 +228,17 @@ test("bug 15 is scroll-dependent: Log in works at the top (both builds)", async 
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("bug 16: a missing static file returns the HTML page, and the HTML has no Cache-Control", async ({ request }) => {
+  const missing = await request.get("/static/js/main.00000000.js");
+  const page = await request.get("/");
+  const htmlFallback = missing.status() === 200 && (missing.headers()["content-type"] ?? "").includes("text/html");
+  const uncached = !page.headers()["cache-control"];
+  expectBug(htmlFallback && uncached);
+});
+
+test("bug 16's bundle loads in both builds", async ({ request }) => {
+  const bundle = await request.get("/static/js/main.3f9a1c2b.js");
+  expect(bundle.status()).toBe(200);
+  expect(bundle.headers()["content-type"]).toContain("javascript");
+});

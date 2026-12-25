@@ -153,6 +153,23 @@ class DeadClick(BaseModel):
         return False
 
 
+class StaticProbe(BaseModel):
+    """A7 (D145): how the start page's HTML is cached and how missing files next to its own
+    scripts and stylesheets are answered."""
+
+    page_url: str
+    cache_control: str | None = None  # the HTML page's Cache-Control header, None if absent
+    hashed_bundle: str | None = None  # one of its scripts named by content hash, if any
+    probes: list[dict] = Field(default_factory=list)  # {url, status, content_type}
+
+    @property
+    def html_fallbacks(self) -> list[dict]:
+        """The missing files answered with 200 and an HTML page."""
+        return [
+            p for p in self.probes if p.get("status") == 200 and "text/html" in p["content_type"]
+        ]
+
+
 class PageResult(BaseModel):
     """Everything the checker found on one visited page."""
 
@@ -164,6 +181,7 @@ class PageResult(BaseModel):
     mobile_screenshot: str | None = None  # the same page at 375 px wide
     # B1: elements outlined at the visit, "a11y:<rule>" or "layout:<check>" → storage reference
     evidence_shots: dict[str, str] = Field(default_factory=dict)
+    static_probe: StaticProbe | None = None  # A7: the start page only
     console_errors: list[ConsoleError] = Field(default_factory=list)
     console_warnings: list[ConsoleError] = Field(default_factory=list)  # each text once
     failed_requests: list[FailedRequest] = Field(default_factory=list)

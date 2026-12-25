@@ -54,6 +54,7 @@ def findings_from_pages(pages: list[PageResult], signed_in: bool = False) -> lis
         + _scroll_shifts(pages)
         + _dead_clicks(pages)
         + _dead_controls(pages)
+        + _stale_deploys(pages)
         + _meta(pages)
     )
     return _with_screenshots(bugs, pages)
@@ -681,6 +682,67 @@ def _dead_controls(pages: list[PageResult]) -> list[BugReport]:
                     "pages": urls,
                 },
                 screenshot=_first_shot(t for t in click.trials if t.viewport_width == width),
+            )
+        )
+    return bugs
+
+
+def _stale_deploys(pages: list[PageResult]) -> list[BugReport]:
+    """A7 (D145): a missing file next to the page's own scripts answered with the app's HTML
+    page (200) instead of a 404. High when the HTML page may also be cached past a deploy and
+    loads hashed bundles: then pages browsers kept load blank after every deploy."""
+    from worker.static_probe import html_may_outlive_a_deploy
+
+    bugs = []
+    for page in pages:
+        probe = page.static_probe
+        if probe is None or not probe.html_fallbacks:
+            continue
+        first = probe.html_fallbacks[0]
+        folder = urlsplit(first["url"]).path.rsplit("/", 1)[0] + "/"
+        cached = html_may_outlive_a_deploy(probe.cache_control)
+        high = cached and probe.hashed_bundle is not None
+        caching = (
+            f"Cache-Control: {probe.cache_control}" if probe.cache_control else "no Cache-Control"
+        )
+        bundle = urlsplit(probe.hashed_bundle).path if probe.hashed_bundle else None
+        consequence = (
+            f" The page itself is sent with {caching} and loads hashed bundles ({bundle}): after "
+            "every deploy, a browser that kept the old page asks for scripts that are gone, gets "
+            "HTML, and shows a blank page (\"Unexpected token '<'\" in the console)."
+            if high
+            else ""
+        )
+        bugs.append(
+            _deterministic(
+                title="Missing script files return the HTML page instead of 404, so after every "
+                "deploy, pages browsers cached earlier load blank"
+                if high
+                else f"Missing files under {folder} return the HTML page instead of 404",
+                severity="high" if high else "medium",
+                category="functional",
+                page_url=page.url,
+                expected=f"A file that doesn't exist under {folder} returns 404, and HTML pages "
+                "are sent with Cache-Control: no-cache, so a browser never runs an old page "
+                "against files a deploy removed.",
+                actual=f"GET {urlsplit(first['url']).path} returned {first['status']} "
+                f"{first['content_type']} (the app's page).{consequence}",
+                repro_steps=[
+                    f"Open {page.url}",
+                    f"Request {first['url']} (a file that doesn't exist)",
+                    "It returns the HTML page with status 200, not a 404",
+                ],
+                evidence={
+                    "check": "static-fallback",
+                    "probes": probe.probes,
+                    "html_cache_control": probe.cache_control,
+                    "html_may_be_cached": cached,
+                    "hashed_bundle": probe.hashed_bundle,
+                    "suggested_fix": "Answer missing files under the asset folders with 404 "
+                    "(keep them out of the single-page app's fallback) and send "
+                    "Cache-Control: no-cache on index.html.",
+                    "pages": [page.url],
+                },
             )
         )
     return bugs

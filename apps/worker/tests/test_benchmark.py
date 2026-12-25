@@ -39,15 +39,17 @@ def decision(run, matched):
     )
 
 
-def test_bugs_json_has_fifteen_planted_bugs():
+def test_bugs_json_has_sixteen_planted_bugs():
     # Bug 13 (run 4) is only reachable when signed in: the order history. Bug 14 (v5, D137): a
     # buy box that shifts sideways on a phone, found by the scroll-shift probe. Bug 15 (v5,
-    # D138): Log in dead once the page is scrolled, found by the CTA matrix.
+    # D138): Log in dead once the page is scrolled, found by the CTA matrix. Bug 16 (v5, D145):
+    # missing static files answered with the HTML page, found by the static probe.
     planted = load_planted()
-    assert [b.id for b in planted] == list(range(1, 16))
+    assert [b.id for b in planted] == list(range(1, 17))
     assert planted[12].page == "/orders" and planted[12].detection == "agent"
     assert planted[13].detection == "deterministic" and planted[13].page == "/products/1"
     assert planted[14].detection == "deterministic" and planted[14].page == "/"
+    assert planted[15].detection == "deterministic" and planted[15].page == "/"
 
 
 def test_candidates_are_narrowed_by_page():
