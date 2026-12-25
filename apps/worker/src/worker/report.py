@@ -227,6 +227,10 @@ class PageResult(BaseModel):
     nav_links: list[dict] = Field(default_factory=list)
     heading: str | None = None
     page_text: PageText | None = None  # A6: crawl visits, at the run's width
+    # A9 (D150): elements that stop the page scrolling under the wheel (run's width), and
+    # controls a fixed or sticky element covers at every scroll position (phone width)
+    scroll_traps: list[dict] = Field(default_factory=list)
+    covered_controls: list[dict] = Field(default_factory=list)
     duplicate_requests: list[DuplicateRequest] = Field(default_factory=list)  # A3: crawl visits
     console_errors: list[ConsoleError] = Field(default_factory=list)
     console_warnings: list[ConsoleError] = Field(default_factory=list)  # each text once

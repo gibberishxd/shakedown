@@ -2526,8 +2526,8 @@ the owner's, the choice made:
   2. A footer switcher, "English · Русский", as links to the same page with and without
      `?lang=ru`; the shop's own links keep the parameter while it is set. The crawl then visits
      both versions of each page it reaches (about 12 more pages).
-  3. Planted bug 21: the Russian product page keeps the English "Quantity" label. Planted bug
-     22: the Russian "Add to cart" ("Добавить в корзину") in a fixed-width button with an
+  3. Two planted bugs (the next free numbers): the Russian product page keeps the English
+     "Quantity" label; the Russian "Add to cart" ("Добавить в корзину") in a fixed-width button with an
      ellipsis, cut off; the clean build translates the label and lets the button grow.
   About 150 lines in the shop, both builds; the holdout unchanged. A Georgian variant would test
   the same paths; Russian is easier to read in reviews.
@@ -2565,3 +2565,42 @@ the owner's, the choice made:
 - **Weak spots:** a field that accepts typing and silently drops it later (on blur) isn't caught;
   a field whose value is a formatted copy of the same text it already had reads as "not
   accepted".
+
+## D150. Interaction hazards: scroll traps and controls a floating element covers (A9) (2026-12-25)
+- **Context:** the real-world comparison: the mouse wheel over the offices map zoomed it instead
+  of scrolling the page, and on a phone the floating chat button covered page buttons. Neither
+  shows in a screenshot or the DOM alone; both need an interaction at the right place.
+- **Decision (`worker/hazards.py`, $0, in every page visit):**
+  1. **Scroll traps** (run's width): on a page taller than the screen, the first three iframes,
+     canvases or elements called a map (class, id or aria-label), at least 160×120 px and under
+     80% of the screen's height (a full-screen map app is meant to take the wheel), each put in
+     the middle of the screen; the mouse moved there and the wheel turned 3 × 240 px. Neither the
+     page nor the element scrolled, with room left to scroll: a finding (low, usability; the page
+     scrolls elsewhere). A list that scrolls itself is fine.
+  2. **Covered controls** (phone width, 375 px): the page sampled at up to 15 scroll positions
+     (every half screen, the top and the end). For each link or button fully on the screen and
+     not itself inside a fixed or sticky layer: is the element at its centre inside a fixed or
+     sticky element? A control seen at least once and covered every time can't be tapped: a
+     finding (medium, layout), with the positions and a picture of the last one (B1: the control
+     red, the cover orange). A sticky header doesn't count: content passes under it and is clear
+     lower on the screen.
+- **Planted bugs (benchmark v5, shop only, `deterministic`):** bug 21: a new store page (/stores,
+  linked from the footer) with a map whose wheel listener zooms on every turn; the clean build
+  zooms only with Ctrl. Bug 22: under 640 px both builds show a round Help button fixed in the
+  bottom-right corner; the buggy footer's right-aligned "Back to top" ends up under it at the end
+  of every page; the clean footer has 88 px of room below. `verify-bugs`: 87 passed.
+- **Measured ($0, no model):** shop 5173: "The page doesn't scroll when the mouse wheel is over
+  the div 'Map of the store's location' (/stores)" and "The floating 'Help' covers 'Back to top'
+  on a phone (9 pages, 375 px)", 16 findings in all, every one pictured; 5174: 13 pages, 1
+  finding as before. Holdout clean build (5176): no A9 finding. Two of our own false alarms
+  found on the clean shop and fixed before this: the covered-control probe sampled only the top
+  of a page 66 px taller than the screen (it now always samples the end), and A4 read the new
+  "Back to top" (`#top`) as a link to the page it's on (same-page links are now left out).
+- **Proposed holdout variant (not applied):** a map of the hotel on the room page that zooms on
+  the wheel; a fixed "Book now" bar on phones covering the room list's last link.
+- **Weak spots:** a map that isn't called one (a bare `div` with a wheel listener) isn't probed;
+  a control covered only in some states (a menu open) isn't seen; scrolling for the covered-
+  control check uses `scrollTo`, so a header that hides on scroll direction may cover differently
+  for a visitor.
+- **Alternatives:** wheel over every element (slow, and lists that scroll are normal); flag any
+  overlap between a fixed element and a control at one scroll position (every sticky header).
