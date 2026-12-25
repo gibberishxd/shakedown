@@ -1896,3 +1896,32 @@ by itself (a carousel) makes every click look alive; controls inside state the f
    `:focus-within` changes no DOM node; `innerText` skips hidden content, so it changes.
 3. *Why medium and not high?* Some things that look clickable are decoration. When a control
    works at the top and dies once scrolled, it's certainly meant to work: that stays high.
+
+## Missed bug classes: where a click lands (`dead_clicks.py: CLICK_POINT_JS, POINT_JS`, `deep/toolbox.py: COVERED_JS`, D143)
+
+**What.** The point a visitor's click is aimed at. An element's box is the rectangle around all
+of it; a link whose text wraps onto a second line has a box as wide as both lines, and the
+box's centre can be on the words around the link. Clicking there misses the link.
+
+**How.** `CLICK_POINT_JS` tries the box's centre, then the centre of each line box
+(`el.getClientRects()` gives one rectangle per line of an inline element), and keeps the first
+point where `document.elementFromPoint` finds the element or something inside it. If none
+does, something really lies on top, and the box's centre is reported with what is there. The
+matrix (`POINT_JS`), the agent watch and deep mode's cover check (`COVERED_JS`) all use it.
+
+**Why.** Before, a wrapped link counted as "not reached" and was skipped: never a false alarm,
+but every dead wrapped link was a miss, and deep mode refused to click it. Playwright's own
+click aims at the first line box, so this also makes the watch look where the click lands.
+
+**Weak spots.** An element covered on every line box but not entirely (a badge on one corner)
+is clicked at the first free line centre, which may not be where a visitor clicks; a link
+split by a `<br>` inside a flex box can have line boxes outside its visible area.
+
+**Interview Q&A**
+1. *What's the difference between `getBoundingClientRect` and `getClientRects`?* The first is
+   one rectangle around everything; the second is one per box fragment, a line each for
+   wrapped inline text.
+2. *Why not try many points inside the box?* The gaps between line boxes are exactly the
+   misses; the line boxes are the parts of the element a visitor can see and click.
+3. *Why keep the box's centre first?* For blocks (most buttons) it's the natural point, and a
+   cover over it (planted bug 15) must still be found.

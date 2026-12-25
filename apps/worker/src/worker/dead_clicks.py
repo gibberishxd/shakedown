@@ -146,9 +146,29 @@ WATCH_READ_JS = """() => {
   return { ...w, text: text !== window.__sdText, scroll: scrolled };
 }"""
 
-# Where a visitor would click an element, if they can see it: its centre, when its box is fully
-# on the screen and neither it nor anything around it is hidden or faded out (a header slid or
-# faded away while scrolling). Then what lies at that point, and whether it is the element.
+# Where on an element a visitor's click lands (A2 follow-up): the centre of its box; when that
+# point is on something else, the centre of each of its own line boxes in turn (a link whose text
+# wraps has a box wider than its text, and the box's centre can fall on the words around it). The
+# first point on the element wins; when none is, the box's centre and what lies there (something
+# covers the element). Used as an expression: `(CLICK_POINT_JS)(el)` gives {x, y, hit, on}.
+CLICK_POINT_JS = """(el) => {
+  const on = (h) => !!h && (h === el || el.contains(h));
+  const r = el.getBoundingClientRect();
+  const points = [[r.left + r.width / 2, r.top + r.height / 2]];
+  for (const q of el.getClientRects()) {
+    if (q.width >= 1 && q.height >= 1) points.push([q.left + q.width / 2, q.top + q.height / 2]);
+  }
+  for (const [x, y] of points) {
+    const hit = document.elementFromPoint(x, y);
+    if (on(hit)) return { x, y, hit, on: true };
+  }
+  const [x, y] = points[0];
+  return { x, y, hit: document.elementFromPoint(x, y), on: false };
+}"""
+
+# Where a visitor would click an element, if they can see it: CLICK_POINT_JS's point, when its box
+# is fully on the screen and neither it nor anything around it is hidden or faded out (a header
+# slid or faded away while scrolling). Then what lies at that point, and whether it is the element.
 POINT_JS = """(el) => {
   const cssPath = /*CSS_PATH*/;
   const r = el.getBoundingClientRect();
@@ -159,15 +179,14 @@ POINT_JS = """(el) => {
     const faded = parseFloat(s.opacity) < 0.1;
     if (s.visibility === 'hidden' || s.display === 'none' || faded) return null;
   }
-  const x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const hit = document.elementFromPoint(x, y);
+  const { x, y, hit, on } = (/*CLICK_POINT*/)(el);
   const words = hit ? (hit.innerText || hit.textContent || '') : '';
   const text = words.trim().replace(/\\s+/g, ' ').slice(0, 40);
   const disabled = el.matches(':disabled') || !!el.closest('[aria-disabled="true"], [inert]');
   return { x, y, selector: cssPath(el), disabled,
            hit: hit ? `${hit.tagName.toLowerCase()} '${text}' (${cssPath(hit)})` : '(nothing)',
-           on_target: !!hit && (hit === el || el.contains(hit)) };
-}""".replace("/*CSS_PATH*/", CSS_PATH_JS)
+           on_target: on };
+}""".replace("/*CSS_PATH*/", CSS_PATH_JS).replace("/*CLICK_POINT*/", CLICK_POINT_JS)
 
 
 def primary_ctas(page: Page, max_ctas: int = MAX_CTAS, signed_in: bool = False) -> list[DeadClick]:
