@@ -385,8 +385,8 @@ def test_a_batched_report_gets_the_screenshot_of_its_own_steps_not_the_last_one(
     sessions, settings, site_url, browser, tmp_path
 ):
     # Deep mode files reports in batches. A real-site run gave every report the run's last
-    # screenshot, of whatever page the agent was on by then. A report's screenshot is the
-    # latest one at or before its own last step.
+    # screenshot, of whatever page the agent was on by then. A report's picture is the latest
+    # one at or before its own last step (B1: the action pictures count too).
     total = "return document.querySelector('#total').textContent"
     report = {
         "candidate_id": "c1",
@@ -433,6 +433,8 @@ def test_a_batched_report_gets_the_screenshot_of_its_own_steps_not_the_last_one(
         steps = {s.index: s for s in session.query(Step).filter_by(run_id=run.id)}
         own = max(bug.step_indexes)
         taken = sorted(i for i, s in steps.items() if s.screenshot and s.action == "screenshot")
-        expected = steps[max(i for i in taken if i <= own)].screenshot
-        assert bug.screenshot == expected  # step 10's, not step 14's (/problems.html)
-        assert bug.screenshot != steps[max(taken)].screenshot
+        # B1 (D144): the picture taken right after its own last action (the click, step 11,
+        # the element outlined) is later than the model's screenshot at step 10
+        assert steps[own].action == "click"
+        assert bug.screenshot.endswith(f"deep-{own:04d}-evidence.jpg")
+        assert bug.screenshot != steps[max(taken)].screenshot  # not step 14's (/problems.html)
