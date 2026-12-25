@@ -2589,6 +2589,13 @@ the owner's, the choice made:
   zooms only with Ctrl. Bug 22: under 640 px both builds show a round Help button fixed in the
   bottom-right corner; the buggy footer's right-aligned "Back to top" ends up under it at the end
   of every page; the clean footer has 88 px of room below. `verify-bugs`: 87 passed.
+- **Measured ($0, no model):** shop 5173: "The page doesn't scroll when the mouse wheel is over
+  the div 'Map of the store's location' (/stores)" and "The floating 'Help' covers 'Back to top'
+  on a phone (9 pages, 375 px)", 16 findings in all, every one pictured; 5174: 13 pages, 1
+  finding as before. Holdout clean build (5176): no A9 finding. Two of our own false alarms
+  found on the clean shop and fixed before this: the covered-control probe sampled only the top
+  of a page 66 px taller than the screen (it now always samples the end), and A4 read the new
+  "Back to top" (`#top`) as a link to the page it's on (same-page links are now left out).
 - **Proposed holdout variant (not applied):** a map of the hotel on the room page that zooms on
   the wheel; a fixed "Book now" bar on phones covering the room list's last link.
 - **Weak spots:** a map that isn't called one (a bare `div` with a wheel listener) isn't probed;

@@ -333,7 +333,8 @@ work closes those gaps one class at a time, each with unit tests, a planted bug 
 | A4 Content vs UI consistency (D147) | PR open (stacked on A3) | Deep checklist techniques (labels vs targets, promised vs offered options, list vs counter vs map); deterministic: a menu link named after a page that leads home, two labels for one page (low). Planted bug 20 found on 5173 (10 pages), 5174 quiet. Holdout clean build: no A4 finding. The loop's charter unchanged (owner's call) |
 | A6 Localisation (D148) | PR open (stacked on A4); planted bug waits for the owner | Pages seen in English and another language, paired by URL: untranslated text, English title or description, text cut off only in the translation (medium), English toasts. Fixture EN/KA: all four found, quiet when translated. Shop and holdout: one language, nothing to pair, no finding. A second shop language proposed in D148 (bugs 21, 22), not built |
 | A8 Inputs that ignore typing (D149) | PR open (stacked on A6); measurement pending | After typing, the loop and deep mode read the value back: "this input did not accept typing (value still '')", or read-only/disabled. Fixture tests ($0). Regression measurement planned at $0 with gemma4:12b (D149); claude-cli only with the owner's yes |
-| A9, B3, C | todo | |
+| A9 Interaction hazards (D150) | PR open (stacked on A8) | Scroll traps (wheel over maps, canvases, frames) and controls a fixed or sticky element covers at every scroll position on a phone (pictured). Planted bugs 21 and 22 found on 5173 (bug 22 on 9 pages); 5174 quiet; holdout clean build: no A9 finding. Fixed on the way: A4 read a same-page "#top" link as a menu link |
+| B3, C | todo | |
 | Benchmark v5 (deep mode, owner's login) | todo | plan to the owner first |
 
 **Handoff for the next session (2026-12-14).** The owner's full brief is the message of 2026-12-12
