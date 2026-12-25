@@ -191,7 +191,13 @@ def passive_scan(
             if start.status is not None and start.status < 400:
                 widths = [viewport or VIEWPORT, VIEWPORTS["mobile"]]
                 start.dead_clicks = cta_matrix(
-                    context, start.url, widths, signed_in=login is not None
+                    context,
+                    start.url,
+                    widths,
+                    signed_in=login is not None,
+                    save=lambda png, label: storage.save(
+                        f"{key_prefix}/matrix-{label}-{next(evidence)}.png", png
+                    ),
                 )
 
     return Report(

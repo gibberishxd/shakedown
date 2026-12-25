@@ -2291,3 +2291,69 @@ the owner's, the choice made:
 - **Alternatives:** Playwright's `click()` (scrolls and retries around a covering element: the
   D138 bug class disappears); try a grid of points inside the box (slower, and a point on the
   gap between two line boxes is the same miss).
+
+## D144. Evidence that shows the bug, and replay that restores the conditions first (B1, B2) (2026-12-25)
+- **Context:** the real-world comparison (D137): screenshots often didn't show the bug (deep
+  mode's report took the model's latest screenshot, often another part of the page; every
+  deterministic finding of that run had none), and replay didn't restore the conditions: it
+  jumped with `scrollBy`, clicked through Playwright (which scrolls and retries around a
+  covering element), filled fields without typing, and left deep mode's refused click (D138)
+  out of the steps altogether. A replay that couldn't reach the element dismissed the loop's
+  report with "could not replay", and the next run's comparison then listed it as "Fixed since
+  the previous run".
+- **Decision, B1 (evidence):** pictures are taken where the problem is seen, the element
+  outlined on the image afterwards (`worker/evidence.py`, Pillow; never drawn on the page,
+  which would trigger its observers and ours): red for the element, orange further out for what
+  lies on top of it.
+  1. The click matrix and the recheck picture each click that did nothing, right after it, at
+     that width and scroll position (`ClickTrial.screenshot`); the finding uses the one at the
+     width its title names.
+  2. A page visit pictures each failed accessibility rule's first element and each layout
+     problem's first element, scrolled into view (`PageResult.evidence_shots`, at most 8).
+  3. Every other deterministic finding gets the page as its own visit saw it; a probe's own
+     picture (the scroll-shift pair) stays first. Never a later page view.
+  4. Deep mode pictures the screen right after each action (`Action.evidence`, JPEG, the acted
+     element outlined; a refused click with what lies on top), kept in memory (the last 80); a
+     report gets the later of that and the model's own screenshot at or before its last step.
+  The loop is unchanged (only A8 is approved there): its report already takes the screen at
+  the moment it reports, without an outline.
+- **Decision, B2 (replay):**
+  1. Deep mode records each step's scroll position (`scroll_y`); replay scrolls there with the
+     wheel before the step, before the "before" picture is taken; scroll steps replay with the
+     wheel; deep mode's own scroll tool uses the wheel too, so the agent and replay see the same
+     header.
+  2. The action under test is clicked like a visitor (D138): the mouse at the point a visitor
+     aims at (D143), after scrolling up a little if a hide-on-scroll header slid away. When
+     something without a role of its own lies on top, the click lands on it, as it would for a
+     visitor, and the judge is told ("the click landed on span 'Log in', which lies on top of
+     the element"). A link or button on top is never clicked in its place: "couldn't reach".
+     Setup clicks still go through Playwright (the agent's own clicks went through).
+  3. Deep mode's click that was refused because something lay on top is kept as the action
+     under test (it is what the report is about) and skipped anywhere else.
+  4. Typing is key by key into text fields (`press_sequentially` after clearing), so the field
+     keeps focus and the browser scrolls to the text cursor as it does for a visitor; after the
+     typing under test, a box left scrolled sideways (A1's `current_shifts`) goes into WHAT
+     CHANGED.
+  5. Language and theme: no agent tool switches the theme, and a language is chosen by the URL
+     or by a click that replay repeats, so the steps restore them; the context is created with
+     the run's settings as before.
+  6. A replay that never reached the element (not found, ambiguous, on another page, covered, a
+     timeout) says "not reproduced: couldn't reach link "Log in" (step 3 (click): …)"; the loop's
+     report keeps that as its reason, and the run comparison lists it under "Not checked this
+     time", never under "Fixed since the previous run" (`compareRuns.unchecked`). The benchmark
+     still counts it as "could not replay".
+- **Measured ($0, fake model):** the shop's planted bug 15 as deep mode reports it (scrolled,
+  its click refused) is reproduced by measurement at 1280 and 375 px on 5173 ("the click landed
+  on span 'Log in'"); on 5174 the click opens /login: not reproduced. Bug 14 (type "3" in the
+  quantity at 375 px): "after typing, … stays scrolled 75 px sideways" on 5173, nothing on 5174.
+  Before the change both reports were tested at the top of the page with Playwright's click and
+  `fill`, and neither showed. Shop scans: every finding pictured (bug 15's picture shows the
+  compact header, Log in in red, the copy on top in orange); the same findings as before (9 and
+  1). Holdout clean build (5176), deterministic checks only: 5 pages, 0 findings.
+- **Weak spots:** a picture is of the screen, so a finding about something below it shows only
+  the part scrolled into view; deep evidence pictures older than 80 actions are gone when a late
+  report is filed (the model's screenshot is used then); covered-by-a-control is judged by role
+  and `onclick`, so a `<div>` with a listener added in script is clicked like any cover.
+- **Alternatives:** full-page screenshots with the outline (too tall to read on a phone-width
+  bug); outlining by injecting CSS (changes the page under test); replaying every click like a
+  visitor (a cover the agent's Playwright click went around would break the setup).

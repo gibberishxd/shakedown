@@ -1925,3 +1925,39 @@ split by a `<br>` inside a flex box can have line boxes outside its visible area
    misses; the line boxes are the parts of the element a visitor can see and click.
 3. *Why keep the box's centre first?* For blocks (most buttons) it's the natural point, and a
    cover over it (planted bug 15) must still be found.
+
+## Missed bug classes: evidence that shows the bug, replay that restores conditions (`evidence.py`, `verify.py: restore_scroll, click_like_a_visitor, type_like_a_visitor, _conditions`, `findings.py: _with_screenshots`, `deep/run.py: DbRecorder._screenshot_for`, `lib/triage.ts: compareRuns`, D144)
+
+**What.** Two halves of "can a person believe this finding?". B1: the screenshot attached to a
+finding is taken where the problem was seen, with the element outlined. B2: before replay judges
+an agent's report, it puts the page back the way the agent had it: scrolled to the same place,
+the click landing where a visitor's would, the text typed key by key.
+
+**How.** `evidence_shot` takes a screenshot of the screen and draws rectangles on the image with
+Pillow (red: the element; orange, a little further out: what lies on top). The click matrix calls
+it after a click that did nothing; a page visit calls it for the first element of each
+accessibility rule and layout problem; deep mode's toolbox calls it after every action and the
+recorder keeps the last 80 in memory, saving one only when a report needs it. In replay, deep
+mode's recorded `scroll_y` is restored with `scroll_like_a_visitor` before the "before" state is
+captured; the action under test goes through `click_like_a_visitor` (the D143 point, a real mouse
+click, a cover without a role of its own takes the click, a link or button on top is "couldn't
+reach"); typing uses `press_sequentially`; `_conditions` adds what the page-state diff can't see
+(where the click landed, a box left shifted).
+
+**Why.** A finding with a picture of the wrong place costs the reader more than no picture. A
+replay that scrolls by jumping and clicks with Playwright's retries tests a different page than
+the visitor saw: the D138 bug class could never be reproduced that way. And a replay that never
+reached the element knows nothing about the bug, so it must not tell the team "fixed".
+
+**Weak spots.** A picture is one screen; only the last 80 deep actions are pictured for late
+reports; the loop's steps carry no scroll position (only A8 may change the loop), so its replays
+start at the top of each page as before.
+
+**Interview Q&A**
+1. *Why draw the outline on the image instead of on the page?* Changing the DOM triggers the
+   page's own MutationObservers and our click watch; a screenshot is a copy we can mark freely.
+2. *Why click the cover when it has no role, but refuse when it's a button?* A visitor's click
+   lands on whatever is on top; that's the bug. A button on top could be anything (a cookie
+   banner's "Accept"), and clicking it would test a different action.
+3. *Why does "couldn't reach" matter for the run comparison?* "Fixed since the previous run" is
+   a claim to the team; a replay that never got to the element can't support it.

@@ -16,26 +16,34 @@ export const TRIAGE_STATES = ["confirmed", "false_positive", "wont_fix"] as cons
 export type TriageState = (typeof TRIAGE_STATES)[number];
 const MAX_COMMENT = 500;
 
-type Finding = { fingerprint: string | null; status: string; suppressed: boolean };
+type Finding = { fingerprint: string | null; status: string; suppressed: boolean; dismissReason?: string | null };
+
+/** B2: a replay that couldn't reach the element decided nothing about the bug. */
+export const NOT_REACHED = "not reproduced: couldn't reach";
+const notReached = (bug: Finding) => bug.status === "dismissed" && (bug.dismissReason ?? "").startsWith(NOT_REACHED);
 
 /** What a run reports: not dismissed by verification, not suppressed by triage. */
 export function reportedBugs<T extends Finding>(bugs: T[]): T[] {
   return bugs.filter((bug) => bug.status !== "dismissed" && !bug.suppressed);
 }
 
-export type Comparison<T> = { new: T[]; stillPresent: T[]; fixed: T[] };
+/** `unchecked`: findings of the previous run that this run's replay couldn't reach: not fixed. */
+export type Comparison<T> = { new: T[]; stillPresent: T[]; fixed: T[]; unchecked: T[] };
 
 /** `previous`: the bugs of the target's previous finished run, or null if there is none. */
 export function compareRuns<T extends Finding>(previous: T[] | null, current: T[]): Comparison<T> {
   const now = reportedBugs(current);
-  if (previous === null) return { new: now, stillPresent: [], fixed: [] };
+  if (previous === null) return { new: now, stillPresent: [], fixed: [], unchecked: [] };
   const before = reportedBugs(previous);
   const beforeKeys = new Set(before.map((b) => b.fingerprint).filter(Boolean));
   const nowKeys = new Set(now.map((b) => b.fingerprint).filter(Boolean));
+  const uncheckedKeys = new Set(current.filter(notReached).map((b) => b.fingerprint).filter(Boolean));
+  const gone = before.filter((b) => b.fingerprint && !nowKeys.has(b.fingerprint));
   return {
     new: now.filter((b) => !b.fingerprint || !beforeKeys.has(b.fingerprint)),
     stillPresent: now.filter((b) => b.fingerprint && beforeKeys.has(b.fingerprint)),
-    fixed: before.filter((b) => b.fingerprint && !nowKeys.has(b.fingerprint)),
+    fixed: gone.filter((b) => !uncheckedKeys.has(b.fingerprint)),
+    unchecked: gone.filter((b) => uncheckedKeys.has(b.fingerprint)),
   };
 }
 
@@ -125,6 +133,8 @@ export type RunHistory = {
   /** bug id → whether the previous run of the target reported it too */
   change: Record<string, "new" | "still_present">;
   fixed: { title: string; severity: string; pageUrl: string }[];
+  /** B2: reported last time, and this run's replay couldn't reach them: not counted as fixed. */
+  unchecked: { title: string; severity: string; pageUrl: string }[];
   triage: Record<string, TriageView>;
   suppressed: number;
 };
@@ -145,6 +155,7 @@ export async function runHistory(
     ]),
     // A run still in progress hasn't had the chance to find everything: nothing is "fixed" yet.
     fixed: run.status === "done" ? comparison.fixed.map((b) => ({ title: b.title, severity: b.severity, pageUrl: b.pageUrl })) : [],
+    unchecked: comparison.unchecked.map((b) => ({ title: b.title, severity: b.severity, pageUrl: b.pageUrl })),
     triage: await triageFor(workspaceId, originOf(run.targetUrl), fingerprints),
     suppressed: run.bugs.filter((b) => b.suppressed).length,
     seen: await seenSince(workspaceId, run.targetUrl, fingerprints),
