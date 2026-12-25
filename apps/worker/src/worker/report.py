@@ -43,6 +43,11 @@ class ApiCall(BaseModel):
     content_type: str | None = None
     problems: list[dict] = Field(default_factory=list)  # {"kind", "detail"[, "count"]}
     excerpt: str | None = None  # a JSON body's scalar fields, short and redacted (for the model)
+    # A3 (D146): bytes on the wire, a short hash of the body (same answer?), and the JSON
+    # answer's internal-looking field names ("rates[].internal_margin"), never their values
+    transfer_bytes: int | None = None
+    body_hash: str | None = None
+    internal_fields: list[str] = Field(default_factory=list)
 
 
 class A11yViolation(BaseModel):
@@ -153,6 +158,29 @@ class DeadClick(BaseModel):
         return False
 
 
+class PolledEndpoint(BaseModel):
+    """A3 (D146): a GET the start page repeated on a timer while nobody touched it."""
+
+    endpoint: str  # "GET /api/rates" (query names only)
+    url: str  # the first one seen
+    count: int  # how many times in the watch
+    interval_s: float  # the median gap between two
+    body_bytes: int  # the median size on the wire
+    watched_s: int  # how long the page was watched
+
+    @property
+    def bytes_per_hour(self) -> int:
+        return int(self.body_bytes * 3600 / self.interval_s) if self.interval_s else 0
+
+
+class DuplicateRequest(BaseModel):
+    """A3 (D146): a GET one page visit made several times with the same answer."""
+
+    endpoint: str
+    url: str
+    count: int
+
+
 class StaticProbe(BaseModel):
     """A7 (D145): how the start page's HTML is cached and how missing files next to its own
     scripts and stylesheets are answered."""
@@ -182,6 +210,8 @@ class PageResult(BaseModel):
     # B1: elements outlined at the visit, "a11y:<rule>" or "layout:<check>" → storage reference
     evidence_shots: dict[str, str] = Field(default_factory=dict)
     static_probe: StaticProbe | None = None  # A7: the start page only
+    polling: list[PolledEndpoint] = Field(default_factory=list)  # A3: the start page only
+    duplicate_requests: list[DuplicateRequest] = Field(default_factory=list)  # A3: crawl visits
     console_errors: list[ConsoleError] = Field(default_factory=list)
     console_warnings: list[ConsoleError] = Field(default_factory=list)  # each text once
     failed_requests: list[FailedRequest] = Field(default_factory=list)
