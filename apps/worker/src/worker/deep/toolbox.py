@@ -42,6 +42,7 @@ from worker.dead_clicks import (
     scroll_like_a_visitor,
 )
 from worker.evidence import COVER_PAD_PX, ORANGE, Box, box_of, evidence_shot
+from worker.focus import focus_reason, parse_focus
 from worker.keyboard_probe import opened_by, probe, snapshot
 from worker.layout import check_layout
 from worker.meta import check_meta
@@ -156,6 +157,7 @@ class ToolboxConfig:
     screenshot_max_width: int = 1280
     screenshot_quality: int = 75
     scrub: Callable[[str], str] = lambda text: text  # removes the test account's secrets
+    focus: str | None = None  # B3 (D151): the owner's focus; its prohibitions refuse final sends
 
 
 @dataclass
@@ -597,7 +599,14 @@ class Toolbox:
             return OFF_SITE.format(host=urlsplit(info.href).hostname)
         return deny_reason(
             info, is_demo_target=self.config.is_demo_target, signed_in=self.config.signed_in
-        )
+        ) or focus_reason(info, self._focus)
+
+    @property
+    def _focus(self):
+        """The owner's focus, parsed once (B3, D151)."""
+        if not hasattr(self, "_parsed_focus"):
+            self._parsed_focus = parse_focus(self.config.focus)
+        return self._parsed_focus
 
     def _off_site(self, url: str) -> bool:
         is_web = urlsplit(url).scheme.lower() in ("http", "https")

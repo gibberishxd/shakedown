@@ -312,6 +312,7 @@ def _run_agent(
                 screenshot_max_width=settings.deep_screenshot_max_width,
                 screenshot_quality=settings.deep_screenshot_quality,
                 scrub=login.scrub if login else (lambda text: text),
+                focus=run.focus,  # B3 (D151): its prohibitions refuse only the final send
             ),
         )
         toolbox.start()
@@ -360,6 +361,7 @@ def make_driver(session: Session, run: Run, settings: Settings, model: str) -> T
             workdir=run_workdir(str(run.id)),
             api_key=api_key,
             resume_session=(run.coverage or {}).get("session_id"),
+            focus=run.focus,  # B3 (D151)
         )
     )
 
