@@ -121,9 +121,9 @@ merged in PRs #48–#51.
 
 **After benchmark v4 (2026-12-10 to 12-15, PRs #56–#67 merged):** verification fixed (D132–D135):
 deep mode on the shop 78% AI-only / 85% / 100% precision in two runs, nothing found lost at
-verification; deliberate behaviour (B4) listed apart, B6 counted. **Next:** the verification
-judge believes a report over the replay; bug 12 never found; logout (bug 11) unreachable under
-the saved sign-in (the owner's call). Rule-b matches stay hand-checked (OPEN_QUESTIONS 15).
+verification; deliberate behaviour (B4) listed apart, B6 counted. The verification
+judge sees the replayed steps since D136 (#64). **Open:** bug 12 never found; logout (bug 11)
+unreachable under the saved sign-in (the owner's call). Rule-b matches stay hand-checked (OPEN_QUESTIONS 15).
 A1, A2 and A5 (sideways shifts, dead clicks, read-only mode; D137–D142) merged in #65–#67.
 
 **Missed bug classes (2026-12-15 to 12-25, PRs #68–#77, merged 2026-12-30):** the click
@@ -132,3 +132,8 @@ D146), content vs UI (A4, D147), localisation (A6, D148), inputs that ignore typ
 interaction hazards (A9, D150), the focus (B3, D151); the shop has 22 planted bugs. **Next:**
 benchmark v5 (`docs/RUN_PLAN_11.md`), which waits for the owner's yes; the open calls are
 listed at the end of that plan.
+
+**Project review (2026-12-30):** every document checked against the code and updated. Two defects
+found and not fixed yet, both waiting for the owner's go-ahead (`docs/PROGRESS.md`, "Where things
+stand"): a passive scan can press a button that covers a link (`dead_clicks.py: _click_once`), and
+`docker-compose.prod.yml` doesn't pass the sign-in and API-key settings to the containers.

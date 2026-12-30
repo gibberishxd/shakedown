@@ -1,4 +1,7 @@
-# Why the agent misses bugs (run 3, H6)
+# Why the agent misses bugs (the loop, runs 3–8)
+
+> A dated record: each section describes the agent as it was in that run. Deep mode's misses are in
+> `docs/BENCHMARKS.md` and `docs/DEEP_REVIEW_RUN10.md`; the real-world ones in `docs/REAL_WORLD.md`.
 
 For every planted bug that needs judgement ("AI-only": the deterministic checks can't find
 it), this explains from the step logs why each model found or missed it. The causes fall into

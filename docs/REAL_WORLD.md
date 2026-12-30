@@ -430,15 +430,17 @@ in `docs/DEEP_REVIEW_RUN10.md`, section 4).
 
 ## Honest limits
 
-- **Small:** 18 runs over 6 bugs in 2 apps; 0 of 18 means "probably under ~18%", not "zero".
+- **Small:** 6 bugs in 2 apps. The loop has 18 Haiku runs; **deep mode has one run per bug**, so
+  "5 of 6" (44–97%) shows what it can recognise, not how often it does.
 - **Stronger models, smaller samples:** Sonnet 12 runs (2 per bug), Opus 1 run (IT-1 only).
   Sonnet and Opus ran through the API, Haiku through claude-cli: same prompt and tools, different
   transport (the CLI may set its own defaults); the API agent call uses effort `medium`.
 - **The start page helps:** each run starts on the feature's page (D102); from the home page it
   would be harder.
 - **The automatic "reached" rule over-counts** (12 vs 6 by hand); use the hand-checked column.
-- **Strict scoring:** a report of the right root cause with a different symptom (IT-1's NaN)
-  counts as not found.
+- **Two ways of scoring:** the tables up to "Deep mode" are strict (a report of the right root cause
+  with a different symptom, IT-1's NaN, counts as not found). Since run 10 it counts when one fix
+  clearly solves both (rule b); the re-score section and everything after it use that.
 - **react-admin's random data** breaks our replay, so verified reports there are few.
 - **Not checked against the trackers:** whether the other reports are real, known bugs.
 - **Judge noise:** gemma4:12b matched `ABC → NaN` for Sonnet and Opus but not for Haiku; the

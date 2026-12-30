@@ -3,6 +3,11 @@
 A study guide, one section per component: what it does, how it works, why it's built this way,
 weak spots, and three interview questions with good answers.
 
+**How to read it:** the first part (up to "Benchmark") describes the core as it is today, last
+checked against the code on 2026-12-30. The sections named after a run ("Run 2: …" and later)
+explain what that run added and how things stood then; where a later run changed something, the
+later section wins.
+
 ---
 
 ## Report models (`apps/worker/src/worker/report.py`)
@@ -17,8 +22,8 @@ reads it back and *validates* it: wrong types or unknown enum values raise `Vali
 **Why:** the worker and the web app are different languages. One typed definition, validated
 at the boundary, stops them from silently disagreeing about the data.
 
-**Weak spots:** the TypeScript copy in the web app has to be kept in sync (M2 adds a drift
-test). No migration logic yet for future schema versions.
+**Weak spots:** the TypeScript copy in the web app is written by hand; a drift test compares it
+with the exported schema, so forgetting it fails CI. No migration logic yet for future schema versions.
 
 **Interview Q&A**
 1. *Why Pydantic instead of plain dicts?* Dicts accept anything; a typo in a key or a string
@@ -39,13 +44,13 @@ keeps the crawl on the target site.
 
 **How:** `urlsplit` breaks a URL into parts. Normalization drops the `#fragment`, lowercases
 scheme and host, drops default ports (80/443), turns an empty path into `/`. Origin = (scheme,
-host, port), with the default port filled in; only http(s) qualifies.
+host, port), with the default port filled in; only http(s) qualifies. Query parameters are sorted
+(`?b=1&a=2` is `?a=2&b=1`). `is_same_site` also accepts the https version of an http target.
 
 **Why:** the crawler's visited set compares strings. Without normalization, `/cart` and
 `/cart#top` look like two pages and loops become possible.
 
-**Weak spots:** query parameter order isn't normalized yet (the brief asks for sorting: M3).
-`/` and `/index.html` still count as different pages. Path case is kept on purpose.
+**Weak spots:** `/` and `/index.html` still count as different pages. Path case is kept on purpose.
 
 **Interview Q&A**
 1. *Why drop the fragment?* The browser never sends it to the server; it's the same document.
@@ -59,9 +64,9 @@ host, port), with the default port filled in; only http(s) qualifies.
 ## Crawler (`apps/worker/src/worker/crawler.py`)
 
 **What:** visits every same-origin page reachable from the start URL, each exactly once, up to
-`max_pages`.
+`max_pages` (30) and `max_depth` (5 links from the start).
 
-**How:** breadth-first search. A queue of `(url, found_on)` pairs, a `seen` set of normalized
+**How:** breadth-first search. A queue of `(url, found_on, depth)`, a `seen` set of normalized
 URLs (added when *queued*, not when visited), and a page budget. The page-visiting function is
 passed in as a parameter.
 
@@ -69,7 +74,7 @@ passed in as a parameter.
 most reachable pages. Passing `visit` in (dependency injection) lets the loop logic be tested
 in milliseconds with a fake site, without a browser.
 
-**Weak spots:** no `max_depth` yet (M3). Visits pages one at a time (no parallelism).
+**Weak spots:** visits pages one at a time (no parallelism).
 `found_on` keeps only the first page that linked to a URL.
 
 **Interview Q&A**
@@ -111,23 +116,25 @@ apps that render after a timer. `a[href]` misses navigation done by buttons or J
 ## Demo shop (`apps/demo`)
 
 **What:** the benchmark target. A small React shop (product list, product page, cart,
-checkout, login, profile, returns) with 12 planted bugs listed in `bugs.json`, plus a
+checkout, login, profile, orders, shipping, returns, stores) with 22 planted bugs listed in
+`bugs.json` (9 need judgement, 13 are for the free checks; bug 13 sits behind the login), plus a
 prompt-injection review on the Linen Notebook page. Two builds from one codebase: buggy on
 5173, clean on 5174.
 
 **How:** `src/bugs.ts` exports `bug(n)`, true except in Vite's `clean` mode. Each bug is a
 one-line branch, e.g. `cartTotal(cart, { ignoreQuantity: bug(5) })`. A tiny Vite plugin
 returns real HTTP errors (500 for `/api/profile`, 404 for `/return-policy`).
-`verify/bugs.e2e.ts` proves each bug: 13 tests × 2 projects, each expecting the bug on
-`buggy` only. Run `npm run verify-bugs`.
+`verify/bugs.e2e.ts` proves each bug on both builds: present on `buggy`, absent on `clean`. Run `npm run verify-bugs`.
 
 **Why:** a benchmark needs ground truth. The buggy build measures recall (how many planted bugs
 the agent finds); the clean build measures false alarms (anything reported there is wrong).
 Using one codebase means the only difference between the two is the bugs.
 
-**Weak spots:** 12 bugs is a small sample, so one found or missed bug moves recall by 8
-points. The bugs are known to whoever writes the agent prompt, so there's a risk of tuning to
-them; held-out bugs would be a fairer test. The cart lives in memory, so a full page load
+**Weak spots:** nine judgement bugs is a small sample, so one found or missed bug moves AI-only
+recall by 11 points. Bugs 14–22 were each planted together with the check that finds them, so they
+prove the checks work, not that the product finds unknown bugs. The bugs are known to whoever
+writes the agent prompt; the holdout app and the real-world benchmark are the fairer tests, though
+the holdout has the same author. The cart lives in memory, so a full page load
 empties it.
 
 **Interview Q&A**
@@ -144,8 +151,7 @@ empties it.
 
 ## Database schema (`apps/web/prisma/schema.prisma`) and its Python mirror (`apps/worker/src/worker/db/models.py`)
 
-**What:** six tables (workspaces, users, runs, steps, bugs, benchmark_results, audit_log) and
-five enums. Prisma owns the schema and migrations; the worker describes the same tables with
+**What:** 25 tables and seven enums (`docs/DATABASE.md` explains each one). Prisma owns the schema and migrations; the worker describes the same tables with
 SQLAlchemy.
 
 **How:** `prisma migrate dev` turns schema changes into SQL migration files. The Python models
@@ -176,18 +182,21 @@ the choice for billing).
 **What:** the web app inserts a `runs` row with status `queued`; the worker claims it, does the
 work, and sets `done`, `failed` or `stopped`.
 
-**How:** `SELECT ... WHERE status='queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`,
-then set `running` and commit. `transition()` only allows queued→running/stopped and
-running→done/failed/stopped. `process_next` wraps the work in try/except, so any exception
+**How:** the database function `claim_next_run` does `SELECT ... WHERE status='queued' ORDER BY
+created_at LIMIT 1 FOR UPDATE SKIP LOCKED`, sets `running` and starts the lease in one statement.
+`transition()` only allows legal moves: queued→running/stopped, running→done/failed/stopped, and for
+deep runs running→paused and paused→queued/stopped. `process_next` wraps the work in try/except, so any exception
 becomes `failed` with the error text. `uv run worker` polls every second; `--once` does one run.
 
 **Why:** Postgres is already there, and a row-lock queue is enough for this scale: no Redis, no
 extra service to deploy. `SKIP LOCKED` lets many workers poll at once without blocking each
 other or taking the same run.
 
-**Weak spots:** if a worker dies mid-run, the run stays `running` forever (fix: a heartbeat
-column plus a sweeper that re-queues or fails stale runs). Polling adds up to 1 s of latency
-(fix: Postgres `LISTEN/NOTIFY`).
+**Crashed workers:** a running run is leased. Its worker renews `heartbeat_at` every 15 s, and any
+live worker fails a run whose lease is older than 60 s ("Run 3: the queue under load, and leases").
+
+**Weak spots:** a crashed run is failed, not retried, on purpose: it may already have clicked things.
+Polling adds up to 1 s of latency (fix: Postgres `LISTEN/NOTIFY`).
 
 **Interview Q&A**
 1. *What does `SKIP LOCKED` do?* Rows locked by another transaction are skipped instead of
@@ -203,8 +212,10 @@ column plus a sweeper that re-queues or fails stale runs). Polling adds up to 1 
 ## LLM clients (`apps/worker/src/worker/llm/`)
 
 **What:** one interface, `LLMClient` (`decide` = pick one tool, `review_screenshot`,
-`complete`), with three implementations: `ClaudeClient` (Anthropic SDK), `OllamaClient` (local
-HTTP), `FakeClient` (scripted, for tests). `make_client(settings)` picks by `LLM_PROVIDER`.
+`complete`), with five implementations: `ClaudeClient` (Anthropic SDK), `OllamaClient` (local
+HTTP), `OpenAICompatClient` (any OpenAI-style endpoint), `ClaudeCliClient` (the owner's Claude login,
+local testing only) and `FakeClient` (scripted, for tests). `make_client(settings)` picks by
+`LLM_PROVIDER`. Deep mode doesn't use this interface: it drives Claude through the Agent SDK.
 Every call returns a `Usage` with tokens and cost.
 
 **How:** tools are described once as `ToolSpec` (name, description, JSON Schema) and converted
@@ -218,8 +229,8 @@ local model on equal terms. FakeClient makes the agent loop testable for free an
 deterministically.
 
 **Weak spots:** prices are hard-coded and need updating by hand. The Ollama client uses one
-model for both "agent" and "cheap" calls. The Claude client hasn't been run against the live
-API yet (no key tonight); its unit tests use a stand-in SDK object.
+model for both "agent" and "cheap" calls. The Claude client has run against the live API since run 8
+($0.016 a Haiku run); its unit tests use a stand-in SDK object.
 
 **Interview Q&A**
 1. *Why an interface instead of calling the SDK directly?* The agent shouldn't care which model
@@ -237,8 +248,9 @@ API yet (no key tonight); its unit tests use a stand-in SDK object.
 
 **What:** for every page: console errors and uncaught exceptions, failed requests and HTTP
 4xx/5xx (page, fetch/XHR, assets), broken links (including SPA "not found" pages), axe-core
-WCAG A/AA violations, slow loads (> 3 s), and a full-page screenshot. `findings.py` turns them
-into bug reports.
+WCAG A/AA and best-practice violations, slow loads (> 3 s), and a full-page screenshot.
+`findings.py` turns them into bug reports. Later runs added layout and metadata checks, passive API
+checks and the detectors for missed bug classes (their sections are below).
 
 **How:** Playwright events (`console`, `pageerror`, `requestfailed`, `response`) fill lists
 while the page loads. axe-core (vendored, pinned 4.14.0) is injected with `page.evaluate`, which
@@ -259,8 +271,10 @@ soft-404 heuristic (an h1 saying "not found") can miss custom wording.
 1. *Why drop Chrome's "Failed to load resource" console errors?* They're Chrome's echo of a
    failed request that's already captured with better detail (URL, method, status). Keeping both
    would report the same bug twice.
-2. *Why only WCAG A/AA axe rules?* They're testable requirements. Best-practice rules are
-   opinions; counting them would make the false-alarm rate depend on taste.
+2. *Why both WCAG A/AA and best-practice axe rules?* A/AA rules are testable requirements. The
+   best-practice ones (landmarks, skip links, one main heading) were left out at first as advice
+   (D14) and added later (D105) because a manual tester reports them; each is still one finding per
+   rule, not one per page.
 3. *How does it find broken links in a single-page app?* A real server 404 is caught by status
    code. An SPA returns 200 for every path, so a page whose main heading says "not found" counts too.
 
@@ -276,15 +290,19 @@ text).
 (`ipaddress.is_global`) and not a metadata endpoint, returning the IP to use. `GuardProxy` is
 an HTTP/CONNECT proxy the browser must use; it calls `vet` per request and connects to the
 returned IP. In dev mode only our demo shop ports on localhost are exempt. `check_mode` refuses
-type/select/submit and non-link clicks in passive mode. `redact` masks API keys, bearer tokens
+type/select/submit and non-link clicks in passive mode. Read-only mode (D139) refuses every
+request that sends data, in the browser itself. `redact` masks API keys, bearer tokens
 and `password=`-style values; a logging filter applies it to every log line.
 
 **Why:** the worker's browser runs inside our infrastructure, so a user-supplied URL must never
 reach internal services (SSRF). Enforcing in code, not in the prompt, means a confused or
 manipulated model can't get around it.
 
-**Weak spots:** the proxy forwards plain HTTP one request per connection (simple but slower).
-The off-origin rule is checked on the requested URL, not after redirects. In production I'd run
+**Weak spots:** **a known gap, found 2026-12-30 and not fixed yet:** `check_mode` guards the clicks
+the agents ask for, but the crawl's dead-click check (`dead_clicks.py: _click_once`, D138) presses
+the mouse at a link's position without asking it. If a button lies on top of the link, the button
+is pressed, in passive mode too and whatever the deny list says; read-only mode still stops the
+request. The proxy forwards plain HTTP one request per connection (simple but slower). In production I'd run
 a hardened egress proxy (e.g. Stripe's smokescreen) and firewall the worker's network as a second
 layer.
 
@@ -308,8 +326,8 @@ summary to Postgres. `uv run worker scan URL` does the same without a database a
 `reports/<time>/report.json`.
 
 **How:** each visited page is saved as a `visit` step immediately (live progress) and the Stop
-flag is checked after each page. Screenshots go through a `Storage` interface (local disk now)
-keyed by `<run id>/page-001.png`. Model findings are `candidate` bugs; the review stops when the
+flag is checked after each page. Screenshots go through a `Storage` interface (local disk, or an
+S3-compatible bucket in production) keyed by `<run id>/page-001.png`. Model findings are `candidate` bugs; the review stops when the
 run's cost budget is used up.
 
 **Weak spots:** the screenshot review sends full-page screenshots (not downscaled yet); it
@@ -320,8 +338,8 @@ reviews the first N pages rather than choosing the most interesting ones.
    page makes progress visible within a second and keeps partial results if the run crashes.
 2. *Why separate "confirmed" and "candidate" bugs?* Deterministic findings have hard evidence.
    Model findings can be wrong; they wait for replay verification.
-3. *What does the storage interface buy you?* Moving screenshots to S3 or R2 later is one new
-   class; nothing that reads or writes screenshots changes.
+3. *What did the storage interface buy you?* Moving screenshots to S3 (run 4) was one new class,
+   `S3Storage`; nothing that reads or writes screenshots changed.
 
 ---
 
@@ -336,10 +354,11 @@ the worker checks it against the safety rules → runs it → logs it. Ends on `
   `[id] role "name" value/state`, adds new console/network events, the last 12 steps, bugs
   already reported, and the page text inside `<page_content>` (untrusted). A screenshot is
   attached only on a page's first visit, after the URL changes, or when the model asks.
-- `tools.py`: click, type, select, navigate, go_back, scroll, take_screenshot, report_bug,
-  finish. Every tool has a `reasoning` argument (shown in the timeline).
-- `policy.py`: the deny list (pay, purchase, delete, unsubscribe, change password/email, send,
-  transfer; buy outside the demo), card numbers only on the demo shop, and `Budget`.
+- `tools.py`: click, double_click, type, select, navigate, go_back, reload, scroll, set_viewport,
+  take_screenshot, note, report_bug, dismiss, finish. Every tool has a `reasoning` argument (shown in the timeline).
+- `policy.py`: the deny list (`DENY_RULES`, by category: payment, commitment, subscription,
+  destructive, account, outbound; the README's safety table lists them), card numbers only on the
+  demo shop, and `Budget`.
 - `loop.py`: `AgentRun` ties it together; callbacks save steps and bugs to the database live.
 - `prompt.py`: a fixed system prompt (cacheable) with the testing approach, reporting rules,
   severity rubric and the untrusted-content rule.
@@ -376,10 +395,12 @@ duplicates. Deterministic findings are confirmed without replay.
 
 **How:** each agent step stores the role and name of the element it acted on. Replay opens the
 start URL in a new context (no cookies, no state) and repeats the steps with
-`get_by_role(role, name)` (falling back to exact text). The final screenshot and page text go to
-the model with the bug's title, expected and actual: it must answer
-`{"reproduced": true|false, "reason": ...}`, and anything unclear counts as false. If a step
-can't be repeated, the bug is dismissed without a model call. Dedup sends a numbered list of
+`get_by_role(role, name)` (falling back to exact text). It compares the page just before and just
+after the action under test (text, values, totals, requests, dialogs), so claims like "nothing
+happens" are settled by measurement. Otherwise the model gets the comparison and a screenshot with
+the bug's title, expected and actual, and must answer `{"reproduced": true|false, "reason": ...}`; anything unclear
+counts as false. If a step can't be repeated, the bug is dismissed without a model call, and the
+reason says the replay couldn't get there. Dedup sends a numbered list of
 the surviving bugs to CHEAP_MODEL; each duplicate is dismissed with "duplicate of: …" and
 linked by `duplicate_of_id`, always keeping the deterministic report when one is involved.
 
@@ -387,10 +408,10 @@ linked by `duplicate_of_id`, always keeping the deterministic report when one is
 re-creation of the steps filters many of them out, and a strict "unclear = no" rule trades a
 little recall for much better precision, which is what a team acting on the report needs.
 
-**Weak spots:** replay depends on role/name being stable; dynamic names ("Cart (2)") break it.
-In-memory state reached via a full-page navigate can't be reproduced. The verifier is the same
-model family as the reporter, so they can share blind spots. Bugs that need timing (double
-clicks) are replayed as single clicks.
+**Weak spots:** replay depends on role/name being stable. In-memory state reached via a full-page
+navigate can't be reproduced, and an app that makes new random data on every load (react-admin's
+demo) breaks replay. The verifier is the same model family as the reporter, so they can share blind
+spots. Runs 2, 3 and 5 and the fixes after benchmark v4 changed this part most: see their sections.
 
 **Interview Q&A**
 1. *Why replay in a fresh context instead of re-asking the model about the original screenshot?*
@@ -408,8 +429,10 @@ clicks) are replayed as single clicks.
 
 **What:** Next.js 16 (App Router) + Tailwind 4 + shadcn/ui. Pages: landing (`/`), dashboard
 with the run form and recent runs (`/dashboard`), run history (`/runs`), live run + report
-(`/runs/[id]`). API routes: create/list runs, run detail (polled), stop, JSON download,
-screenshots (`/api/files/...`).
+(`/runs/[id]`), targets with their specs and journeys (`/targets`), the benchmark (`/benchmark`),
+settings with usage and audit log (`/settings`), shared reports (`/share/[token]`), invitations and
+sign-in. API routes: the ones the pages use (runs, stop, resume, report, screenshots, settings) and
+the public API (`/api/v1`).
 
 **How:**
 - `lib/runs.ts` is the only place that reads/writes runs; every function takes a
@@ -448,8 +471,8 @@ streams the loading state before `notFound()` runs).
 
 ## B2B foundations (`apps/web/lib/auth*.ts`, `workspace.ts`, `limits.ts`, `domains.ts`, `share.ts`, `settings-data.ts`)
 
-**What:** sign-in (GitHub, email magic link, dev demo user), a personal workspace per user,
-workspace-scoped data, domain verification for interactive mode, a monthly run quota with a
+**What:** sign-in (GitHub, email magic link, dev demo user), a workspace per user that others can
+be invited to, workspace-scoped data, domain verification for interactive mode, a monthly run quota with a
 usage page, an audit log, revocable read-only share links, and limits for signed-out visitors.
 
 **How:**
@@ -468,9 +491,9 @@ usage page, an audit log, revocable read-only share links, and limits for signed
 **Why:** these are what make it a product a team can use safely: their data stays theirs,
 interactive testing only happens on sites they own, and usage is bounded and visible.
 
-**Weak spots:** one workspace per user (no invitations or roles yet). The visitor rate limit
-trusts `X-Forwarded-For` (fine behind a known proxy, spoofable without one). The quota counts
-runs, not cost. No email is actually sent without SMTP settings.
+**Weak spots:** a user belongs to one workspace at a time. Invitation links are copied by hand. The
+visitor rate limit reads `X-Forwarded-For` only with `TRUST_PROXY=true`; without it, visitors behind
+one proxy share a limit. The quota counts runs, not cost. No email is actually sent without SMTP settings.
 
 **Interview Q&A**
 1. *How do you guarantee tenant isolation?* Every data function takes the workspace id from
@@ -504,9 +527,10 @@ score auditable: the first real benchmark said 0% recall, and the saved decision
 seconds that the model had answered `"match": "2"` (a string) while its reason said "matches
 bug 2". A test now pins that.
 
-**Weak spots:** 12 bugs is a small sample (one bug moves recall by 8 points). The matcher is a
-model too, so it can be wrong; the decision log is the safeguard. The bugs are known to whoever
-tunes the prompt, so there's a risk of overfitting; held-out bugs would be fairer. Cost of the
+**Weak spots:** nine judgement bugs is a small sample (one bug moves AI-only recall by 11 points),
+which is why every score carries a 95% interval. The matcher is a model too, so it can be wrong; the
+decision log and hand checks are the safeguard. The bugs are known to whoever tunes the prompt; the
+holdout app and the real-world bugs guard against overfitting. Cost of the
 matching calls isn't included in cost per run.
 
 **Interview Q&A**
@@ -516,9 +540,10 @@ matching calls isn't included in cost per run.
 2. *Why use a model to match reports to known bugs?* Reports are free text ("total wrong for 2
    mugs" vs "cart total ignores quantity"); exact matching would undercount. The page narrows
    the candidates, and every judgement is stored so a human can audit it.
-3. *What did the benchmark tell you?* With a local 8B model, recall 33% with 100% precision:
-   all from the deterministic checks. The agent explores flows but rarely judges what it
-   sees, which is exactly the question a Claude run answers next.
+3. *What did the benchmark tell you?* First, that a local 8B model explores but doesn't judge: 33%
+   recall, all from the deterministic checks. Then that a stronger model in the same loop barely
+   helps, and that a different harness does: deep mode reached 78% of the shop's judgement bugs
+   where the loop stays at 33–40%.
 
 ---
 
@@ -787,8 +812,8 @@ recorded with their ARIA role, "spinbutton".
 **Why:** each one cost a real bug or a step in a measured run. The scores alone (0% for Gemma)
 said nothing about why; the step log did.
 
-**Weak spots:** the Sonnet run shows replay is still the bottleneck: it lost two correct reports
-for a reason not yet pinned down (Needs me #0 in PROGRESS).
+**Weak spots:** the Sonnet run showed replay was still the bottleneck: it lost two correct reports.
+Run 3 found why (the next section, D53).
 
 **Interview Q&A**
 1. *Your agent's score went down after you improved the prompt. What did you do?* Read the run's
@@ -1085,10 +1110,11 @@ per workspace enforced by a partial unique index.
 **How RLS works here:** the web app wraps each query in a transaction that sets
 `app.workspace_id` and switches to the role `app_tenant`; policies on every tenant table compare
 `workspace_id` with that setting (children through their parent). An unset setting matches
-nothing. The worker uses the owner role and isn't filtered.
+nothing. In run 4 the worker used the owner role and wasn't filtered; since run 5 it connects as
+`ata_worker` and works inside the claimed run's workspace.
 
-**Weak spots:** not every web query goes through `tenantDb` yet; the app's DB user must not be a
-superuser in production for the second wall to mean anything; a removed member's runs stay in the
+**Weak spots:** (run 5 moved every web query to the tenant client and gave each app its own
+non-superuser role.) A removed member's runs stay in the
 workspace (as they should) but their name stays on them.
 
 **Interview Q&A**
@@ -1630,8 +1656,9 @@ own key). A measuring snippet can still change the page (told, not prevented). A
 starts the browser fresh and must rebuild state (a cart, a sign-in); the errors logged before
 the pause are saved as findings at the pause (checked in run 10). The keyboard probe's
 results are evidence but not replayed steps. The SDK's transport protocol is internal, so the
-fake CLI in the tests can break on an SDK upgrade (the version is pinned). Not measured yet: the
-evaluation runs need the owner's go-ahead.
+fake CLI in the tests can break on an SDK upgrade (the version is pinned). Measured since: 78% of
+the shop's judgement bugs, 4 of 4 on the holdout, 5 of 6 real bugs, on very few runs
+(`docs/BENCHMARKS.md`, `docs/REAL_WORLD.md`).
 
 **Interview Q&A**
 1. *Why enforce the process in code instead of the prompt?* Prompts are advice; models skip

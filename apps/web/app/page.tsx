@@ -100,7 +100,7 @@ export default async function LandingPage() {
         <div className="grid gap-2">
           <h2 className="text-2xl font-semibold tracking-tight">Measured, not promised</h2>
           <p className="max-w-2xl text-muted-foreground">
-            The agent is benchmarked against a demo shop with 13 planted bugs and a clean copy with
+            The agent is benchmarked against a demo shop with planted bugs and a clean copy with
             none, a holdout app it is never tuned on, and real bugs that users reported in
             open-source apps. These are the latest demo-shop numbers.
           </p>
@@ -110,7 +110,12 @@ export default async function LandingPage() {
             <Metric label="Recall" value={`${Math.round(benchmark.recall * 100)}%`} hint="planted bugs found" />
             <Metric label="Precision" value={`${Math.round(benchmark.precision * 100)}%`} hint="reports that match a planted bug" />
             <Metric label="False alarms" value={benchmark.falseAlarms.toFixed(1)} hint="per run on the clean shop" />
-            <Metric label="Cost per run" value={formatCost(benchmark.avgCostUsd)} hint={`${benchmark.provider} · ${benchmark.model}`} />
+            {benchmark.avgCostUsd === 0 && benchmark.avgEstimatedCostUsd ? (
+              // Run on the owner's Claude login: nothing was charged, but a customer would pay this.
+              <Metric label="Est. cost per run" value={formatCost(benchmark.avgEstimatedCostUsd)} hint={`${benchmark.model} at list price`} />
+            ) : (
+              <Metric label="Cost per run" value={formatCost(benchmark.avgCostUsd)} hint={`${benchmark.provider} · ${benchmark.model}`} />
+            )}
           </div>
         ) : (
           <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
