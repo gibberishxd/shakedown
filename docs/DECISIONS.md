@@ -2458,3 +2458,37 @@ the owner's, the choice made:
   isAdmin flag): hence low and a question.
 - **Alternatives:** watch every page (40 s each); flag any repeated GET (status polls are
   normal); scan values for prices (needs the page's meaning, the agent's job).
+
+## D147. Content vs UI consistency: charter techniques, and links whose label doesn't match their target (A4) (2026-12-25)
+- **Context:** the real-world comparison: EUR advertised but not selectable, a footer link whose
+  label didn't match its target; ground truth G9 (an office search says "No offices found" while
+  the map keeps every marker). Each is a mismatch between what the page says and what it does:
+  mostly judgement, so mostly the agent's job.
+- **Decision, the agent (deep mode's checklist, `deep/checklist.py`):** techniques, not rules.
+  "Links and navigation": compare each label with where it leads; two labels to one page, or a
+  page's name that leads home, are bugs. "What the page promises": compare claims in the text
+  with the options the controls offer (currencies, countries, payment or delivery methods,
+  languages); after a search or filter, the list, its counter and any map or chart of the same
+  items must agree. The loop's charter (`agent/prompt.py`) is unchanged: only A8 is approved in
+  the loop; the owner decides whether these go there too.
+- **Decision, deterministic (`findings._link_targets`, low, content):** each visit records the
+  visible links of its header, navigation and footer (label, target without fragment, whether it
+  is the site's logo: a logo/brand class or id, or an image inside) and its main heading. A
+  finding when, in one area, a link named after a page leads to the home page (not "Home",
+  "Start" or the like, not the logo, and not a label that names the home page: its words within
+  the home page's title or main heading, as the shop's "Shop" does), or two or more different
+  labels lead to the same page and at least one of them doesn't name it. One finding per problem
+  across pages (a site-wide footer is one).
+- **Planted bug 20 (benchmark v5, shop only, `deterministic`):** a "Shipping information" link in
+  every page's footer; the buggy build points it at "/", the clean build at a new /shipping page
+  (in both builds). `verify-bugs`: 83 passed.
+- **Measured ($0, no model):** shop 5173: "'Shipping information' in the footer leads to the home
+  page (10 pages)", 14 findings; 5174: 12 pages, 1 finding as before. Holdout clean build (5176):
+  no A4 finding.
+- **Proposed holdout variant (not applied):** a footer "Cancellation policy" link that leads to
+  the room list.
+- **Weak spots:** a label in another language than the target page's heading never matches it
+  (a bilingual menu could be flagged); a single-page app whose menus are buttons, not links, isn't
+  checked; synonyms ("Contact" for a "Support" page) read as different pages.
+- **Alternatives:** follow each link and compare its label with the target page's text by model
+  (the agent does that); flag every duplicate target (logo plus Home is normal).

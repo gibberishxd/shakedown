@@ -267,3 +267,10 @@ test("bug 19: the public rates answer has internal pricing fields", async ({ req
   const rates = await (await request.get("/api/rates")).json();
   expectBug("internal_margin" in rates.rates[0] && "commission_override" in rates.rates[0]);
 });
+
+test("bug 20: the footer's 'Shipping information' leads to the home page", async ({ page }) => {
+  await page.goto("/cart");
+  await page.locator("footer").getByRole("link", { name: "Shipping information" }).click();
+  await page.waitForTimeout(300);
+  expectBug(new URL(page.url()).pathname === "/");
+});

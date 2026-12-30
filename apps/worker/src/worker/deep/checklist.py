@@ -33,7 +33,9 @@ AREAS = (
         "Links and navigation",
         "Every link, menu and button that navigates goes where it says; back and forward work; "
         "direct links to inner pages load; unknown pages show a proper not-found page; the "
-        "current page is marked in menus.",
+        "current page is marked in menus. Compare each label with where it leads: two different "
+        "labels that lead to the same page, or a label naming a page that leads to the home "
+        "page, are bugs.",
     ),
     Area(
         "layout",
@@ -75,7 +77,10 @@ AREAS = (
         "What the page promises",
         "What the app's own text promises exists and works: features, links, numbers, counts, "
         "totals, dates, policies and help text. A total must add up; a count must match the "
-        "list; a promised option must be there.",
+        "list; a promised option must be there. Compare claims in the page text with the options "
+        "the controls offer (currencies, countries, payment or delivery methods, languages): "
+        "advertised but not selectable is a bug. After a search or a filter, the list, its "
+        "counter and any map or chart showing the same items must agree.",
     ),
 )
 

@@ -83,7 +83,9 @@ export function Layout({ children }: { children: ReactNode }) {
         {/* Bug 3: the footer links to a page that doesn't exist (the server returns 404). A plain
             link, so the server's own 404 answers. The clean build uses the router (v3, C3): a
             full page load would empty the cart, which lives in memory. */}
-        {bug(3) ? <a href="/return-policy">Returns policy</a> : <Link to="/returns">Returns policy</Link>}
+        {bug(3) ? <a href="/return-policy">Returns policy</a> : <Link to="/returns">Returns policy</Link>}{" "}
+        {/* Bug 20 (v5, A4): the footer's "Shipping information" leads to the home page. */}
+        <Link to={bug(20) ? "/" : "/shipping"}>Shipping information</Link>
         <UpdatesNote />
         <UpdatesStatus />
         <RatesNote />

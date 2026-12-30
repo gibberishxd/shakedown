@@ -858,6 +858,18 @@
             "default": null,
             "title": "Found On"
           },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Heading"
+          },
           "layout": {
             "anyOf": [
               {
@@ -903,6 +915,14 @@
             ],
             "default": null,
             "title": "Mobile Screenshot"
+          },
+          "nav_links": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Nav Links",
+            "type": "array"
           },
           "polling": {
             "items": {

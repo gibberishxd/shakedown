@@ -2018,3 +2018,26 @@ question for internal fields, because a key name can't tell intent.
    calls run, so the idle tab keeps recording while the matrix clicks in other tabs.
 3. *Why only signed-out runs for internal fields?* A signed-in user's own data, even "admin"
    flags, is meant for them; the question is what any visitor receives.
+
+## Missed bug classes: content vs UI consistency (`browser.py: NAV_LINKS_JS, _read_links`, `findings.py: _link_targets, _names_target`, `deep/checklist.py`, D147)
+
+**What.** Pages that say one thing and do another: a menu label that leads elsewhere, an option
+the text promises but the control doesn't offer, a list and a map that disagree after a search.
+The first is checked for free; the others are techniques in deep mode's checklist.
+
+**How.** `NAV_LINKS_JS` returns each visible link in the header, navigation and footer with its
+label, target and whether it's the logo, plus the page's main heading. `_link_targets` compares,
+per area: a non-home label pointing at "/" that doesn't name the home page (`_names_target`: the
+label's words fall within the target's title or heading), and several labels for one target.
+
+**Why a rule and a technique.** A label leading home is mechanical to see; whether "EUR" in a
+paragraph should be in a dropdown needs reading the page, which the agent does.
+
+**Weak spots.** Bilingual menus, synonyms, menus made of buttons.
+
+**Interview Q&A**
+1. *Why is the logo exempt?* Logo plus "Home" to "/" is the most common pattern on the web.
+2. *Why compare with the target's heading?* It's what the page calls itself; a link that uses the
+   same words names it.
+3. *Why only header, navigation and footer?* That's where labels act as signposts; links in body
+   text often point home on purpose ("back to the shop").
