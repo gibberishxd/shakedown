@@ -2539,3 +2539,29 @@ the owner's, the choice made:
   that a selector is the same element in both languages.
 - **Alternatives:** detect language from the text itself (a language-identification library; a
   dependency for a few strings); ask a model to read both pages (the agent's job, not a $0 check).
+
+## D149. Inputs that ignore typing: the agents are told (A8) (2026-12-25)
+- **Context:** ground truth G8 (the amount field ignores typing until both assets are chosen,
+  with no hint) and real-world blind spot IT-2 (a fill that timed out on a visible input came
+  back as a plain error; the agent moved on). Playwright's `fill` either succeeds quietly while
+  the page resets the value, or times out on a read-only field; neither told the agent "the
+  field didn't take what you typed".
+- **Decision (the owner approved this agent-loop change, and only this one):** after typing,
+  the loop and deep mode read the field's value back (`typed_value.field_value`: the value, or
+  the text of a contenteditable). When it is the same as before typing and not what was typed,
+  the tool result adds "this input did not accept typing (value still '')". When `fill` fails
+  because the field can't be edited (read-only, disabled), the error says "this input did not
+  accept typing: it is read-only or disabled (value still '1.00')". A value the page reformatted
+  ("555 123 4" for "5551234") counts as accepted. What it means is the agent's call: a hint
+  missing, a field that should be enabled, or intended.
+- **Tests ($0):** fixture `typing.html`: an amount that empties itself until an asset is chosen,
+  a read-only rate, a working note, a phone field that reformats. The loop and deep mode report
+  the amount and the rate, not the note or the phone; after choosing an asset the amount works.
+- **Measurement (MISS_ANALYSIS process, pending):** the benchmark's planted bugs have no field
+  that ignores typing, so this is a regression check: the holdout mustn't drop and clean false
+  alarms mustn't rise. $0 plan: the loop with gemma4:12b (agent and judge, ollama), shop 2 runs
+  and holdout 2 runs plus their clean builds, at the A6 commit and at this one, 1200 s each
+  (about 4 hours of machine time). A claude-cli measurement only with the owner's yes.
+- **Weak spots:** a field that accepts typing and silently drops it later (on blur) isn't caught;
+  a field whose value is a formatted copy of the same text it already had reads as "not
+  accepted".

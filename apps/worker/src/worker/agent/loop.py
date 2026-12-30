@@ -44,6 +44,7 @@ from worker.safety.network import NetworkGuard
 from worker.safety.read_only import read_only_events, refused_lines
 from worker.safety.secrets import redact
 from worker.specs import RetrievedChunk, cited_spec, requirements_block
+from worker.typed_value import field_value, refused, refused_by_error
 from worker.urls import is_same_site
 
 ACTION_TIMEOUT_MS = 5000
@@ -404,6 +405,8 @@ class AgentRun:
         before_scroll = self._scroll_position()
         control = self._before_click(action, element)
         before_visible = self._visible() if action in CLICK_ACTIONS else None
+        # A8 (D149): the field's value before typing, to say when typing didn't take
+        before_value = field_value(self.page.locator(element.locator)) if action == "type" else None
         try:
             if action == "click":
                 self._watched_click(element)
@@ -441,10 +444,15 @@ class AgentRun:
             elif action == "finish":
                 return "finished", False
         except PlaywrightError as error:
+            if action == "type" and (note := refused_by_error(error, before_value)):
+                return f"error: {note}", False  # A8: a field that can't be edited
             return f"error: {_first_line(error)}", False
         wait_until_quiet(self.page, SETTLE_MS)
+        typing_note = None
         if action == "type":
             self._record_shifts()
+            after_value = field_value(self.page.locator(element.locator))
+            typing_note = refused(before_value, after_value, str(args.get("text", "")))
         if self.page.url != before:
             self._want_screenshot = True
             return f"ok, now on {self.page.url}", True
@@ -463,6 +471,10 @@ class AgentRun:
                 return f"ok; {shown}", True
             return "ok, but nothing on the page changed", False
         changed = after_text != before_text or self._scroll_position() != before_scroll
+        if typing_note:  # A8: the agent decides what a field that ignored typing means
+            return (
+                f"ok; {typing_note}" + (f"; new on the page: {new_lines}" if new_lines else "")
+            ), changed
         return (f"ok; new on the page: {new_lines}" if new_lines else "ok"), changed
 
     def _watched_click(self, element: Element) -> None:
