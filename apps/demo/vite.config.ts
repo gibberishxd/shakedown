@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Connect, type Plugin } from "vite";
 import { profileOrders } from "./src/orderData";
@@ -19,10 +21,41 @@ export default defineConfig(({ mode }) => {
 });
 
 
+// Benchmark v5 (A7, D145): a hashed script both builds load, as a production build's bundle is.
+const STATIC_BUNDLE = "/static/js/main.3f9a1c2b.js";
+const ASSET = /\.(?:js|mjs|css|map|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|json)$/i;
+
 /** A tiny fake backend inside the dev server, so the shop has real HTTP responses to test. */
 function demoApi(clean: boolean): Plugin {
+  const root = process.cwd();
+  const onDisk = (path: string) =>
+    [root, join(root, "public"), join(root, "dist")].some((dir) => existsSync(join(dir, decodeURIComponent(path))));
   const handler: Connect.NextHandleFunction = (req, res, next) => {
     const path = (req.url ?? "").split("?")[0];
+
+    if (path === STATIC_BUNDLE) {
+      res.setHeader("Content-Type", "text/javascript");
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.end('window.shopBuild = "3f9a1c2b";\n');
+      return;
+    }
+
+    if (clean && ASSET.test(path) && !path.startsWith("/@") && !onDisk(path)) {
+      // A missing file is a 404, never the app's HTML (bug 16's fix).
+      res.statusCode = 404;
+      res.setHeader("Content-Type", "text/plain");
+      res.end("Not found");
+      return;
+    }
+
+    if (!clean && !ASSET.test(path) && !path.startsWith("/@") && !path.startsWith("/api/")) {
+      // Bug 16: the HTML pages go out without Cache-Control, so browsers may keep an old copy
+      // whose hashed scripts a deploy removed; and a missing /static/ file gets the app's HTML
+      // (the dev server's fallback) instead of a 404, so that old page loads blank.
+      const setHeader = res.setHeader.bind(res);
+      res.setHeader = (name: string, value: number | string | readonly string[]) =>
+        name.toLowerCase() === "cache-control" ? res : setHeader(name, value);
+    }
 
     if (path === "/api/profile") {
       res.setHeader("Content-Type", "application/json");

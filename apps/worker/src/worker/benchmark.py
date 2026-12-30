@@ -45,7 +45,8 @@ BUGS_JSON = REPO_ROOT / "apps" / "demo" / "bugs.json"
 #       (docs/DEEP_REVIEW_RUN10.md): the shop's N1 and L1 (checkout errors), and the holdout's
 #       H1-H6. The holdout changes for the first time, so neither app compares directly with v3.
 #   v5 (D137 on): new planted bugs in the shop only, one per new detector (bug 14: a buy box
-#       that shifts sideways on a phone; bug 15: Log in dead once the page is scrolled). The
+#       that shifts sideways on a phone; bug 15: Log in dead once the page is scrolled; bug 16:
+#       missing static files answered with the HTML page, the HTML not cache-controlled). The
 #       holdout is unchanged until the owner says so. Bug 8 stays "agent" (D142, reverting
 #       D141): an agent must reach it before the click watch (D140) can judge it, so AI-only
 #       recall stays over 9 shop bugs.

@@ -873,6 +873,17 @@
             "title": "Soft 404",
             "type": "boolean"
           },
+          "static_probe": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StaticProbe"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "status": {
             "anyOf": [
               {
@@ -1006,6 +1017,52 @@
           "page_level"
         ],
         "title": "ScrollShift",
+        "type": "object"
+      },
+      "StaticProbe": {
+        "description": "A7 (D145): how the start page's HTML is cached and how missing files next to its own\nscripts and stylesheets are answered.",
+        "properties": {
+          "cache_control": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cache Control"
+          },
+          "hashed_bundle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hashed Bundle"
+          },
+          "page_url": {
+            "title": "Page Url",
+            "type": "string"
+          },
+          "probes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Probes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "page_url"
+        ],
+        "title": "StaticProbe",
         "type": "object"
       }
     },

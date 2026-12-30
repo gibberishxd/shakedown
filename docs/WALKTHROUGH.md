@@ -1961,3 +1961,32 @@ start at the top of each page as before.
    banner's "Accept"), and clicking it would test a different action.
 3. *Why does "couldn't reach" matter for the run comparison?* "Fixed since the previous run" is
    a claim to the team; a replay that never got to the element can't support it.
+
+## Missed bug classes: stale deploys (`static_probe.py: probe_static, html_may_outlive_a_deploy, is_hashed`, `findings.py: _stale_deploys`, D145)
+
+**What.** After a deploy, a browser that kept the old HTML asks for scripts that no longer
+exist. If the server's single-page-app fallback answers that request with the HTML page (200),
+the browser tries to run HTML as JavaScript and the page stays blank. The probe asks for a file
+that can't exist next to the start page's own scripts and reads how the HTML is cached.
+
+**How.** One fresh page: `ASSETS_JS` lists same-origin `<script src>` and stylesheet URLs;
+`folders` keeps up to three distinct folders; `FETCH_JS` requests `shakedown-missing-<random>`
+in each with `fetch(..., {cache: 'no-store'})` from inside the page (so the run's network guard
+and read-only mode apply) and reads status and Content-Type. `HTML_CACHE_JS` re-fetches the
+page itself for its Cache-Control. `_stale_deploys` turns a 200 `text/html` answer into a
+finding; high when `html_may_outlive_a_deploy` and a hashed bundle is loaded.
+
+**Why from inside the page.** A request from Python would skip the guard; a fetch from the
+page is a same-origin GET the guard already understands.
+
+**Weak spots.** One page's folders; servers that answer 200 with something other than HTML; a
+dev server's fallback is reported too (the holdout's clean build: the owner decides whether a
+hashed bundle must be in the folder).
+
+**Interview Q&A**
+1. *Why does a missing file returning 200 break a page?* The browser asked for JavaScript and got
+   HTML; the parser fails on `<`, the app never starts.
+2. *Why does HTML caching matter?* Hashed bundles are safe to cache forever only if the HTML that
+   names them is always fresh; a cached HTML page points at files the next deploy deletes.
+3. *Why read Cache-Control with a second fetch?* A revisit is often a 304 Not Modified, which
+   doesn't repeat Cache-Control; a `no-store` fetch gets the full 200 headers.
