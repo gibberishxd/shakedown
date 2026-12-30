@@ -274,3 +274,31 @@ test("bug 20: the footer's 'Shipping information' leads to the home page", async
   await page.waitForTimeout(300);
   expectBug(new URL(page.url()).pathname === "/");
 });
+
+test("bug 21: the store map takes the mouse wheel and the page stops scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.goto("/stores");
+  const map = page.locator("#store-map");
+  await map.scrollIntoViewIfNeeded();
+  const box = await map.boundingBox();
+  if (!box) throw new Error("no map");
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(400);
+  expectBug((await page.evaluate(() => window.scrollY)) === before);
+});
+
+test("bug 22: on a phone the floating Help button covers 'Back to top' at the end of the page", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await page.locator(".footer-note", { hasText: "exchange rates" }).waitFor(); // the footer's full height
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(300);
+  const covered = await page.getByRole("link", { name: "Back to top" }).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit && hit !== el && !el.contains(hit);
+  });
+  expectBug(covered);
+});

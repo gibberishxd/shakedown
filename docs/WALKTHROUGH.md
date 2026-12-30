@@ -2087,3 +2087,28 @@ widgets with no `value`).
    currency may be correct; the agent judges the page.
 3. *Why is this an agent-loop change?* It changes what the model reads after each typing step,
    which can change what it does next; that is measured on the benchmarks before it stays.
+
+## Missed bug classes: interaction hazards (`hazards.py: probe_scroll_traps, probe_covered_controls`, `findings.py: _scroll_traps, _covered_controls`, D150)
+
+**What.** Two things a visitor's hand runs into. A map that grabs the mouse wheel, so scrolling
+the page stops while the pointer is over it. A floating button that sits on a link at every
+scroll position on a phone, so the link can't be tapped.
+
+**How.** For traps: put each map, canvas or frame in the middle of the screen, move the mouse
+there, turn the wheel, and see whether `scrollY` (or the element's own scroll) moved. For covers:
+scroll through the page at phone width; at each position, for each control fully on screen, ask
+`elementFromPoint` at its centre and check whether that element sits in a fixed or sticky layer.
+Only a control that's never clear is reported.
+
+**Why "never clear".** Sticky headers cover links all the time while scrolling; a visitor scrolls
+a little and taps. A control covered at every position is the one nobody can reach.
+
+**Weak spots.** Maps not named as such; states like an open menu; `scrollTo` instead of the wheel.
+
+**Interview Q&A**
+1. *Why turn the wheel instead of checking for a wheel listener?* A listener can be passive or
+   call preventDefault only sometimes; what matters is whether the page moved.
+2. *Why only phone width for covered controls?* Floating chat buttons and cookie bars are sized
+   for phones, where they take a large share of the screen.
+3. *How is a picture made of the problem?* The page is scrolled back to the last covered position
+   and the screen is pictured with the control and the cover outlined.

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hazards</title>
+  <link rel="icon" href="data:,">
+  <!-- A9. A map that takes the wheel (zooms) and stops the page scrolling; a list of places that
+       scrolls itself (fine); a sticky header (fine); a floating Help button that sits on the
+       right-aligned "Back to top" at the end of the page on a phone. ?fixed: the map zooms only
+       with Ctrl and the page leaves room at its end. -->
+  <style>
+    body { margin: 0; font: 16px sans-serif; }
+    header { position: sticky; top: 0; background: #fff; padding: 12px; }
+    section { min-height: 700px; padding: 12px; }
+    #map { height: 260px; background: #dfe; }
+    #places { height: 200px; overflow: auto; border: 1px solid #ccc; }
+    #places div { height: 600px; }
+    footer { padding: 12px; text-align: right; }
+    .fixed footer { padding-bottom: 96px; }
+    #help { position: fixed; right: 12px; bottom: 12px; width: 56px; height: 56px; }
+  </style>
+</head>
+<body>
+  <header><a href="?page=home">Home</a> <a href="?page=about">About</a></header>
+  <section><a href="?page=a">First link</a><p>Intro</p></section>
+  <section><div id="map" aria-label="Map of our offices"></div></section>
+  <section><div id="places"><div>Places</div></div></section>
+  <footer><a href="#" id="top">Back to top</a></footer>
+  <button type="button" id="help" aria-label="Help">?</button>
+  <script>
+    const fixed = location.search.includes("fixed");
+    if (fixed) document.body.classList.add("fixed");
+    document.getElementById("map").addEventListener("wheel", (e) => {
+      if (fixed && !e.ctrlKey) return;
+      e.preventDefault();
+    }, { passive: false });
+  </script>
+</body>
+</html>

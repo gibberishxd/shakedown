@@ -10,6 +10,7 @@ import { ProductPage } from "./pages/ProductPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ReturnsPage } from "./pages/ReturnsPage";
 import { ShippingPage } from "./pages/ShippingPage";
+import { StoresPage } from "./pages/StoresPage";
 import { StoreProvider } from "./store";
 
 export function App() {
@@ -28,6 +29,7 @@ export function App() {
             <Route path="/orders/:id" element={<OrderPage />} />
             <Route path="/returns" element={<ReturnsPage />} />
             <Route path="/shipping" element={<ShippingPage />} />
+            <Route path="/stores" element={<StoresPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Layout>

@@ -57,6 +57,8 @@ def findings_from_pages(pages: list[PageResult], signed_in: bool = False) -> lis
         + _stale_deploys(pages)
         + _link_targets(pages)
         + _localisation(pages)
+        + _scroll_traps(pages)
+        + _covered_controls(pages)
         + _polling(pages)
         + _duplicate_requests(pages)
         + ([] if signed_in else _internal_fields(pages))
@@ -933,6 +935,97 @@ def _site_names(title: str | None) -> set[str]:
     """The parts of a page title around its separators ("Exchange — Demo Exchange"): the site's
     name is one of them, and a name isn't translated."""
     return {part.strip() for part in re.split(r"\s+[—–|·:-]\s+", title or "") if part.strip()}
+
+
+def _scroll_traps(pages: list[PageResult]) -> list[BugReport]:
+    """A9 (D150): an element over which the mouse wheel doesn't scroll the page (a map that zooms
+    instead). One per element across pages; low (the page scrolls elsewhere)."""
+    groups: dict[str, list[tuple[PageResult, dict]]] = defaultdict(list)
+    for page in pages:
+        for trap in page.scroll_traps:
+            groups[trap["selector"]].append((page, trap))
+    bugs = []
+    for selector, seen in groups.items():
+        page, trap = seen[0]
+        urls = _unique(p.url for p, _ in seen)
+        what = f"the {trap['tag']}" + (
+            f" '{trap['label']}'" if trap.get("label") else f" ({selector})"
+        )
+        bugs.append(
+            _deterministic(
+                title=f"The page doesn't scroll when the mouse wheel is over {what} "
+                f"({_path(page.url)})",
+                severity="low",
+                category="usability",
+                page_url=page.url,
+                expected="Turning the mouse wheel scrolls the page, wherever the pointer is; an "
+                "embedded map zooms only with Ctrl (or a click first).",
+                actual=f"With the pointer over {what}, {trap['wheel_px']} px of wheel scrolled "
+                "neither the page nor the element: it takes the wheel (a map zooming), and a "
+                "visitor scrolling down gets stuck there.",
+                repro_steps=[
+                    f"Open {page.url} in a {trap['viewport_width']} px wide window",
+                    f"Scroll until {what} is under the mouse pointer",
+                    "Keep turning the wheel: the page stops scrolling",
+                ],
+                evidence={
+                    "check": "scroll-trap",
+                    **trap,
+                    "suggested_fix": "Zoom only with Ctrl or after a click on the map (most map "
+                    "libraries call it cooperative gestures or scrollWheelZoom: false).",
+                    "pages": urls,
+                },
+            )
+        )
+    return bugs
+
+
+def _covered_controls(pages: list[PageResult]) -> list[BugReport]:
+    """A9 (D150): a link or button a fixed or sticky element covers at every scroll position at
+    phone width: it can't be tapped. One per control across pages; medium."""
+    groups: dict[tuple[str, str], list[tuple[PageResult, dict]]] = defaultdict(list)
+    for page in pages:
+        for item in page.covered_controls:
+            groups[(item["name"], item["selector"])].append((page, item))
+    bugs = []
+    for (name, selector), seen in groups.items():
+        page, item = seen[0]
+        urls = _unique(p.url for p, _ in seen)
+        where = _path(page.url) if len(urls) == 1 else f"{len(urls)} pages"
+        cover = item["cover"]["name"] or item["cover"]["selector"]
+        width = item["viewport_width"]
+        label = name or selector
+        bugs.append(
+            _deterministic(
+                title=f"The floating '{cover}' covers '{label}' on a phone ({where}, {width} px)",
+                severity="medium",
+                category="layout",
+                page_url=page.url,
+                expected=f"'{label}' can be tapped at some scroll position: nothing fixed on the "
+                "screen sits on it, or the page leaves room to scroll it clear.",
+                actual=f"At every scroll position where '{label}' is on the screen "
+                f"({', '.join(str(y) for y in item['scroll_ys'][:5])} px), a tap at its centre "
+                f"lands on '{cover}', which stays fixed on top of it.",
+                repro_steps=[
+                    f"Open {page.url} in a {width} px wide window",
+                    f"Scroll until '{label}' is on the screen",
+                    f"Tap it: '{cover}' takes the tap",
+                ],
+                evidence={
+                    "check": "covered-control",
+                    "control": label,
+                    "selector": selector,
+                    "cover": item["cover"],
+                    "scroll_ys": item["scroll_ys"],
+                    "viewport_width": width,
+                    "suggested_fix": "Leave room for the floating element (padding at the end of "
+                    "the page equal to its height), or move or hide it where it covers controls.",
+                    "pages": urls,
+                },
+                screenshot=item.get("screenshot"),
+            )
+        )
+    return bugs
 
 
 def _no_slash(url: str) -> str:

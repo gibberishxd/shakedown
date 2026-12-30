@@ -806,6 +806,14 @@
             "title": "Console Warnings",
             "type": "array"
           },
+          "covered_controls": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Covered Controls",
+            "type": "array"
+          },
           "dead_clicks": {
             "items": {
               "$ref": "#/$defs/DeadClick"
@@ -966,6 +974,14 @@
               "$ref": "#/$defs/ScrollShift"
             },
             "title": "Scroll Shifts",
+            "type": "array"
+          },
+          "scroll_traps": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Scroll Traps",
             "type": "array"
           },
           "soft_404": {

@@ -7,6 +7,7 @@ import { useStore } from "./store";
 export function Layout({ children }: { children: ReactNode }) {
   const { cart, session, logout, setSearch } = useStore();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   // v3 (C4): closing the search also clears it, so the list never filters by hidden text.
   const closeSearch = () => {
@@ -78,18 +79,34 @@ export function Layout({ children }: { children: ReactNode }) {
         />
       )}
       <main className="main">{children}</main>
-      <footer className="footer">
+      <footer className={bug(22) ? "footer" : "footer footer--room"}>
         <p>Demo Shop is a practice target for Shakedown. Nothing here is for sale.</p>
         {/* Bug 3: the footer links to a page that doesn't exist (the server returns 404). A plain
             link, so the server's own 404 answers. The clean build uses the router (v3, C3): a
             full page load would empty the cart, which lives in memory. */}
         {bug(3) ? <a href="/return-policy">Returns policy</a> : <Link to="/returns">Returns policy</Link>}{" "}
         {/* Bug 20 (v5, A4): the footer's "Shipping information" leads to the home page. */}
-        <Link to={bug(20) ? "/" : "/shipping"}>Shipping information</Link>
+        <Link to={bug(20) ? "/" : "/shipping"}>Shipping information</Link>{" "}
+        <Link to="/stores">Our store</Link>
         <UpdatesNote />
         <UpdatesStatus />
         <RatesNote />
+        {/* Bug 22 (v5, A9): on a phone the floating Help button sits on this link at the end of
+            the page, and the page can't scroll any further; the clean footer leaves room. */}
+        <p className="footer-end">
+          <a href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo(0, 0); }}>
+            Back to top
+          </a>
+        </p>
       </footer>
+      <button type="button" className="help-button" aria-label="Help" onClick={() => setHelpOpen(!helpOpen)}>
+        ?
+      </button>
+      {helpOpen && (
+        <p className="help-note" role="status">
+          Help is on its way: write to help@example.com.
+        </p>
+      )}
     </>
   );
 }

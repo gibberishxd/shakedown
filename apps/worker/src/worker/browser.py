@@ -91,6 +91,9 @@ class VisitOptions:
     # before/after screenshots of each one found.
     probe_scroll_shift: bool = True
     save_evidence: Callable[[bytes, str], str] | None = None
+    # A9 (D150): wheel over maps and frames (run's width); controls a floating element covers at
+    # every scroll position (phone width).
+    probe_hazards: bool = True
     # og:image and /favicon.ico results (url → problem or None), shared by a scan's pages.
     image_cache: dict = field(default_factory=dict)
     # A5: which failed requests we caused (the run's guard); None = none of them.
@@ -149,15 +152,23 @@ def visit_page(
             result.screenshot = options.save_screenshot(page.screenshot(full_page=True), url)
         if options.save_evidence:
             _picture_elements(page, result, options.save_evidence)  # B1, at the run's own size
+        if options.probe_hazards:
+            from worker.hazards import probe_scroll_traps
+
+            result.scroll_traps = probe_scroll_traps(page)  # A9 (a), with a mouse
         if options.probe_scroll_shift and page.viewport_size["width"] > TABLET["width"]:
             page.set_viewport_size(TABLET)
             wait_until_quiet(page, 1000)
             _probe_shifts(page, result, options)
-        if options.save_mobile_screenshot or options.probe_scroll_shift:
+        if options.save_mobile_screenshot or options.probe_scroll_shift or options.probe_hazards:
             page.set_viewport_size(VIEWPORTS["mobile"])
             wait_until_quiet(page, 1000)
             if options.probe_scroll_shift:
                 _probe_shifts(page, result, options)
+            if options.probe_hazards:
+                from worker.hazards import probe_covered_controls
+
+                result.covered_controls = probe_covered_controls(page, options.save_evidence)
             if options.save_mobile_screenshot:
                 png = page.screenshot(full_page=True)
                 result.mobile_screenshot = options.save_mobile_screenshot(png, url)
