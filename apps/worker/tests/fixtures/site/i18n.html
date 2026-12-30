@@ -32,7 +32,7 @@
     const t = (en, kaText, keep) => (ka && !(keep && !fixed) ? kaText : en);
     document.getElementById("h").textContent = t("Exchange", "გაცვლა");
     document.getElementById("email-label").textContent = t("Email", "ელ-ფოსტა", true);
-    for (const id of ["pick-1", "pick-2"]) document.getElementById(id).textContent = t("Select asset", "აირჩიეთ აქტივი");
+    for (const id of ["pick-1", "pick-2"]) document.getElementById(id).textContent = t("Select asset", "აირჩიეთ აქტივი სიიდან");
     document.getElementById("toast").textContent = ka ? t("Not found", "ვერ მოიძებნა", true) : "";
     if (ka && fixed) {
       document.title = "გაცვლა — Demo Exchange";
