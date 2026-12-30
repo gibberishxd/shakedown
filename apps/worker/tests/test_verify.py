@@ -158,7 +158,7 @@ def test_replay_fails_loudly_when_the_element_is_gone(context, site_url):
         cart_after(context, site_url, element)
 
 
-def test_unreplayable_bug_says_could_not_replay(context, site_url):
+def test_unreplayable_bug_says_it_couldnt_reach_the_element(context, site_url):
     element = {"role": "button", "name": "Remove all", "nth": 0, "count": 1}
     verdict = verify_bug(
         context,
@@ -170,7 +170,10 @@ def test_unreplayable_bug_says_could_not_replay(context, site_url):
         None,
     )
     assert not verdict.reproduced and not verdict.replayed
-    assert verdict.reason.startswith('step 1 (click): no button "Remove all" on the page')
+    assert verdict.reason == (  # B2: never read as "the bug is gone"
+        'not reproduced: couldn\'t reach button "Remove all" '
+        '(step 1 (click): no button "Remove all" on the page)'
+    )
 
 
 def test_replay_resolves_a_relative_navigate(context, site_url):

@@ -35,6 +35,7 @@ from worker.storage import Storage
 from worker.verify import size_or_desktop
 
 MAX_EVENTS_PER_STEP = 20
+MAX_EVIDENCE_KEPT = 80  # B1: action pictures kept in memory for reports filed later
 
 
 class DbRecorder:
@@ -63,6 +64,8 @@ class DbRecorder:
         self.session_id: str | None = (run.coverage or {}).get("session_id")
         self._last_screenshot: str | None = None
         self._screenshots: list[tuple[int, str]] = []  # (run step index, storage key), in order
+        # B1: the latest actions' evidence pictures, in memory until a report needs one
+        self._evidence: dict[int, bytes] = {}
 
     def index(self, step: int) -> int:
         return self.first_step + step - 1
@@ -74,6 +77,10 @@ class DbRecorder:
             screenshot = self.storage.save(f"{self.run.id}/deep-{index:04d}.jpg", action.image)
             self._last_screenshot = screenshot
             self._screenshots.append((index, screenshot))
+        if action.evidence:
+            self._evidence[index] = action.evidence
+            for old in sorted(self._evidence)[:-MAX_EVIDENCE_KEPT]:
+                del self._evidence[old]
         args = {k: v for k, v in action.args.items()}
         self.session.add(
             Step(
@@ -85,6 +92,7 @@ class DbRecorder:
                     "result": action.result,
                     "element": action.element,
                     "viewport": action.viewport,
+                    "scroll_y": action.scroll_y,
                 },
                 url=action.url,
                 screenshot=screenshot,
@@ -117,14 +125,22 @@ class DbRecorder:
         self.session.commit()
 
     def _screenshot_for(self, steps: list[int]) -> str | None:
-        """The latest screenshot at or before the report's own last step: deep mode files its
-        reports in batches, so the run's last screenshot is often of another page by then. A
-        report without steps keeps the last one."""
+        """The latest picture at or before the report's own last step: deep mode files its
+        reports in batches, so the run's last screenshot is often of another page by then. B1:
+        the model's own screenshot, or the picture taken right after an action (its element
+        outlined), whichever is later; the model's when both are of the same step. A report
+        without steps keeps the last screenshot."""
         if not steps:
             return self._last_screenshot
         last = self.index(max(steps))
-        before = [key for index, key in self._screenshots if index <= last]
-        return before[-1] if before else self._last_screenshot
+        before = [(index, key) for index, key in self._screenshots if index <= last]
+        evidence = [index for index in self._evidence if index <= last]
+        if evidence and (not before or max(evidence) > before[-1][0]):
+            index = max(evidence)
+            return self.storage.save(
+                f"{self.run.id}/deep-{index:04d}-evidence.jpg", self._evidence[index]
+            )
+        return before[-1][1] if before else self._last_screenshot
 
     def on_coverage(self, coverage: dict) -> None:
         self.run.coverage = {
@@ -313,7 +329,14 @@ def _run_agent(
         # D140: the agent's clicks that did nothing, clicked again on a fresh load.
         from worker.dead_clicks import recheck_candidates
 
-        recheck_candidates(context, toolbox.pages.values())
+        shots = itertools.count(1)
+        recheck_candidates(
+            context,
+            toolbox.pages.values(),
+            save=lambda png, label: recorder.storage.save(
+                f"{run.id}/deep-{label}-{next(shots)}.png", png
+            ),
+        )
         recorder.session_id = getattr(driver, "session_id", None) or recorder.session_id
         recorder.on_coverage(harness.coverage())
     return harness, toolbox.pages

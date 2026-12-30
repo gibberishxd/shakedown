@@ -541,7 +541,7 @@ def stage_of(bug) -> tuple[str, str | None]:
     reason = bug.dismiss_reason or ""
     if reason.startswith("reviewer:"):
         return "reviewer_said_no", None
-    if reason.startswith("could not replay"):
+    if reason.startswith(("could not replay", "not reproduced: couldn't reach")):
         kind = ((bug.evidence or {}).get("replay_failure") or {}).get("kind", "unknown")
         return "could_not_replay", kind
     return "judge_said_no", None

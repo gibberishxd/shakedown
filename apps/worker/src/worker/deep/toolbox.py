@@ -39,7 +39,9 @@ from worker.dead_clicks import (
     NOTHING_HAPPENED,
     AgentClickWatch,
     keep_candidate,
+    scroll_like_a_visitor,
 )
+from worker.evidence import COVER_PAD_PX, ORANGE, Box, box_of, evidence_shot
 from worker.keyboard_probe import opened_by, probe, snapshot
 from worker.layout import check_layout
 from worker.meta import check_meta
@@ -75,6 +77,8 @@ REPLAYED_TOOLS = frozenset(
         "go_back",
     }
 )
+# B1: actions after which the screen is pictured (the state a report about them needs).
+PICTURED_TOOLS = REPLAYED_TOOLS
 TARGETED_TOOLS = {"click", "type", "select", "press_key", "hover", "keyboard_probe"}
 # Keys that activate the focused control, so the deny list applies to them like to a click.
 ACTIVATING_KEYS = {"enter", "space", " "}
@@ -166,6 +170,11 @@ class Action:
     blocked: bool = False
     block_reason: str | None = None
     image: bytes | None = None  # the screenshot it returned, kept as evidence
+    # B2: how far the page was scrolled when it was called (replay scrolls there first)
+    scroll_y: int | None = None
+    # B1: the screen right after an action, the element acted on outlined (JPEG): a report's
+    # picture when the model took none at that step (deep/run.py)
+    evidence: bytes | None = None
 
     @property
     def replayable(self) -> bool:
@@ -310,7 +319,14 @@ class Toolbox:
 
     def _call(self, name: str, args: dict) -> ToolResult:
         args = dict(args or {})
-        action = Action(tool=name, args=args, url=self.page.url, viewport=self.viewport)
+        action = Action(
+            tool=name,
+            args=args,
+            url=self.page.url,
+            viewport=self.viewport,
+            scroll_y=self._scroll_y(),
+        )
+        self._acted_on: Locator | None = None
         handler = self._handlers.get(name)
         if handler is None:
             action.result = f"error: there is no tool {name!r}"
@@ -319,6 +335,8 @@ class Toolbox:
             result = handler(args, action)
         except ToolError as error:
             action.result = f"error: {error}"
+            if NEVER_REACHED in action.result:
+                action.evidence = self._evidence(covered=True)  # B1: what lies on top, and where
             return ToolResult(self._with_mark(action.result), is_error=True, action=action)
         except PlaywrightError as error:
             covered = intercepted_by(str(error))
@@ -329,14 +347,48 @@ class Toolbox:
                 if covered
                 else f"error: {_first_line(error)}"
             )
+            if covered:
+                action.evidence = self._evidence(covered=True)  # B1
             return ToolResult(self._with_mark(action.result), is_error=True, action=action)
         if action.blocked:
             result.is_error = True
+        elif name in PICTURED_TOOLS:
+            action.evidence = self._evidence()
         result.action = action
         action.result = action.result or _first_line_of(result.text)
         action.image = result.image
         result.text = self._with_mark(result.text)
         return result
+
+    def _scroll_y(self) -> int | None:
+        try:
+            return int(self.page.evaluate("() => scrollY"))
+        except PlaywrightError:
+            return None
+
+    def _evidence(self, covered: bool = False) -> bytes | None:
+        """B1: the screen as the action left it, the element it acted on outlined (and, for a
+        click that never reached it, what lies on top). Drawn on the image, not the page."""
+        boxes = []
+        target = getattr(self, "_acted_on", None)
+        if target is not None:
+            box = box_of(target.first)
+            if box is not None:
+                boxes.append(box)
+                if covered:
+                    try:
+                        hit = target.first.evaluate(HIT_BOX_JS)
+                    except PlaywrightError:
+                        hit = None
+                    if hit:
+                        boxes.append(Box(**hit, color=ORANGE, pad=COVER_PAD_PX))
+        return evidence_shot(
+            self.page,
+            boxes,
+            fmt="JPEG",
+            quality=self.config.screenshot_quality,
+            max_width=self.config.screenshot_max_width,
+        )
 
     def _with_refusals(self, result: ToolResult, refused_before: int) -> ToolResult:
         """A5: tell the agent what read-only mode kept from the site during this call, so a
@@ -488,7 +540,10 @@ class Toolbox:
         pixels = _int(args, "pixels", SCROLL_PX)
         action.args = {"direction": direction, "pixels": pixels}
         distance = -pixels if direction == "up" else pixels
-        return self._act(action, lambda: self.page.evaluate("y => window.scrollBy(0, y)", distance))
+        # B2: with the mouse wheel, as a visitor scrolls (a hide-on-scroll header reacts to it;
+        # scrollBy jumps), and as replay repeats it.
+        start = self._scroll_y() or 0
+        return self._act(action, lambda: scroll_like_a_visitor(self.page, max(start + distance, 0)))
 
     def _set_viewport(self, args: dict, action: Action) -> ToolResult:
         width, height = _int(args, "width"), _int(args, "height")
@@ -575,6 +630,7 @@ class Toolbox:
         else:
             raise ToolError("give a ref from your latest snapshot, or a selector")
         action.element = element.target()
+        self._acted_on = locator  # B1: outlined in the evidence picture
         return locator, element
 
     def _focused(self) -> tuple[Locator | None, Element | None]:
@@ -866,6 +922,14 @@ COVERED_JS = """(el) => {
   const text = (hit.innerText || hit.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
   return `${hit.tagName.toLowerCase()} '${text}'`;
 }""".replace("/*CLICK_POINT*/", CLICK_POINT_JS)
+# B1: the box of what lies on top of an element a click never reached (deep mode's refusal).
+HIT_BOX_JS = """(el) => {
+  const { hit, on } = (/*CLICK_POINT*/)(el);
+  if (on || !hit) return null;
+  const r = hit.getBoundingClientRect();
+  return { x: r.left, y: r.top, width: r.width, height: r.height };
+}""".replace("/*CLICK_POINT*/", CLICK_POINT_JS)
+NEVER_REACHED = "the click never reached it"
 INTERCEPTED = re.compile(
     r"(<[^\n]{1,200}?>[^\n]{0,80}?)(?: from [^\n]{0,200}? subtree)? intercepts pointer events"
 )

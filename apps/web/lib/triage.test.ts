@@ -34,6 +34,14 @@ describe("compareRuns", () => {
     expect(result.fixed).toEqual([]);
   });
 
+  it("never counts a finding as fixed when this run's replay couldn't reach it (B2)", () => {
+    const unreached = { status: "dismissed", dismissReason: 'not reproduced: couldn\'t reach link "Log in" (step 3 (click): …)' };
+    const judged = { status: "dismissed", dismissReason: "replay: the page shows the right total" };
+    const result = compareRuns([bug("a"), bug("b")], [bug("a", unreached), bug("b", judged)]);
+    expect(result.unchecked.map((b) => b.fingerprint)).toEqual(["a"]);
+    expect(result.fixed.map((b) => b.fingerprint)).toEqual(["b"]);
+  });
+
   it("treats everything as new when there is no previous run, and an unfingerprinted bug as new", () => {
     expect(compareRuns(null, [bug("a"), bug(null)]).new).toHaveLength(2);
     expect(compareRuns([bug(null)], [bug(null)]).fixed).toEqual([]);

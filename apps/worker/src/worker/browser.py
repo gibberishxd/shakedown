@@ -19,6 +19,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Request as PlaywrightRequest
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
+from worker.evidence import MAX_SHOTS_PER_PAGE, element_shot
 from worker.layout import check_layout
 from worker.meta import check_meta
 from worker.report import A11yViolation, ApiCall, ConsoleError, FailedRequest, PageResult
@@ -143,6 +144,8 @@ def visit_page(
             _probe_shifts(page, result, options)  # at the run's own size
         if options.save_screenshot:
             result.screenshot = options.save_screenshot(page.screenshot(full_page=True), url)
+        if options.save_evidence:
+            _picture_elements(page, result, options.save_evidence)  # B1, at the run's own size
         if options.probe_scroll_shift and page.viewport_size["width"] > TABLET["width"]:
             page.set_viewport_size(TABLET)
             wait_until_quiet(page, 1000)
@@ -161,6 +164,35 @@ def visit_page(
 
 
 TABLET = {"width": 768, "height": 1024}
+
+
+def evidence_targets(result: PageResult) -> list[tuple[str, str]]:
+    """(key, selector) of the elements to picture for this visit's findings: each failed
+    accessibility rule's first element, each layout problem's first."""
+    targets = [(f"a11y:{v.rule_id}", v.targets[0]) for v in result.a11y_violations if v.targets]
+    layout = result.layout
+    if layout is not None:
+        for check, items in (
+            ("overflow", layout.sticking_out if layout.overflow_px > 0 else []),
+            ("small-targets", layout.small_targets),
+            ("small-text", layout.small_text),
+        ):
+            if items and items[0].get("selector"):
+                targets.append((f"layout:{check}", items[0]["selector"]))
+    return targets[:MAX_SHOTS_PER_PAGE]
+
+
+def _picture_elements(page: Page, result: PageResult, save) -> None:
+    """B1: each finding's element scrolled into view and outlined, then the page back at the
+    top for the next checks."""
+    for key, selector in evidence_targets(result):
+        shot = element_shot(page, selector)
+        if shot:
+            result.evidence_shots[key] = save(shot, key.replace(":", "-"))
+    try:
+        page.evaluate("() => window.scrollTo(0, 0)")
+    except PlaywrightError:
+        pass
 
 
 def _probe_shifts(page: Page, result: PageResult, options: VisitOptions) -> None:

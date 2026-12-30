@@ -40,7 +40,7 @@ def findings_from_pages(pages: list[PageResult], signed_in: bool = False) -> lis
     broken_urls = {bug.evidence["link"] for bug in broken}
     cors = _cors(pages)
     cors_urls = {url for bug in cors for url in bug.evidence["urls"]}
-    return (
+    bugs = (
         _console_errors(pages)
         + _console_warnings(pages)
         + _failed_requests(pages, skip_urls=broken_urls | cors_urls, signed_in=signed_in)
@@ -56,6 +56,37 @@ def findings_from_pages(pages: list[PageResult], signed_in: bool = False) -> lis
         + _dead_controls(pages)
         + _meta(pages)
     )
+    return _with_screenshots(bugs, pages)
+
+
+def _with_screenshots(bugs: list[BugReport], pages: list[PageResult]) -> list[BugReport]:
+    """B1: every finding pictured by the check that found it. A probe's own picture first (a
+    dead click right after the click, a shifted box with its field focused); else the element
+    outlined at the visit (an accessibility rule's first element, a layout problem's first);
+    else the page as that visit saw it. Never a later page view."""
+    by_url = {page.url: page for page in pages}
+    for bug in bugs:
+        page = by_url.get(bug.page_url)
+        if bug.screenshot or page is None:
+            continue
+        key = _evidence_key(bug)
+        bug.screenshot = (page.evidence_shots.get(key) if key else None) or page.screenshot
+    return bugs
+
+
+def _evidence_key(bug: BugReport) -> str | None:
+    """Which of a visit's element pictures shows this finding (browser.EVIDENCE_KEYS)."""
+    check = bug.evidence.get("check")
+    if check in ("overflow", "small-targets", "small-text"):
+        return f"layout:{check}"
+    if bug.evidence.get("a11y"):
+        return f"a11y:{bug.evidence['a11y'][0]['rule_id']}"
+    return None
+
+
+def _first_shot(trials) -> str | None:
+    """The picture of the first click that did nothing (dead_clicks._click_once)."""
+    return next((t.screenshot for t in trials if not t.effects and t.screenshot), None)
 
 
 def _deterministic(**fields) -> BugReport:
@@ -592,6 +623,7 @@ def _dead_clicks(pages: list[PageResult]) -> list[BugReport]:
                         "suggested_fix": fix,
                         "pages": [page.url],
                     },
+                    screenshot=_first_shot(t for t in dead if t.viewport_width == widths[0]),
                 )
             )
     return bugs
@@ -648,6 +680,7 @@ def _dead_controls(pages: list[PageResult]) -> list[BugReport]:
                     "preventDefault with nothing after it).",
                     "pages": urls,
                 },
+                screenshot=_first_shot(t for t in click.trials if t.viewport_width == width),
             )
         )
     return bugs

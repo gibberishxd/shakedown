@@ -127,7 +127,7 @@ def test_a_replay_that_cant_be_repeated_is_unverified_not_dismissed(
     stats, bugs = verify(sessions, settings, run_id, browser, [NO_DUPLICATES])
     status, evidence, _ = bugs["Deep 1"]
     assert status == "unverified"
-    assert "replay" in evidence["verification"]["reason"]
+    assert evidence["verification"]["reason"].startswith("not reproduced: couldn't reach")
     assert stats["unverified"] == 1
 
 

@@ -139,7 +139,7 @@ def test_a_failed_replay_stores_a_specific_reason_on_the_bug(
 
     assert first.status == "confirmed"
     assert second.status == "dismissed"
-    assert second.dismiss_reason.startswith("could not replay: ")
+    assert second.dismiss_reason.startswith("not reproduced: couldn't reach")  # B2 (D144)
     failure = second.evidence["replay_failure"]
     assert failure["kind"] == "element_not_found"
     assert failure["step"] == 1 and failure["action"] == "click"

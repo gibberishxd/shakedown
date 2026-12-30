@@ -34,6 +34,7 @@ from playwright.sync_api import Error as PlaywrightError
 
 from worker.agent.observe import CSS_PATH_JS
 from worker.agent.policy import deny_reason
+from worker.evidence import COVER_PAD_PX, ORANGE, Box, Save, evidence_shot
 from worker.report import ClickTrial, DeadClick, PageResult
 from worker.safety.actions import ElementInfo
 from worker.urls import is_same_site
@@ -183,7 +184,14 @@ POINT_JS = """(el) => {
   const words = hit ? (hit.innerText || hit.textContent || '') : '';
   const text = words.trim().replace(/\\s+/g, ' ').slice(0, 40);
   const disabled = el.matches(':disabled') || !!el.closest('[aria-disabled="true"], [inert]');
+  const hr = hit ? hit.getBoundingClientRect() : null;
+  // B2: is what lies on top a control of its own (a replay never clicks one in its place)?
+  const control = 'a[href], button, input, select, textarea, [role=button], [role=link], '
+    + '[role=menuitem], [role=tab], [onclick]';
   return { x, y, selector: cssPath(el), disabled,
+           box: { x: r.left, y: r.top, width: r.width, height: r.height },
+           hit_box: hr ? { x: hr.left, y: hr.top, width: hr.width, height: hr.height } : null,
+           hit_control: !on && !!hit && !!hit.closest(control),
            hit: hit ? `${hit.tagName.toLowerCase()} '${text}' (${cssPath(hit)})` : '(nothing)',
            on_target: on };
 }""".replace("/*CSS_PATH*/", CSS_PATH_JS).replace("/*CLICK_POINT*/", CLICK_POINT_JS)
@@ -213,10 +221,15 @@ def primary_ctas(page: Page, max_ctas: int = MAX_CTAS, signed_in: bool = False) 
 
 
 def cta_matrix(
-    context: BrowserContext, url: str, viewports: list[dict], signed_in: bool = False
+    context: BrowserContext,
+    url: str,
+    viewports: list[dict],
+    signed_in: bool = False,
+    save: Save | None = None,
 ) -> list[DeadClick]:
     """Click each primary CTA of `url` at the top, middle and near the bottom of the page, at
-    each viewport, in a fresh page each time, and record what happened."""
+    each viewport, in a fresh page each time, and record what happened. `save(image, label)`
+    keeps a picture of each click that did nothing (B1)."""
     results: dict[str, DeadClick] = {}
     for viewport in viewports:
         page = context.new_page()
@@ -235,7 +248,7 @@ def cta_matrix(
         for cta in ctas:
             entry = results.setdefault(cta.selector, cta)
             for position in POSITIONS if scrollable else POSITIONS[:1]:
-                trial = _click_once(context, url, viewport, cta.selector, position)
+                trial = _click_once(context, url, viewport, cta.selector, position, save=save)
                 if trial is not None:
                     entry.trials.append(trial)
     return list(results.values())
@@ -248,10 +261,12 @@ def _click_once(
     selector: str,
     position: str,
     scroll_to: int | None = None,
+    save: Save | None = None,
 ) -> ClickTrial | None:
     """One click in a fresh page, scrolled to `position` (or to `scroll_to` px) with the wheel;
     None when the element isn't on the screen there, even after scrolling back up a little (a
-    header that scrolls away is normal)."""
+    header that scrolls away is normal). A click that did nothing is pictured right after it
+    (B1): this screen size and scroll position, the element outlined, what lies on top too."""
     page = context.new_page()
     try:
         page.set_viewport_size(viewport)
@@ -270,6 +285,10 @@ def _click_once(
         with ClickWatch(page, point["x"], point["y"]) as watch:
             page.mouse.click(point["x"], point["y"])
             watch.wait()
+        screenshot = None
+        if save is not None and not watch.effects:
+            shot = evidence_shot(page, point_boxes(point))
+            screenshot = save(shot, f"dead-click-{position.split(',')[0]}") if shot else None
         return ClickTrial(
             position=position,
             scroll_y=int(point["scroll_y"]),
@@ -278,11 +297,20 @@ def _click_once(
             hit=point["hit"],
             on_target=point["on_target"],
             effects=watch.effects,
+            screenshot=screenshot,
         )
     except PlaywrightError:
         return None
     finally:
         page.close()
+
+
+def point_boxes(point: dict) -> list[Box]:
+    """The element's box (red) and, when the click landed on something else, that (orange)."""
+    boxes = [Box(**point["box"])] if point.get("box") else []
+    if not point.get("on_target") and point.get("hit_box"):
+        boxes.append(Box(**point["hit_box"], color=ORANGE, pad=COVER_PAD_PX))
+    return boxes
 
 
 def _position_y(page: Page, position: str) -> int:
@@ -504,7 +532,9 @@ def keep_candidate(page: PageResult, click: DeadClick) -> None:
         page.dead_clicks.append(click)
 
 
-def recheck_candidates(context: BrowserContext, pages: Iterable[PageResult]) -> int:
+def recheck_candidates(
+    context: BrowserContext, pages: Iterable[PageResult], save: Save | None = None
+) -> int:
     """Click each agent candidate again on a fresh load of its page, at the same size and
     scroll position, with a real mouse click. One still dead is kept (a finding, see
     findings._dead_everywhere); one that works now, or isn't on a fresh page, is dropped.
@@ -522,7 +552,13 @@ def recheck_candidates(context: BrowserContext, pages: Iterable[PageResult]) -> 
             first = click.trials[0]
             size = {"width": first.viewport_width, "height": first.viewport_height or 800}
             trial = _click_once(
-                context, page.url, size, click.selector, "recheck", scroll_to=first.scroll_y
+                context,
+                page.url,
+                size,
+                click.selector,
+                "recheck",
+                scroll_to=first.scroll_y,
+                save=save,
             )
             if trial is not None and trial.on_target and not trial.effects:
                 click.trials.append(trial)
