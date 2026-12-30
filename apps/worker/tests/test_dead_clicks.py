@@ -301,3 +301,66 @@ def test_dead_at_one_width_and_alive_at_another_names_the_dead_width():
 
     click = DeadClick(name="Menu", selector="#m", trials=[trial(1280, ["url"]), trial(390, [])])
     assert click.dead_widths == [390] and not click.state_dependent
+
+
+# --- A2 follow-up: the click point ---------------------------------------------------------------
+
+WRAPPED = "/wrapped-links.html"
+CENTRE_JS = """(el) => {
+  const r = el.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return hit === el || el.contains(hit);
+}"""
+
+
+def test_a_wrapped_links_box_centre_lies_off_the_link(context, site_url):
+    page = context.new_page()
+    page.goto(f"{site_url}{WRAPPED}")
+    for selector in ("#dead", "#story"):
+        assert page.locator(selector).evaluate("(el) => el.getClientRects().length") == 2
+        assert page.locator(selector).evaluate(CENTRE_JS) is False  # the fixture's premise
+
+
+def test_a_wrapped_link_is_clicked_inside_its_first_line_box(context, site_url):
+    from worker.dead_clicks import visible_point
+
+    page = context.new_page()
+    page.goto(f"{site_url}{WRAPPED}")
+    link = page.locator("#dead")
+    point = visible_point(link)
+    assert point["on_target"] and "a 'go now'" in point["hit"]
+    first = link.evaluate("(el) => { const q = el.getClientRects()[0]; return [q.top, q.bottom]; }")
+    assert first[0] <= point["y"] <= first[1]
+
+
+def test_the_matrix_reaches_wrapped_links(context, site_url):
+    from worker.report import PageResult
+
+    url = f"{site_url}{WRAPPED}"
+    results = {r.name: r for r in cta_matrix(context, url, [DESKTOP])}
+    assert all(t.on_target for r in results.values() for t in r.trials)
+    assert results["read on now"].trials[0].effects  # it navigates
+    bugs = _dead_controls([PageResult(url=url, status=200, dead_clicks=list(results.values()))])
+    assert [b.evidence["control"] for b in bugs] == ["go now"]
+
+
+def test_deep_mode_clicks_a_wrapped_link_and_watches_it(context, site_url):
+    from urllib.parse import urlsplit
+
+    from worker.deep.toolbox import Toolbox, ToolboxConfig
+    from worker.safety.network import NetworkGuard
+
+    guard = NetworkGuard(
+        allowed_local={("127.0.0.1", urlsplit(site_url).port)}, target_url=f"{site_url}/"
+    )
+    page = context.new_page()
+    page.set_viewport_size(DESKTOP)
+    box = Toolbox(page, guard, ToolboxConfig(target_url=f"{site_url}{WRAPPED}"))
+    box.start()
+    url = box.page.url
+    result = box.call("click", {"selector": "#dead"})
+    assert not result.is_error and "lies on top" not in result.text
+    assert "Nothing happened within 2 s" in result.text
+    assert [c.name for c in box.pages[url].dead_clicks] == ["go now"]
+    result = box.call("click", {"selector": "#story"})
+    assert not result.is_error and "page=story" in box.page.url

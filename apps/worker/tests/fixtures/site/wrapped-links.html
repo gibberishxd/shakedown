@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wrapped links</title>
+  <link rel="icon" href="data:,">
+  <!-- A2 follow-up. Two links whose text wraps onto a second line, in a monospace paragraph 20
+       characters wide: "go now" starts at the end of line 1 and ends at the start of line 2, so
+       its box spans both lines' full width and the box's centre falls on the bold words around
+       it, not on the link. "Read the story" works; "go now" does nothing (a preventDefault). -->
+  <style>
+    body { margin: 0; padding: 12px; }
+    p { font: 16px/20px monospace; width: 20ch; margin: 0 0 20px; }
+  </style>
+</head>
+<body>
+  <p>aaaaaaaaaaaaaaa <a href="?page=dead" id="dead">go now</a> <strong>bbbbbbbbbbbbbbb</strong></p>
+  <p>aaaaaaaaaaa <a href="?page=story" id="story">read on now</a> <strong>bbbbbbbbbbbbbbb</strong></p>
+  <script>
+    document.getElementById("dead").addEventListener("click", (e) => e.preventDefault());
+  </script>
+</body>
+</html>
