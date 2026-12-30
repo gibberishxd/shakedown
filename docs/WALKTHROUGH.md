@@ -2112,3 +2112,28 @@ a little and taps. A control covered at every position is the one nobody can rea
    for phones, where they take a large share of the screen.
 3. *How is a picture made of the problem?* The page is scrolled back to the last covered position
    and the screen is pictured with the control and the cover outlined.
+
+## Missed bug classes: the focus and the charter (`focus.py: parse_focus, guidance, focus_reason`, `deep/sdk_driver.py: system_prompt`, `deep/toolbox.py: _activation_reason`, `deep/checklist.py`, D151)
+
+**What.** A team's focus text ("never log in", "read-only") read as rules: the forbidden thing is
+the final send, not the screen. Deep mode now gets the focus at all (it didn't), with a
+paragraph on how to read it, and its toolbox refuses only the final control.
+
+**How.** `parse_focus` looks for a negation followed, within five words, by one of seven actions;
+"read-only" forbids all of them. `guidance` is appended to deep mode's system prompt.
+`focus_reason` runs after the deny list on every activation: links pass, a form's submit and
+buttons named for a forbidden action are refused with a reason that says what is still allowed.
+
+**Why enforce as well as instruct.** An instruction alone made the agent avoid whole screens; a
+hard stop at the final button lets it explore freely, because it knows where the line is.
+
+**Weak spots.** English only; oddly named final buttons; the loop doesn't have it yet.
+
+**Interview Q&A**
+1. *Why is a link never refused by the focus?* Opening a screen sends nothing; the forms behind
+   it are where validation bugs live.
+2. *How does read-only interact with this?* Read-only (D139) refuses every send at the network;
+   the focus makes the agent not even press the final button, and tells it why a form might
+   seem dead.
+3. *Why a regex parser instead of a model?* It's $0, deterministic and testable; the phrases
+   teams use for this are few.

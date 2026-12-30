@@ -2604,3 +2604,42 @@ the owner's, the choice made:
   for a visitor.
 - **Alternatives:** wheel over every element (slow, and lists that scroll are normal); flag any
   overlap between a fixed element and a control at one scroll position (every sticky header).
+
+## D151. The owner's focus: a forbidden action is the final send, not the screen (B3) (2026-12-25)
+- **Context:** the real-world comparison: the focus said "never log in", and the agent avoided
+  every form, so it never saw the validation, limits and messages a visitor meets before
+  sending. And deep mode on `main` never received the run's focus at all (the private run
+  needed a temporary patch to pass it).
+- **Decision (`worker/focus.py`):**
+  1. `parse_focus` finds what a focus forbids: a clause with a negation (never, don't, do not,
+     no, without, avoid, must not) before an action, up to five words apart: logging in,
+     creating an account, submitting forms, sending messages, paying or ordering, exchanges and
+     transfers, uploading files. "Read-only", "live site", "real money" or "production site"
+     forbid every one of them.
+  2. `guidance` gives deep mode's system prompt the owner's words and how to read them: what is
+     forbidden is the final send (the button that logs in, creates, pays, sends, confirms or
+     submits), never visiting the screen; still open those screens, read them, fill their fields
+     with test data and check everything shown before anything is sent (validation while typing
+     or on leaving a field, limits, disabled buttons, error and help texts); never press the
+     final button for the forbidden list.
+  3. `focus_reason` enforces it in deep mode's toolbox, after the deny list: a link is never
+     refused (opening the screen); a form's submit is when forms are forbidden; a button is when
+     its name says it does a forbidden action ("Log in", "Create account", "Pay", "Send",
+     "Start exchange"). The refusal tells the agent it can still open, fill and check.
+  4. Deep mode's checklist gets the techniques the owner listed: search for values that don't
+     exist; deep links to records that don't exist; very large and very small amounts (limits,
+     messages); fee and rate transparency (does what's shown explain the result?); switch
+     language on every screen; repeat key screens and flows at phone width.
+  The loop is unchanged: its task line still passes the focus as written, and its charter
+  (`agent/prompt.py`) doesn't have the new techniques; only A8 is approved in the loop. The
+  owner decides whether the loop gets the same guidance.
+- **Tests ($0):** "never log in", "don't create an account", "read-only" and five more parsed;
+  the guidance says to open and check without sending; in deep mode with "Never log in." a field
+  of the sign-in form takes typing and its submit button is refused. Measuring what the agent
+  does differently needs model runs (claude-cli: the owner's yes first).
+- **Weak spots:** an English-only parser; a prohibition phrased without a negation ("guests
+  only") isn't read; a final button named oddly ("Go", "Continue") isn't refused by name, only
+  as a form's submit when forms are forbidden; read-only mode (D139) stays the network-level
+  guarantee.
+- **Alternatives:** let a model read the focus into rules (a call per run and its own errors);
+  block whole screens (what the agent did by itself, and the cause of the miss).

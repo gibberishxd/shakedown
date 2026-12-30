@@ -334,7 +334,8 @@ work closes those gaps one class at a time, each with unit tests, a planted bug 
 | A6 Localisation (D148) | PR open (stacked on A4); planted bug waits for the owner | Pages seen in English and another language, paired by URL: untranslated text, English title or description, text cut off only in the translation (medium), English toasts. Fixture EN/KA: all four found, quiet when translated. Shop and holdout: one language, nothing to pair, no finding. A second shop language proposed in D148 (bugs 21, 22), not built |
 | A8 Inputs that ignore typing (D149) | PR open (stacked on A6); measurement pending | After typing, the loop and deep mode read the value back: "this input did not accept typing (value still '')", or read-only/disabled. Fixture tests ($0). Regression measurement planned at $0 with gemma4:12b (D149); claude-cli only with the owner's yes |
 | A9 Interaction hazards (D150) | PR open (stacked on A8) | Scroll traps (wheel over maps, canvases, frames) and controls a fixed or sticky element covers at every scroll position on a phone (pictured). Planted bugs 21 and 22 found on 5173 (bug 22 on 9 pages); 5174 quiet; holdout clean build: no A9 finding. Fixed on the way: A4 read a same-page "#top" link as a menu link |
-| B3, C | todo | |
+| B3 The focus and the charter (D151) | PR open (stacked on A9) | `parse_focus`: a forbidden action is its final send; deep mode gets the focus (it didn't) with guidance, its toolbox refuses only the final control, its checklist gets the six techniques. Tests ($0). The loop unchanged (owner's call) |
+| C Benchmark v5 plan | todo | |
 | Benchmark v5 (deep mode, owner's login) | todo | plan to the owner first |
 
 **Handoff for the next session (2026-12-14).** The owner's full brief is the message of 2026-12-12

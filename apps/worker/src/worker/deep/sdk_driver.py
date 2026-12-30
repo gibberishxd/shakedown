@@ -90,6 +90,16 @@ class SdkConfig:
     workdir: Path  # outside the repo; the CLI's working folder (and where it keeps the session)
     api_key: str | None = None
     resume_session: str | None = None
+    focus: str | None = None  # B3 (D151): the owner's focus text for this run
+
+
+def system_prompt(focus: str | None) -> str:
+    """The deep agent's instructions; with a focus, the owner's words and how to read a
+    prohibition in them (B3, D151: the final send is forbidden, not the screen)."""
+    from worker.focus import guidance, parse_focus
+
+    block = guidance(parse_focus(focus))
+    return SYSTEM_PROMPT + TOOL_NAMING + (f"\n\n{block}" if block else "")
 
 
 def check_auth(settings: Settings, auth: str, api_key: str | None) -> None:
@@ -139,7 +149,7 @@ def options_for(config: SdkConfig, server: Any) -> ClaudeAgentOptions:
     return ClaudeAgentOptions(
         model=config.model,
         effort=config.effort,
-        system_prompt=SYSTEM_PROMPT + TOOL_NAMING,
+        system_prompt=system_prompt(config.focus),
         tools=[],
         mcp_servers={SERVER: server},
         strict_mcp_config=True,
