@@ -213,5 +213,5 @@ Benchmark scores go here too, once Phase 2 exists.
 - The localisation test failed only on Linux CI: the Georgian button text overflowed its box
   by 11 px with macOS fonts and not at all with Linux's narrower fallback. A longer, realistic
   translation overflows by 62 px; the detector was right, the fixture was too tight.
-- CLAUDE.md, the README status and PROGRESS now list #68–#77 as open and benchmark v5 as next.
+- #68–#77 merged into `main` in order, then the Dependabot bumps #54 and #55; benchmark v5 is next.
 - Learned: a layout fixture needs a margin that survives a different font, not just this Mac's.

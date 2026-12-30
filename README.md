@@ -12,7 +12,7 @@ an OpenAI-compatible API). A benchmark with planted bugs, a holdout app and real
 open-source projects says how far to trust each. Next.js, Python, Playwright, Postgres.
 
 **Status: active (2026-12-30).** Deep mode and passive API checks are built and measured on
-benchmark v4 (below). Nine new free checks for missed bug classes (D143–D151) are in review and
+benchmark v4 (below). Nine new free checks for missed bug classes (D143–D151) are merged and
 are measured next as benchmark v5 (`docs/RUN_PLAN_11.md`).
 
 ### Key results
