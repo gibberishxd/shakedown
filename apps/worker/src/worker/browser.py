@@ -138,6 +138,9 @@ def visit_page(
             result.a11y_violations = run_axe(page)
         if options.check_layout:
             result.layout = check_layout(page)  # at the run's own size, before the phone shot
+        from worker.localisation import read_page_text
+
+        result.page_text = read_page_text(page)  # A6: compared with its translations
         if options.check_meta and result.status is not None and result.status < 400:
             result.meta = check_meta(page, options.image_cache)  # not on an error page
         if options.probe_scroll_shift:

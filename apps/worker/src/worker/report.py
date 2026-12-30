@@ -158,6 +158,17 @@ class DeadClick(BaseModel):
         return False
 
 
+class PageText(BaseModel):
+    """A6 (D148): what a page says, for comparing it with its translation (localisation.py)."""
+
+    lang: str | None = None  # <html lang>
+    title: str | None = None
+    description: str | None = None
+    texts: list[str] = Field(default_factory=list)  # short visible texts, each once
+    truncated: list[dict] = Field(default_factory=list)  # {selector, text, tag}: cut off
+    toasts: list[str] = Field(default_factory=list)  # alerts, status messages, toasts
+
+
 class PolledEndpoint(BaseModel):
     """A3 (D146): a GET the start page repeated on a timer while nobody touched it."""
 
@@ -215,6 +226,7 @@ class PageResult(BaseModel):
     # page's main heading (what a link to it should be called)
     nav_links: list[dict] = Field(default_factory=list)
     heading: str | None = None
+    page_text: PageText | None = None  # A6: crawl visits, at the run's width
     duplicate_requests: list[DuplicateRequest] = Field(default_factory=list)  # A3: crawl visits
     console_errors: list[ConsoleError] = Field(default_factory=list)
     console_warnings: list[ConsoleError] = Field(default_factory=list)  # each text once

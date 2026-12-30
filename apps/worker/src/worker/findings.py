@@ -56,6 +56,7 @@ def findings_from_pages(pages: list[PageResult], signed_in: bool = False) -> lis
         + _dead_controls(pages)
         + _stale_deploys(pages)
         + _link_targets(pages)
+        + _localisation(pages)
         + _polling(pages)
         + _duplicate_requests(pages)
         + ([] if signed_in else _internal_fields(pages))
@@ -837,6 +838,101 @@ def _link_targets(pages: list[PageResult]) -> list[BugReport]:
             )
         )
     return bugs
+
+
+def _localisation(pages: list[PageResult]) -> list[BugReport]:
+    """A6 (D148): pages visited in English and in another language, paired by URL. Untranslated
+    text, an English title or description, text cut off only in the translation, English toasts.
+    One finding per kind and language, listing the pages."""
+    from worker.localisation import english_like, language, pair_key
+
+    by_key: dict[str, dict[str, PageResult]] = defaultdict(dict)
+    for page in pages:
+        lang = language(page.url, page.page_text)
+        if page.page_text is not None and lang:
+            by_key[pair_key(page.url)].setdefault(lang, page)
+    found: dict[tuple[str, str], dict] = {}
+
+    def note(kind: str, lang: str, page: PageResult, item: str) -> None:
+        group = found.setdefault((kind, lang), {"items": [], "pages": []})
+        if item not in group["items"]:
+            group["items"].append(item)
+        if page.url not in group["pages"]:
+            group["pages"].append(page.url)
+
+    for versions in by_key.values():
+        english = versions.get("en")
+        for lang, page in versions.items():
+            if lang == "en":
+                continue
+            text = page.page_text
+            for toast in text.toasts:
+                if english_like(toast):
+                    note("toast", lang, page, toast)
+            if english is None:
+                continue
+            en = english.page_text
+            same = set(text.texts) & set(en.texts)
+            names = _site_names(en.title)  # the site's own name stays as it is
+            for item in text.texts:
+                if item in same and item not in names and english_like(item):
+                    note("text", lang, page, item)
+            for field in ("title", "description"):
+                value = getattr(text, field)
+                if value and value == getattr(en, field) and english_like(value):
+                    note(field, lang, page, value)
+            cut_in_english = {t["selector"] for t in en.truncated}
+            for cut in text.truncated:
+                if cut["selector"] not in cut_in_english:  # the English one fits
+                    note("truncated", lang, page, f"{cut['tag']} '{cut['text']}'")
+    bugs = []
+    words = {
+        "text": "Untranslated text",
+        "toast": "English message",
+        "title": "English page title",
+        "description": "English page description",
+        "truncated": "Text cut off",
+    }
+    for (kind, lang), group in found.items():
+        items, urls = group["items"], _unique(group["pages"])
+        where = (
+            f"the {lang.upper()} page" if len(urls) == 1 else f"{len(urls)} {lang.upper()} pages"
+        )
+        listed = ", ".join(f"'{i}'" if kind != "truncated" else i for i in items[:6])
+        more = f" and {len(items) - 6} more" if len(items) > 6 else ""
+        expected = (
+            f"The {lang.upper()} version shows the same text in full, as the English one does."
+            if kind == "truncated"
+            else f"Everything on the {lang.upper()} version is in that language."
+        )
+        bugs.append(
+            _deterministic(
+                title=f"{words[kind]} on {where}: {listed}{more}",
+                severity="medium" if kind == "truncated" else "low",
+                category="localisation",
+                page_url=urls[0],
+                expected=expected,
+                actual=(
+                    f"Cut off on {where} while the English version fits: {listed}{more}."
+                    if kind == "truncated"
+                    else f"Still in English on {where}: {listed}{more}."
+                ),
+                repro_steps=[f"Open {urls[0]}", "Compare it with the English version"],
+                evidence={
+                    "check": f"l10n-{kind}",
+                    "language": lang,
+                    "items": items,
+                    "pages": urls,
+                },
+            )
+        )
+    return bugs
+
+
+def _site_names(title: str | None) -> set[str]:
+    """The parts of a page title around its separators ("Exchange — Demo Exchange"): the site's
+    name is one of them, and a name isn't translated."""
+    return {part.strip() for part in re.split(r"\s+[—–|·:-]\s+", title or "") if part.strip()}
 
 
 def _no_slash(url: str) -> str:
