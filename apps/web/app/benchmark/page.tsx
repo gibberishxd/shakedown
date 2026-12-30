@@ -314,8 +314,8 @@ function Intro() {
     <div className="grid gap-2">
       <h1 className="text-2xl font-semibold tracking-tight">Benchmark</h1>
       <p className="max-w-3xl text-muted-foreground">
-        The agent runs against a demo shop with 13 planted bugs (one behind a login), and once against a clean copy with
-        none. <b className="font-medium text-foreground">AI-only recall</b> counts only the bugs that need
+        The agent runs against a demo shop with planted bugs (one behind a login), and once against a clean copy with
+        none. The shop has 22 planted bugs today; results up to benchmark v4 were measured on the first 13. <b className="font-medium text-foreground">AI-only recall</b> counts only the bugs that need
         judgement (the free deterministic checks find the others whatever the model), so it is the number
         to compare models by. <b className="font-medium text-foreground">Recall</b> is the share of all planted bugs found;{" "}
         <b className="font-medium text-foreground">precision</b> is the share of its reports that match a planted

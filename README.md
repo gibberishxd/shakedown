@@ -12,8 +12,12 @@ an OpenAI-compatible API). A benchmark with planted bugs, a holdout app and real
 open-source projects says how far to trust each. Next.js, Python, Playwright, Postgres.
 
 **Status: active (2026-12-30).** Deep mode and passive API checks are built and measured on
-benchmark v4 (below). Nine new free checks for missed bug classes (D143–D151) are merged and
-are measured next as benchmark v5 (`docs/RUN_PLAN_11.md`).
+benchmark v4 (below). Since then: free checks for seven more kinds of bug (sideways shifts, dead
+clicks, stale deploys, wasteful or leaky API calls, misleading menu links, half-translated pages,
+scroll traps and covered controls), replay that clicks like a visitor, evidence pictures with the
+element outlined, and a read-only mode for live sites. They are merged and tested, but their effect
+on the scores isn't measured yet: that is benchmark v5 ([plan](docs/RUN_PLAN_11.md)), and the shop
+now has 22 planted bugs, up from 13.
 
 ### Key results
 
@@ -23,7 +27,7 @@ are measured next as benchmark v5 (`docs/RUN_PLAN_11.md`).
 | Holdout app, never used for tuning | **100% (51–100%)**; 6 of 6 planted bugs | 50–75% (2 runs each, v4 and after the fixes); 67–83% of all |
 | Real bugs that users reported in IT-Tools and react-admin (run locally, no hint) | **5 of 6 bugs recognised** (44–97%) | 1 of 6 bugs (IT-1), in 3 of 18 runs |
 | Precision on the shop (verified reports that are planted bugs) | 100% | 100% |
-| Cost per run | est. $0.70–1.16 on the demo apps, $1.1–4.1 on real apps (list price; $0 on a Claude login) | **$0.016 charged** (real Claude API) |
+| Cost per run | est. $0.70–1.19 on the demo apps, $1.1–4.1 on real apps (list price; $0 on a Claude login) | **$0.016 charged** (real Claude API) |
 
 Demo-app rows are benchmark v4 after the verification fixes (D132–D134, 2026-12-10): two deep
 runs on the fixed code agree at 78% / 85% / 100% precision, where the first v4 run lost a found
@@ -33,9 +37,9 @@ owner keeps counted; orders not being saved (B4) is listed apart as intended beh
 
 Deep mode finds most planted bugs, every holdout bug and 5 of 6 real bugs. Under the same rules
 the loop recognises 1 of the 6 real bugs. Moving the loop to a stronger model didn't help (run 8).
-Deep mode, a harness built for quality, scores higher on every benchmark. It ran once per build
-and once per real bug, though, so its intervals are wide and still overlap the loop's; more deep
-runs would settle it. Details:
+Deep mode, a harness built for quality, scores higher on every benchmark. The samples are small,
+though: two runs on the shop, one on the holdout and one per real bug, so its intervals are wide
+and still overlap the loop's; more deep runs would settle it. Details:
 [Real-world results](#real-world-results), [Results at a glance](#results-at-a-glance),
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
@@ -66,9 +70,12 @@ More in [Run it locally](#run-it-locally).
   slow endpoints, stack traces, raw database errors, secrets, other users' emails and CORS
   failures. The model also sees what the API answered, so a page that contradicts its data is a
   candidate.
-- Free deterministic checks first (console errors, failed requests, broken links, WCAG A/AA and
-  best-practice rules via axe-core, layout at the run's screen size, sharing metadata). Then the
-  agent follows a QA charter: boundary values, invalid input, arithmetic, doing things twice,
+- **Free deterministic checks first**, with no model: console errors, failed requests, broken
+  links, WCAG A/AA and best-practice rules via axe-core, layout at the run's screen size, sharing
+  metadata, links that die once the page is scrolled, content that shifts sideways, stale deploys,
+  heavy polling and duplicate requests, menu links that lead to the wrong page, half-translated
+  pages, scroll traps and covered controls. Then the agent follows a QA charter: boundary values,
+  invalid input, arithmetic, doing things twice,
   sessions, small screens, list → detail pages.
 - Tests apps behind a login with a test account it never shows the model.
 - **Critical flows:** list the journeys that must never break ("add an item, check out, place
@@ -83,7 +90,11 @@ More in [Run it locally](#run-it-locally).
 - Every model-reported bug is replayed in a fresh browser. Replay compares the page just before
   and after the reported action (text, form values, totals, stored data, requests, dialogs,
   toasts, the browser's own validation), so "Save does nothing" is confirmed by measurement and a
-  spinner or a ticking clock doesn't count as a change.
+  spinner or a ticking clock doesn't count as a change. It scrolls and clicks like a visitor, so a
+  button hidden under something else isn't clicked by accident, and "couldn't get there" is never
+  reported as "fixed".
+- Findings come with a picture of the moment, the element outlined in red and whatever covers it in
+  orange.
 - Optional **reviewer tier**: a stronger model (any provider) judges only the steps where what
   the agent expected didn't happen. Its cost is recorded separately.
 
@@ -106,6 +117,8 @@ More in [Run it locally](#run-it-locally).
 **Safe and self-hostable**
 - Passive by default; interactive only on domains you've verified; a deny list for payments,
   deletes and account changes; an egress proxy that keeps the browser off private networks.
+- **Read-only mode** for live sites: the test clicks and types, but the browser refuses every
+  request that would send data (signing in aside), and the report lists what was refused.
 - Postgres enforces tenant isolation itself (non-superuser roles, row-level security on every
   query), writes the audit log, and owns the queue, quota and retention rules
   ([docs/DATABASE.md](docs/DATABASE.md)).
@@ -155,8 +168,8 @@ cost $0: local models, or a Claude subscription through the CLI.
 Brackets are 95% intervals (Wilson, over bug×run slots; since run 8). With 8 runs per app
 Haiku's numbers are shop 40% (30–52%) and holdout 62% (45–77%). **Every difference between the
 loop's Claude setups is within noise**, Sonnet vs. Haiku included (Sonnet's 48% shop is 31–66%).
-Deep mode is ahead of every loop row, but with one run per build its intervals still overlap
-theirs. The gap between Claude and the local Gemma model is not (shop 7% is 2–23%, holdout 0% is
+Deep mode is ahead of every loop row, but with one or two runs per build its intervals still
+overlap theirs. The gap between Claude and the local Gemma model is beyond noise (shop 7% is 2–23%, holdout 0% is
 0–32%). Details:
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md#noise-which-differences-are-real-run-8-n3).
 
@@ -248,12 +261,18 @@ flowchart LR
 2. **The worker** claims the run with `SELECT … FOR UPDATE SKIP LOCKED` and:
    - **crawls** same-origin pages and runs **deterministic checks** on each: console errors and
      uncaught exceptions, console warnings (one low finding per problem, listing its pages), the
-     app's own API calls (slow endpoints, stack traces, secrets, CORS), failed and 4xx/5xx
-     requests, broken links, axe-core WCAG A/AA and best-practice rules, slow loads, a
+     app's own API calls (slow endpoints, stack traces, secrets, CORS, internal-looking fields,
+     the same GET three times per load), failed and 4xx/5xx requests, broken links, axe-core
+     WCAG A/AA and best-practice rules, slow loads, a
      screenshot, and a **layout check** at the run's screen size (a page wider than the screen,
      crowded tap targets under 24×24 px below 768 px wide (WCAG AA), text under 12 px outside
      code), and a **meta check** (Open Graph tags with a real, loading og:image, twitter:card,
-     canonical link, favicon, apple-touch-icon);
+     canonical link, favicon, apple-touch-icon). It also looks for content that shifts sideways
+     inside its box, menu links that lead home, pages left half in English, elements that swallow
+     the mouse wheel, and controls a sticky bar always covers;
+   - on the **start page**, also clicks the main links at the top, middle and bottom of the page
+     (dead clicks), leaves it open for 40 s to see what it polls, and asks for a missing static
+     file (a stale deploy answers with the HTML page);
    - in **deep mode**, hands the browser to a strong model through the Claude Agent SDK, locked
      down to our tools: map → plan → execute at three viewports → review, with the harness
      gating each phase, measuring every report itself and saving coverage after every call;
@@ -294,8 +313,9 @@ A new workspace gets a short path from sign-up to its first report.
 ### Use it from your editor (MCP)
 
 `apps/web/mcp/server.ts` is a small MCP server (Node 24 or later, no dependencies) with three tools,
-each backed by `/api/v1` and a workspace API key (Settings → API keys): **start_run** (a URL, passive,
-interactive or deep, optional focus and limits), **get_run_status**, **get_report** (JSON or JUnit). The
+each backed by `/api/v1` and a workspace API key (Settings → CI integration): **start_run** (a URL,
+passive, interactive or deep, optional read-only mode, focus and limits), **get_run_status**,
+**get_report** (JSON or JUnit). The
 API's own rules apply: quota, verified domains, rate limits.
 
 Claude Code:
@@ -340,7 +360,7 @@ configured, development offers **Sign in as demo user** and **Create a test acco
 
 | Setting (`.env`) | What it does |
 |---|---|
-| `LLM_PROVIDER` | `claude`, `ollama`, `openai-compat` or `fake` (scripted, for tests). Empty: Claude if a key is set |
+| `LLM_PROVIDER` | `claude`, `ollama`, `openai-compat`, `claude-cli` (your own Claude login, local testing only) or `fake` (scripted, for tests). Empty: Claude if a key is set, otherwise `fake` |
 | `ANTHROPIC_API_KEY`, `AGENT_MODEL`, `CHEAP_MODEL` | Claude models for decisions and for dedup/matching. `AGENT_MODEL` defaults to `claude-haiku-5-5` (D91); `claude-sonnet-5-5` is the thorough option |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | A local model (needs vision and tool calls), e.g. `gemma4:12b` |
 | `REVIEWER_PROVIDER`, `REVIEWER_MODEL`, `REVIEWER_VISION` | Optional reviewer tier; `REVIEWER_VISION=false` for text-only models |
@@ -388,7 +408,8 @@ npm run bench        # the benchmark (real model calls)
 | Rule | How it's enforced |
 |---|---|
 | No private or internal addresses | The browser's traffic goes through an in-process egress proxy. Every request and **every redirect hop** is resolved and must be a public IP; the proxy connects to the exact IP it checked (no DNS rebinding). Cloud metadata endpoints are blocked by name too. |
-| Passive mode only looks | The worker rejects typing, selecting, submits and non-link clicks before executing them. |
+| Passive mode only looks | The worker rejects typing, selecting, submits and non-link clicks before executing them. **Known gap (found 2026-12-30, not fixed yet):** the dead-click check on the start page clicks where a link is, so if a button lies on top of that link, the button gets the click. Read-only mode stops anything it would send; `CTA_MATRIX=false` turns the check off. |
+| Read-only mode (optional) | Every request that isn't GET, HEAD or OPTIONS is refused in the browser (signing in aside), service workers are blocked and WebSockets never connect. Refused requests are listed in the report. |
 | Safe mode (always on) | A table of deny rules checked before every click, by category: payment (pay, buy, purchase, place order, complete purchase), commitment (confirm), subscription (subscribe, unsubscribe, cancel subscription), destructive (delete, remove, deactivate, close account), account (change password/email) and outbound (send, transfer). It reads the control's text, aria-label, button value, link path and form action. The only exception is our own demo shops. Blocked actions appear in the timeline. |
 | Stays on the target site | A link to another site is refused before the click; any action that ends up on another site is undone; a target that redirects elsewhere stops the run. Only an upgrade from http to https on the same host counts as the same site. |
 | Dev mode is opt-in | `DEV_MODE` is off unless set to `true`. Only then may the browser reach the demo shops on localhost. |
@@ -402,7 +423,7 @@ npm run bench        # the benchmark (real model calls)
 
 **Quality first (D111).** Customers run Shakedown on their own model keys, so it is built to
 find as many real, verified bugs as it can. Cost is optimised only where the benchmarks show
-quality stays the same. Deep mode spends what a thorough pass needs: est. $0.83–1.29 a run on the
+quality stays the same. Deep mode spends what a thorough pass needs: est. $0.70–1.19 a run on the
 demo apps and $1.1–4.1 on the real-world apps (list price for Sonnet 5.5), within its step and
 time limits. The loop is the low-cost option:
 
@@ -431,7 +452,7 @@ A team running 300 Haiku runs a month would pay about $5 in model cost.
 |---|---|
 | `apps/web` | Next.js dashboard and API, Prisma schema and migrations, Auth.js |
 | `apps/worker` | Python worker: crawler, checks, passive API checks, agent loop, deep mode (`worker/deep/`), reviewer, replay, benchmark, safety |
-| `apps/demo` | Demo shop with 13 planted bugs (`bugs.json`, one behind a login) and a clean build |
+| `apps/demo` | Demo shop with 22 planted bugs (`bugs.json`: 9 need judgement, one of those behind a login; 13 are for the free checks) and a clean build |
 | `apps/demo2` | Holdout app: a room-booking site with 6 planted bugs and a clean build, never used for tuning |
 | `apps/realworld` | The real-world benchmark: 6 bugs users reported in IT-Tools and react-admin, the answer key and the measuring script |
 | `examples/ci` | A CI script and a GitHub Actions workflow for the public API |

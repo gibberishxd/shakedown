@@ -1,5 +1,11 @@
 # PRODUCT BRIEF: Shakedown
 
+> The original brief (November 2026), kept as written. What has changed since, by the owner's
+> decisions: quality comes before cost (D111; section 8 is about the loop engine); there are two
+> engines, the loop and deep mode (run 9); the default model of the loop is Haiku 5.5 (D91); five model
+> clients instead of three; the shop has 22 planted bugs instead of 12 (`apps/demo/bugs.json`); and
+> there is a holdout app and a real-world benchmark. Where they differ, `docs/DECISIONS.md` wins.
+
 ## 1. What we're building
 A B2B web product. A team pastes the URL of their web app, an AI agent explores it like a
 manual QA tester, and they get a bug report: severity, screenshots, repro steps, expected vs

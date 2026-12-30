@@ -1,5 +1,38 @@
-# Progress: Demo v1
+# Progress
 
+## Where things stand (2026-12-30)
+- **Everything built so far is on `main`**: demo v1, runs 2–10, the verification fixes and the checks
+  for missed bug classes (#1–#78). No feature work is in progress.
+- **Measured:** benchmark v4 (2026-12-09 and 12-10) and six real-world bugs. **Not measured:** the
+  checks and replay changes of D137–D151 (benchmark v5), and testing against specs.
+- **Two defects found while reviewing the project (2026-12-30), both open:**
+  1. A passive scan can press a button that lies on top of a start-page link
+     (`dead_clicks.py: _click_once`): no passive-mode or deny-list check on that click. Reproduced
+     locally; workaround `CTA_MATRIX=false` (`docs/DEPLOY.md`, "Known gap").
+  2. `docker-compose.prod.yml` doesn't pass the sign-in settings, the Claude API key and other
+     documented settings to the containers. Workaround in `docs/DEPLOY.md`.
+- **Dependencies** (`npm audit --omit=dev`, 2026-12-30): 7 packages with known problems. `nodemailer` 7
+  (high) matters once email sign-in is on and needs a major update that `next-auth` 4 must accept.
+  The critical one, `cross-spawn`, affects Windows only and comes in through the `shadcn` package.
+  Dependabot watches only the GitHub Actions, not npm or Python.
+
+## Needs me
+1. **A yes to fixing the two defects above**, the click gap first, then the dependencies.
+2. **Benchmark v5:** the five questions at the end of `docs/RUN_PLAN_11.md`; nothing runs before that.
+3. **The holdout's specs** (`apps/demo2/specs.md`, from `docs/specs/TEMPLATE.md`, written without
+   looking at `bugs.json`), so testing against specs can be measured (D97).
+4. **Bugs 11 and 12:** logout can't be reached under the saved sign-in (bug 11), and bug 12 has never
+   been found. Leave them, or change how the shop is tested?
+5. **The loop's own charter:** the new techniques went into deep mode only (D147, D151). Two older
+   loop ideas also wait: list the main content's elements before the sidebar's, and don't let the
+   agent finish while it has untried techniques and steps left.
+6. **Before customers:** plan limits and prices (placeholders, D85), an email provider for
+   invitations and sign-in links, an object store, and talking to QA leads (`docs/ROADMAP.md`).
+
+**Standing rules:** no API spend without asking; evaluation runs only on the owner's Claude login;
+the holdout changes only with the owner's OK; the private target is never named in the repo.
+
+## Demo v1 (2026-11-09)
 Milestones from `docs/PRODUCT_BRIEF.md`, in order. Status: todo / in progress / done /
 done (local model) / blocked.
 
@@ -177,7 +210,7 @@ Needs me). Per bug: `docs/MISS_ANALYSIS.md`.
 
 | Goal | Status | Check |
 |---|---|---|
-| M0 Plan | done | PR #9 merged, PR #10 (FSL license) still open (not merged by us; branched from main anyway); `agent-v7`; RUN_PLAN_7.md; `docs/specs/TEMPLATE.md`; the owner asked to write `apps/demo2/specs.md`. |
+| M0 Plan | done | PR #9 merged, PR #10 (FSL license) open at the time, merged 2026-11-16; `agent-v7`; RUN_PLAN_7.md; `docs/specs/TEMPLATE.md`; the owner asked to write `apps/demo2/specs.md`. |
 | M1 Decisions | done | Haiku the default (config, claude-cli, web model form, `.env.example`, README; D92); the early finish corrected once in the claude-cli adapter (test from run 6's e3eb2b69 summary); the 4 demo behaviours fixed in both builds with unit tests and `verify-bugs` checks; benchmark v2 in bench output, `benchmark_results.benchmark_version` and the leaderboard key (D93). |
 | M2 Baseline | done | Haiku benchmark v2 `e92d2c6b` (table below). It exposed a flaw in M1's double-click guard (replays lost a second "Add to cart"); fixed by click detail (D96). |
 | M3 Specs | done, except the measurement (Needs me) | pgvector image in dev, CI and production; `targets`, `specs`, `spec_chunks` under RLS (a test checks every workspace table); chunks embedded with nomic-embed-text through Ollama (D94), HNSW cosine index; per-page retrieval capped at 3 chunks / ~400 tokens for the agent and the replay judge; Specs tab, violated spec on the bug card; `/api/v1` targets and specs with OpenAPI; guard test on the holdout specs; `bench --specs`. The holdout measurement waits for `apps/demo2/specs.md`; until then `USE_SPECS` defaults to false (D97). |
@@ -258,7 +291,7 @@ Counts are found bug×run slots: shop has 9 judgement bugs × 3 runs = 27 (13 bu
 | Run 4, J7 (`bd88e166`) | b114b43, everything in run 4; shop signed in, 13 bugs (bug 13 behind the login) | 0% (7% before verification) | 31% (33% without bug 11) | 0% | 33% | 0.0 / 0.0 | 2 (bug 8 twice, the judge said no) | 1277 s |
 
 ## Run 9: deep mode (2026-11-24 to 11-26, stacked PRs #26–#34, merged 2026-11-29)
-Built, tested at $0, not yet measured. A second engine (`engine = 'deep'`) next to the current
+Built and tested at $0 first, then measured (below). A second engine (`engine = 'deep'`) next to the current
 loop: Sonnet 5.5 (default) or Opus 5.5 through the Claude Agent SDK, general browser tools,
 map → plan → execute → review enforced by the harness, every finding verified in a fresh
 browser (replay or re-measurement) or kept apart as unverified; pause on a usage limit and
@@ -284,7 +317,7 @@ Measured (owner's Claude login, $0 charged; `docs/BENCHMARKS.md`, `docs/REAL_WOR
 | 1 Housekeeping | done | #35 and #36 merged (CI green); `DEEP_AUTH=cli` in the local `.env`; this file, CLAUDE.md and D122 updated |
 | 2 Open questions 7, 8, 9 | done (#38, #39, #40) | 7: the loss never happened; two tests hold the behaviour (no code change). 8: the clipboard permission granted in every context (D123). 9: a paused run's unchecked candidates are "pending", never found |
 | 3 Matcher rules a–c, re-score | done (#41) | Rules a–c in the judge's prompt, bug 3's 404 page matched without a judge (D124). 21 of 27 saved results keep their scores, 6 move up (deep mode's precision 62% → 71%); real world, hand-checked: the loop 3 of 18 (Haiku), 1 of 12 (Sonnet), 1 of 1 (Opus) instead of none. Two loose rule-b matches rejected by hand (OPEN_QUESTIONS 15) |
-| 4 Demo shop benchmark v3 | done (PR below) | C1/B5, C2, R1, C3, C4, C5, B8, B3 fixed in both builds; `verify-bugs` 57 passed (13 planted bugs unchanged); passive scan of the clean shop: 0 findings (D125) |
+| 4 Demo shop benchmark v3 | done (#42) | C1/B5, C2, R1, C3, C4, C5, B8, B3 fixed in both builds; `verify-bugs` 57 passed (13 planted bugs unchanged); passive scan of the clean shop: 0 findings (D125) |
 | 5 Evaluation runs (owner's login) | done (#44) | Shop v3: deep mode recall 85%, AI-only 78%, precision 82%, 3.0 clean reports (all deliberate); the loop 58% / 39% / 100% / 2.0. Holdout, deep mode: 100% / 100% (4/4), precision 79%, 6.0 clean reports (all real holdout defects). Real world, deep mode: **recognised 5 of 6** (RA-1 weakly, through a console error; RA-2 never reached). Private target A: `results-deep` already existed, skipped. Two pauses on the five-hour limit, both resumed. Hand check: `docs/DEEP_REVIEW_RUN10.md` |
 | 6 Passive API checks | done | Plan: `docs/RUN_PLAN_10.md`. PR 1 (`api-capture`, #45): the capture layer for all engines (D127). PR 2 (`api-findings`, #46): the deterministic checks (D128); 0 new false alarms on both clean builds (crawl and one Haiku loop run each); holdout bug 1 is now one finding, not three. PR 3 (`api-to-model`, #47): the model sees the API's answers (deep: `api_responses`; loop: a fenced block), contradictions are candidates (D129); no false alarm in 3 clean runs |
 
@@ -308,10 +341,11 @@ a deep report's own steps), test first, then one deep shop run to measure it.
 | Intended behaviour listed apart (D133) | merged (#59) | B4 listed apart; B6 stays counted (the owner's call) |
 | Measurements fall back like replay; replay waits for the right element (D134) | merged (#60) | Run `fb36ae8e`'s bugs 7, 8, 11 verify ($0, rolled back) |
 | Benchmarks on `main` (owner's login) | done | Deep shop 78% / 85% / 100% / 1.0 (`018c9474`); loop shop 33% / 54% / 100% / 1.0, holdout 50% / 67% / 89% / 1.0 (`12c9c9ba`) |
-| "Does nothing" read from the title (D135) | open (#61) | The loop's lost holdout bug 5 verifies ($0, local judge) |
+| "Does nothing" read from the title (D135) | merged (#61) | The loop's lost holdout bug 5 verifies ($0, local judge) |
 
-**Next:** the verification judge believed a report over the replay (the clean holdout's "wrong
-room name": every step booked the Garden Room); bug 12 is never found; logout (bug 11) can't be
+**Then:** the verification judge had believed a report over the replay (the clean holdout's "wrong
+room name": every step booked the Garden Room); since D136 (#64) it sees the replayed steps. Still
+open: bug 12 is never found; logout (bug 11) can't be
 reached under the saved sign-in (the owner's call). The loop's holdout needs more runs to tell a
 change from noise (8 runs per app, about $0.85).
 
@@ -342,37 +376,9 @@ work closes those gaps one class at a time, each with unit tests, a planted bug 
 #54, #55), CI green. Nothing waits on code; benchmark v5 waits on the owner's answers in
 `docs/RUN_PLAN_11.md`.
 
-**Handoff for the next session (2026-12-14).** The owner's full brief is the message of 2026-12-12
-(rules: quality first; no API spend, DEEP_AUTH=cli only; git status first; one branch + PR per
-group, never merge or push to main; every detector gets unit tests + a planted shop bug (v5) + a
-quiet clean build; holdout changes only with the owner's OK (propose variants in DECISIONS); tell
-the owner the benchmark plan before running it; never name the private target anywhere in the
-repo). Done: A1 = PR #65 (D137, bug 14), A2 = PR #66 (D138, bug 15, stacked on #65).
-A5 is built (D139, see the walkthrough); its design, as agreed:
-1. A per-run option `read_only` ("live site: never send data"): Prisma `Run.readOnly`
-   (`read_only`, default false) + migration, SQLAlchemy column, a dashboard checkbox for
-   interactive and deep tests, `read_only` in API v1.
-2. Read-only lives on the network guard: `make_guard(settings, url, read_only=...)`; every
-   `guarded_browser`/`guarded_context` caller passes `run.read_only` (scan.passive_scan,
-   execute.py at the loop agent, verification and re-measurement, deep/run.py, reverify.py).
-   When on, each new context: `service_workers="block"`, a context route aborting every method
-   but GET/HEAD/OPTIONS (`route.abort("blockedbyclient")`), `route_web_socket` with a handler
-   that never connects (`lambda ws: None`; `ws.close()` hangs page loads). Deep mode's toolbox
-   has its own page route that runs first, so it must apply the same rule.
-3. Record each refused send (page URL, method, URL) on the guard; pages carry
-   `read_only_blocked` ("METHOD url"); the run summary lists them.
-4. Attribution: a failed request is ours only if its failure starts with
-   `net::ERR_BLOCKED_BY_CLIENT` (Chrome adds `.Inspector`; today's exact-match filter misses it)
-   AND that exact method+URL was refused by us. Everything else stays a site finding (a 401 GET,
-   a "Failed to fetch" with no URL). Test: a page with a 401 GET (not a session endpoint, which
-   the run-10 rule excludes) next to a POST that read-only blocks.
-Next: B1/B2 (B2 must also make replay click like a visitor: restore scroll, check coverage, see
-D138's weak spot), A3/A4/A6/A7, B3, C, benchmark v5. Node 24 for web tests: a scratchpad copy on
-PATH (the machine has 20.17). It doesn't survive a reboot: download it again from
-nodejs.org/dist/latest-v24.x (darwin-arm64), check it against that folder's SHASUMS256.txt, put
-its `bin` first on PATH. DB tests need REQUIRE_DB=1 and Postgres up (`npm run db:up`).
+## Earlier "Needs me" lists (history, runs 1–10)
+Kept as written at the time; most items are done or decided since. The current list is at the top.
 
-## Needs me
 0. **Run 10's calls: decided on 2026-12-06** ("do everything", D130): #37–#47 merged; shop N1, L1
    and the holdout's H1–H6 fixed as benchmark v4 (D131); N2 a false alarm; RA-1 "5 of 6, 4 by the
    agent's own reports"; rule b tightened and every result re-scored; console warnings once per
@@ -547,7 +553,11 @@ are product and measurement questions, not merges.
    `eval "$(fnm env --use-on-cd --shell zsh)"` to `~/.zshrc` (otherwise new terminals use
    Node 20), and in Docker Desktop → Settings → Advanced pick "System" so `docker` is on PATH.
 
-## Spend tonight
+## Spend per run (history)
+Charged on the Claude API in all, from the runs' own records (checked 2026-12-30): **$4.47** ($0.11 on
+2026-11-16, $2.98 on 2026-11-18, $1.38 on 2026-11-22). Everything since then ran on the owner's Claude
+login or on local models, $0 charged. The entries below were written run by run.
+
 Run 8: **real Claude API: $0.111 of the $4 budget** (8 API runs: the smoke run and one benchmark,
 about $0.016 per benchmark run; `scripts/api_spend.py` sums the recorded `cost_usd`). claude-cli on
 the owner's Pro plan, $0 charged: 1 billing check, N2 (est. ~$0.86), N3 (est. ~$2.0), N4 (18 runs,

@@ -215,3 +215,12 @@ Benchmark scores go here too, once Phase 2 exists.
   translation overflows by 62 px; the detector was right, the fixture was too tight.
 - #68–#77 merged into `main` in order, then the Dependabot bumps #54 and #55; benchmark v5 is next.
 - Learned: a layout fixture needs a margin that survives a different font, not just this Mac's.
+
+## 2026-12-30 (project review; the documentation checked against the code)
+- Brought up to date: README, WALKTHROUGH's core sections (they still described demo v1), DATABASE
+  (diagram regenerated: 25 tables, not 20), DEPLOY, ROADMAP, PROGRESS, the web pages' text.
+- Found on the way, not fixed yet: a passive scan pressed a "Delete my account" button that covered
+  a link (the dead-click check clicks a point, not an element), and the production compose file
+  never passes the sign-in settings or the Claude API key.
+- Learned: a safety rule has to sit where the click happens, not only where the agent asks for it;
+  and a documented setting is only real once `docker compose config` shows it in the container.

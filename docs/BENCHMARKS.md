@@ -67,6 +67,12 @@ The planted bugs are unchanged in both apps. **Neither app compares directly wit
 holdout changed for the first time, by the owner's decision. Both clean builds pass the crawl
 with 0 findings.
 
+**v5** (planned, not measured; `docs/RUN_PLAN_11.md`) adds planted bugs 14–22 to the shop, one per
+new free check (D137–D150), so the shop has 22 planted bugs. Bugs 1–13 and the holdout are unchanged:
+AI-only recall stays over the same nine bugs and compares with v4. Recall over all planted bugs
+will not compare: each new bug was planted together with the check that finds it, so that number
+rises by construction.
+
 The judge (`JUDGE_PROVIDER` / `JUDGE_MODEL`) is kept the same while the agent model changes, so
 two models are graded by the same judge. `bench --rescore` re-matches the saved runs of the
 latest result: it keeps the commit the runs were made on and records its own commit separately.
@@ -391,7 +397,7 @@ Benchmark v4 lost planted bug 8 at verification (above). Four fixes followed, ea
 tests first: replay compares the action under test, not a closing reload (D132, #58); deep
 mode's own steps are re-checked and every plan's verdict kept (#57); deep-mode measurements fall
 back like replay, and replay waits for the right element (D134, #60); deliberate demo behaviour
-is listed apart (D133, #59: B4 only, B6 stays counted). D135 (#61, open at the time of writing)
+is listed apart (D133, #59: B4 only, B6 stays counted). D135 (#61)
 narrows the "does nothing" classifier. All on the owner's login, $0 charged, judge gemma4:12b.
 
 | | Deep mode, Sonnet 5.5: v4 | with D132 (`ad446bb8`) | on `main` (`018c9474`) | Loop, Haiku 5.5: v4 | on `main` (`12c9c9ba`) |

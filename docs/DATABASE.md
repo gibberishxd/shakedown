@@ -17,7 +17,7 @@ the queue is polled (each idle worker asks once per second), which is cheap at t
 
 ## Entity diagram
 
-Generated from the real schema (run 5): `node apps/web/scripts/er-diagram.mjs <database url>`
+Generated from the real schema (last on 2026-12-30): `node apps/web/scripts/er-diagram.mjs <database url>`
 reads tables, columns and foreign keys from Postgres's catalog after the migrations ran, so it
 can't drift from them. `||--o{` = one to many; `|o--o{` = the key may be null. `plans` is the
 only table every workspace points at; `benchmark_results` and `verification_tokens` stand alone.
@@ -32,6 +32,11 @@ erDiagram
   runs ||--o{ bugs : "run_id"
   workspaces ||--o{ domains : "workspace_id"
   workspaces ||--o{ finding_triage : "workspace_id"
+  flows ||--o{ flow_results : "flow_id"
+  runs ||--o{ flow_results : "run_id"
+  workspaces ||--o{ flow_results : "workspace_id"
+  targets ||--o{ flows : "target_id"
+  workspaces ||--o{ flows : "workspace_id"
   workspaces ||--o{ invitations : "workspace_id"
   workspaces ||--o{ login_setups : "workspace_id"
   workspaces ||--o{ model_configs : "workspace_id"
@@ -39,7 +44,13 @@ erDiagram
   users |o--o{ runs : "created_by_id"
   model_configs |o--o{ runs : "model_config_id"
   workspaces ||--o{ runs : "workspace_id"
+  specs ||--o{ spec_chunks : "spec_id"
+  targets ||--o{ spec_chunks : "target_id"
+  workspaces ||--o{ spec_chunks : "workspace_id"
+  targets ||--o{ specs : "target_id"
+  workspaces ||--o{ specs : "workspace_id"
   runs ||--o{ steps : "run_id"
+  workspaces ||--o{ targets : "workspace_id"
   runs |o--o{ usage_events : "run_id"
   workspaces ||--o{ usage_events : "workspace_id"
   workspaces ||--o{ users : "workspace_id"
@@ -155,6 +166,32 @@ erDiagram
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
   }
+  flow_results {
+    uuid id PK
+    uuid workspace_id FK
+    uuid run_id FK
+    uuid flow_id FK
+    text status
+    boolean replayed
+    integer model_calls
+    double_precision estimated_cost_usd
+    text detail
+    timestamp_with_time_zone created_at
+  }
+  flows {
+    uuid id PK
+    uuid workspace_id FK
+    uuid target_id FK
+    text name
+    text goal
+    integer position
+    jsonb script
+    timestamp_with_time_zone script_saved_at
+    text last_status
+    uuid last_run_id
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
   invitations {
     uuid id PK
     uuid workspace_id FK
@@ -241,11 +278,6 @@ erDiagram
     uuid api_key_id FK
     integer max_seconds
     integer max_steps
-    text viewport
-    run_engine engine
-    text engine_model
-    jsonb coverage
-    text paused_reason
     timestamp_with_time_zone purged_at
     text reviewer_provider
     text reviewer_model
@@ -258,6 +290,34 @@ erDiagram
     integer reviewer_cache_read_tokens
     integer reviewer_cache_write_tokens
     double_precision reviewer_estimated_cost_usd
+    text viewport
+    run_engine engine
+    text engine_model
+    jsonb coverage
+    text paused_reason
+    boolean read_only
+  }
+  spec_chunks {
+    uuid id PK
+    uuid workspace_id FK
+    uuid spec_id FK
+    uuid target_id FK
+    integer ord
+    text heading
+    text text
+    vector embedding
+    timestamp_with_time_zone created_at
+  }
+  specs {
+    uuid id PK
+    uuid workspace_id FK
+    uuid target_id FK
+    text title
+    text body
+    timestamp_with_time_zone chunked_at
+    text embedding_model
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
   }
   steps {
     uuid id PK
@@ -279,6 +339,13 @@ erDiagram
     integer cache_read_tokens
     integer cache_write_tokens
     double_precision estimated_cost_usd
+  }
+  targets {
+    uuid id PK
+    uuid workspace_id FK
+    text origin
+    text name
+    timestamp_with_time_zone created_at
   }
   usage_events {
     uuid id PK
@@ -344,6 +411,8 @@ erDiagram
     text verification_token
     integer retention_days
     text plan_id FK
+    integer deep_max_steps
+    integer deep_max_seconds
   }
 ```
 
@@ -443,9 +512,8 @@ or the well-known file proves ownership; `method` says which.
 `api_key_ciphertext`: AES-256-GCM with a server key (`MODEL_KEYS_SECRET`) and the workspace id
 as associated data, so a ciphertext copied into another workspace's row fails to decrypt.
 `api_key_last4` is what the page shows. Index on `workspace_id`.
-- Not enforced by the database: "at most one default per workspace" (the API clears the old
-  default in the same transaction). A partial unique index
-  (`UNIQUE (workspace_id) WHERE is_default`) would make it a database rule; noted, not done.
+- "At most one default per workspace" is a database rule since run 4: a partial unique index
+  (`UNIQUE (workspace_id) WHERE is_default`).
 
 ### login_setups — how the worker signs in to an app (run 4)
 One row per workspace and target origin (`UNIQUE (workspace_id, origin)`): a login form (`kind =
@@ -530,6 +598,10 @@ replayed at the size it names, else at the run's viewport.
   limits; NULL = the product defaults (400 steps, 60 minutes). A run's own `max_steps` /
   `max_seconds` can lower them, never raise them (`deep/config.py: deep_limits`).
 
+### runs: read-only mode (A5, D139)
+`read_only` (default false): a live site, never send data. The worker's browser refuses every method
+but GET, HEAD and OPTIONS (signing in aside); what it refused is listed in the run's summary.
+
 ### targets, specs, spec_chunks — a team's own requirements (run 7, M3)
 - **`targets`**: an app a workspace tests, by `origin` (`scheme://host[:port]`, a CHECK keeps it
   that shape; unique per workspace). A run's target is the one whose origin matches its URL.
@@ -563,14 +635,15 @@ replayed at the size it names, else at the run's viewport.
   keeps existing when its user or model config is deleted).
 - **Unique:** emails, workspace slugs and verification tokens, share tokens, (run, step
   index), (workspace, hostname), (provider, provider account).
-- **Enums** for closed sets the code switches on (`run_status`, `run_mode`, `severity`,
-  `bug_source`, `bug_status`): the database refuses a typo like `"runing"`.
+- **Enums** for closed sets the code switches on (`run_status`, `run_mode`, `run_engine`,
+  `severity`, `bug_source`, `bug_status`, `workspace_role`): the database refuses a typo like `"runing"`.
 - **NOT NULL with defaults** for counters and JSON (`0`, `'{}'`, `'[]'`), so neither app has
   to handle null there.
 
 ## The queue
 
 ### Claiming: `SELECT ... FOR UPDATE SKIP LOCKED`
+Since run 5 this lives in the database function `claim_next_run` (below); what it does:
 ```sql
 SELECT * FROM runs WHERE status = 'queued' ORDER BY created_at LIMIT 1
 FOR UPDATE SKIP LOCKED;
@@ -723,7 +796,8 @@ migration, an operator with psql). Run 5 moves the rules that must never be skip
 Postgres, each tested by calling the database directly (`apps/worker/tests/test_db_rules.py`,
 `apps/web/lib/rls.db.test.ts`).
 
-**Tables: 20** (plus Prisma's `_prisma_migrations`). K3 added none: its rules are functions,
+**Tables: 25** (plus Prisma's `_prisma_migrations`): 20 after run 5, and five from run 7
+(`targets`, `specs`, `spec_chunks`, `flows`, `flow_results`). K3 added none: its rules are functions,
 triggers, views and constraints on the tables that existed. K4 added two that billing genuinely
 needs: `plans` and `usage_events` (below).
 
@@ -818,10 +892,10 @@ forgets them sees no tenant rows at all (tested from both apps).
 ### Check constraints
 | Table | Constraint |
 |---|---|
-| runs | counts, tokens and costs (also the reviewer's) ≥ 0; `max_steps` 1–500, `max_seconds` 1–86400; `viewport` is `WIDTHxHEIGHT`; `finished_at ≥ started_at` |
+| runs | counts, tokens and costs (also the reviewer's) ≥ 0; `max_steps` 1–500, `max_seconds` 1–86400; `viewport` is `WIDTHxHEIGHT`; `finished_at ≥ started_at`; `engine_model` is a pinned ID and only on a `deep` run |
 | steps | index, tokens, cost ≥ 0 |
 | bugs | category 1–40 characters (the set is open: models name categories); title not empty |
-| workspaces | quota ≥ 0; retention 1–3650 days |
+| workspaces | quota ≥ 0; retention 1–3650 days; deep-mode limits > 0 when set |
 | login_setups | `kind IN ('form', 'storage_state')` |
 | model_configs | `provider IN ('claude', 'ollama', 'openai-compat', 'claude-cli')`; prices ≥ 0 |
 | domains | `method IN ('dns', 'file')` or null |
@@ -907,6 +981,13 @@ append-only for the apps (they can't insert, change or delete a billing record).
 | `20261112120000_web_access` | the web app's justified bypasses: sign-in lookup policy and narrow functions (run 5, K3) |
 | `20261112130000_worker_access` | due webhooks and requested sign-in checks for the worker (run 5, K3) |
 | `20261112140000_plans_usage` | `plans`, `workspaces.plan_id`, `users.is_platform_admin`, `usage_events` + trigger, plan-aware `consume_quota`, seats, retention, `platform_usage` (run 5, K4) |
+| `20261115100000_estimated_cost` | cached tokens and the API-equivalent cost on `runs`, `steps` and `benchmark_results`; the leaderboard shows it (run 6) |
+| `20261116100000_benchmark_version` | `benchmark_results.benchmark_version`, part of the leaderboard's key (run 7, M1) |
+| `20261116110000_specs` | the `vector` extension, `targets`, `specs`, `spec_chunks` with an HNSW index (run 7, M3) |
+| `20261116120000_flows` | `flows`, `flow_results`, at most 10 journeys per target (run 7, M4) |
+| `20261122100000_run_viewport` | `runs.viewport` |
+| `20261124100000_deep_mode` | `runs.engine`, `engine_model`, `coverage`, `paused_reason`; the `paused` and `unverified` statuses; deep-mode limits per workspace (run 9) |
+| `20261214100000_run_read_only` | `runs.read_only` (A5, D139) |
 
 ## Interview questions
 1. **Why `SKIP LOCKED` and not just `FOR UPDATE`?** With plain `FOR UPDATE`, a second worker
@@ -928,7 +1009,7 @@ append-only for the apps (they can't insert, change or delete a billing record).
 5. **How does RLS know the workspace with a connection pool?** `set_config(..., true)` and `SET
    LOCAL ROLE` last only until the transaction ends, so each query's transaction sets them again
    and nothing leaks to the next request on the same pooled connection.
-6. **Why does the worker bypass RLS?** It is the system component that serves every tenant's queue;
-   giving it a per-run tenant context is possible (set the run's workspace before each run), but
-   its queries are keyed by a run id it claimed, and the risk RLS addresses is the web app's many
-   request-driven queries.
+6. **Does the worker bypass RLS?** Not since run 5. It connects as `ata_worker`, which can't bypass
+   it, and enters the claimed run's workspace before touching tenant rows. The one step that must
+   look across workspaces, finding the next queued run, is a narrow SECURITY DEFINER function that
+   returns only an id and a workspace. (In run 4 it connected as the owner and did bypass RLS.)
