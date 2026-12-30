@@ -11,8 +11,9 @@ it reports), and a fast, low-cost **loop** that runs on any model (Claude, a loc
 an OpenAI-compatible API). A benchmark with planted bugs, a holdout app and real bugs from
 open-source projects says how far to trust each. Next.js, Python, Playwright, Postgres.
 
-**Status: active (2026-12-06).** Deep mode and passive API checks are built and measured; the
-demo apps' remaining real bugs are fixed as benchmark v4, not measured yet.
+**Status: active (2026-12-30).** Deep mode and passive API checks are built and measured on
+benchmark v4 (below). Nine new free checks for missed bug classes (D143–D151) are in review and
+are measured next as benchmark v5 (`docs/RUN_PLAN_11.md`).
 
 ### Key results
 

@@ -208,3 +208,10 @@ Benchmark scores go here too, once Phase 2 exists.
   agent clicks Save. The holdout's clean build passed the new click checks with zero findings.
 - Learned: taking a bug out of a recall denominator rewards a run that missed it; a bug is
   "deterministic" only if the free checks reach it without any agent.
+
+## 2026-12-30 (CI fixed on #73–#77; status text brought up to date)
+- The localisation test failed only on Linux CI: the Georgian button text overflowed its box
+  by 11 px with macOS fonts and not at all with Linux's narrower fallback. A longer, realistic
+  translation overflows by 62 px; the detector was right, the fixture was too tight.
+- CLAUDE.md, the README status and PROGRESS now list #68–#77 as open and benchmark v5 as next.
+- Learned: a layout fixture needs a margin that survives a different font, not just this Mac's.
