@@ -2402,3 +2402,59 @@ the owner's, the choice made:
   error page or an empty body isn't caught; a CDN in front can change Cache-Control per edge.
 - **Alternatives:** request an old bundle name from the Wayback Machine (outside the target);
   flag every HTML page without Cache-Control (most sites without hashed bundles are fine).
+
+## D146. API efficiency and data exposure: polling, duplicate requests, internal fields (A3) (2026-12-25)
+- **Context:** the real-world comparison (the public site's rates file, about 300 KB polled every
+  30 s with internal-looking fields) and ground truth G10 (notifications requested 3 times per
+  page load). Our API checks (D127–D129) looked at each answer alone: never at what repeats, or
+  at what an open tab costs while nobody touches it.
+- **Decision:** three deterministic checks, $0.
+  1. **Polling** (`api_efficiency.IdleWatch`): after the crawl, the start page is opened and
+     left alone for `IDLE_WATCH_SECONDS` (40 s; the CTA matrix and the static probe run
+     meanwhile in other tabs, so with the matrix on it adds almost nothing). Every same-site
+     GET fetch/xhr is noted with its time and size on the wire (`request.sizes()`). An endpoint
+     (path plus the query's names, so a cache-buster doesn't split it) seen at least twice,
+     once at least 5 s after the page settled, is polling; its interval is the median gap
+     (gaps under 1 s are one burst). A finding (medium, performance) when its median size is
+     over `POLL_BODY_BYTES` = 100 KB, with the estimate per hour per open tab. Not polling:
+     analytics beacons (POSTs, pings), WebSockets (not fetch/xhr), health checks and small
+     status polls (under 100 KB).
+  2. **Duplicates** (`api_efficiency.duplicates`): during each crawl visit, the same GET (same
+     URL) with the same answer (a body hash) at least 3 times is a finding (low, performance),
+     one per endpoint listing the pages. Two is left out: React's development mode runs effects
+     twice. Agent pages aren't counted (an agent's session spans many loads).
+  3. **Internal fields** (`api_watch.internal_fields`), signed-out runs only: a 2xx GET JSON
+     answer whose keys contain the words commission, override, cost, margin, admin or internal
+     (camelCase and snake_case split into words; "cost" next to shipping, delivery, postage,
+     total or tax is a price a visitor sees), or a path with an admin, internal, backoffice or
+     staff segment. Low, security, worded "worth confirming this is meant to be public"; key
+     paths only ("rates[].internal_margin"), never values. Obvious secrets stay the existing
+     body checks' higher findings.
+- **Planted bugs (benchmark v5, shop only, all `deterministic`):** the footer shows "Prices in
+  USD; exchange rates from …" from `/api/rates` (about 150 KB) and "2 store updates" from
+  `/api/notifications`, in three parts of the page. Bug 17: the buggy build reloads the rates
+  every 15 s. Bug 18: each of the three parts fetches the updates itself (three per load, six
+  in development); the clean build shares one promise. Bug 19: the buggy rates rows carry
+  `internal_margin` and `commission_override`. Both builds poll a tiny `/api/health` every 15 s
+  (the false-alarm guard). `verify-bugs`: all three present on 5173, absent on 5174 (81 passed).
+- **Settings:** tests and the dashboard's end-to-end worker run with `IDLE_WATCH_SECONDS=0`, as
+  with the CTA matrix.
+- **Measured ($0, no model):** shop 5173: bug 17 ("GET /api/rates is fetched every 15 s with
+  nobody using the page (about 149 KB each, about 36 MB per hour per open tab)"), bug 18 (6
+  requests per load on 10 pages) and bug 19 (`rates[].internal_margin`,
+  `rates[].commission_override`) found, 13 findings in all; 5174: the 11-byte health poll seen
+  and not reported, 1 finding as before. Holdout clean build (5176): no A3 finding (A7's false
+  alarm stays). Scans took 71, 62 and 46 s: on a page too short to scroll, the watch adds up to
+  40 s.
+- **Fixed on the way (a hang):** the stack-trace pattern for Ruby (`\S+\.rb:\d+:in`) backtracked
+  quadratically on long text without spaces; the shop's 150 KB compact JSON answer hung the crawl
+  for minutes per request (any answer under the 256 KB read limit could). Bounded to a 300-character
+  path (and PHP's `\S+` likewise); a test scans a 100 KB compact answer in under a second.
+- **Proposed holdout variant (not applied):** the holdout's room list polls a large
+  availability answer every 20 s, and its booking page fetches the same room twice per load.
+- **Weak spots:** only the start page is watched; a poll slower than the watch (40 s) is
+  missed; a poll that changes its URL each time beyond a query (a path with a timestamp) isn't
+  grouped; "cost", "margin" and "admin" also appear in harmless keys (a layout's marginTop, an
+  isAdmin flag): hence low and a question.
+- **Alternatives:** watch every page (40 s each); flag any repeated GET (status polls are
+  normal); scan values for prices (needs the page's meaning, the agent's job).

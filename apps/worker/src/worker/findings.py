@@ -55,6 +55,9 @@ def findings_from_pages(pages: list[PageResult], signed_in: bool = False) -> lis
         + _dead_clicks(pages)
         + _dead_controls(pages)
         + _stale_deploys(pages)
+        + _polling(pages)
+        + _duplicate_requests(pages)
+        + ([] if signed_in else _internal_fields(pages))
         + _meta(pages)
     )
     return _with_screenshots(bugs, pages)
@@ -746,6 +749,156 @@ def _stale_deploys(pages: list[PageResult]) -> list[BugReport]:
             )
         )
     return bugs
+
+
+def _polling(pages: list[PageResult]) -> list[BugReport]:
+    """A3 (D146): a GET the start page repeats on a timer with nobody using it, each answer
+    over POLL_BODY_BYTES: what one open tab costs the visitor's data plan and the server."""
+    from worker.api_efficiency import POLL_BODY_BYTES
+
+    bugs = []
+    for page in pages:
+        for poll in page.polling:
+            if poll.body_bytes < POLL_BODY_BYTES:
+                continue  # a health check or a small status poll
+            each, hourly = _size(poll.body_bytes), _size(poll.bytes_per_hour)
+            path = poll.endpoint.split(" ", 1)[1]
+            bugs.append(
+                _deterministic(
+                    title=f"{poll.endpoint} is fetched every {poll.interval_s:g} s with nobody "
+                    f"using the page (about {each} each, about {hourly} per hour per open tab)",
+                    severity="medium",
+                    category="performance",
+                    page_url=page.url,
+                    expected="A page left open doesn't download large answers again and again: "
+                    "it asks for changes only, polls rarely, or stops while the tab is hidden.",
+                    actual=f"Left alone for {poll.watched_s} s, the page requested {path} "
+                    f"{poll.count} times, about every {poll.interval_s:g} s, about {each} each "
+                    f"time: about {hourly} per hour for each open tab.",
+                    repro_steps=[
+                        f"Open {page.url} and the browser's network panel",
+                        "Don't touch the page for a minute",
+                        f"{path} is downloaded again every {poll.interval_s:g} s",
+                    ],
+                    evidence={
+                        "check": "polling",
+                        **poll.model_dump(),
+                        "bytes_per_hour": poll.bytes_per_hour,
+                        "suggested_fix": "Poll less often, only while the tab is visible "
+                        "(document.visibilityState), or ask for what changed since the last "
+                        "answer (ETag/If-None-Match, a 'since' parameter, a push channel).",
+                        "pages": [page.url],
+                    },
+                )
+            )
+    return bugs
+
+
+def _duplicate_requests(pages: list[PageResult]) -> list[BugReport]:
+    """A3 (D146): the same GET with the same answer several times in one page load. One
+    finding per endpoint, listing the pages; low (wasted requests, not a broken page)."""
+    groups: dict[str, list[tuple[PageResult, int]]] = defaultdict(list)
+    for page in pages:
+        for dup in page.duplicate_requests:
+            groups[dup.endpoint].append((page, dup.count))
+    bugs = []
+    for endpoint, seen in groups.items():
+        page, count = max(seen, key=lambda item: item[1])
+        urls = _unique(p.url for p, _ in seen)
+        where = _path(urls[0]) if len(urls) == 1 else f"{len(urls)} pages"
+        bugs.append(
+            _deterministic(
+                title=f"{endpoint} is requested {count} times per page load with the same answer "
+                f"({where})",
+                severity="low",
+                category="performance",
+                page_url=page.url,
+                expected="Each piece of data is requested once per page load and shared by the "
+                "parts of the page that need it.",
+                actual=f"Loading {_path(page.url)} requested {endpoint.split(' ', 1)[1]} {count} "
+                "times, each answer the same.",
+                repro_steps=[
+                    f"Open {page.url} with the browser's network panel open",
+                    f"Filter on {endpoint.split(' ', 1)[1]}: {count} identical requests",
+                ],
+                evidence={
+                    "check": "duplicate-requests",
+                    "endpoint": endpoint,
+                    "count": count,
+                    "counts": {p.url: n for p, n in seen},
+                    "suggested_fix": "Fetch it once (a shared store, a cached promise, a query "
+                    "library) and let every component read the same answer.",
+                    "pages": urls,
+                },
+            )
+        )
+    return bugs
+
+
+ADMIN_PATH = re.compile(r"(?:^|[/_-])(admin|internal|backoffice|staff)(?:$|[/_-])", re.I)
+
+
+def _internal_fields(pages: list[PageResult]) -> list[BugReport]:
+    """A3 (D146), signed-out runs only: a public API answer with internal-looking field names
+    (commission, override, cost, margin, admin, internal), or from an admin-looking path. Low and
+    worded as a question: the team knows whether it's meant to be public. Values are never
+    kept; obvious secrets are _api_bodies' (higher) findings."""
+    groups: dict[str, dict] = {}
+    for page in pages:
+        for call in page.api_calls:
+            ok = call.status is not None and 200 <= call.status < 300
+            admin = bool(ADMIN_PATH.search(urlsplit(call.url).path))
+            if not ok or call.method != "GET" or not (call.internal_fields or admin):
+                continue
+            endpoint = endpoint_of(call.method, call.url)
+            group = groups.setdefault(endpoint, {"fields": [], "pages": [], "admin": admin})
+            group["fields"] += [f for f in call.internal_fields if f not in group["fields"]]
+            if page.url not in group["pages"]:
+                group["pages"].append(page.url)
+    bugs = []
+    for endpoint, group in groups.items():
+        fields = group["fields"][:8]
+        why = (
+            f"internal-looking fields: {', '.join(fields)}"
+            if fields
+            else "it comes from an admin-looking path"
+        )
+        bugs.append(
+            _deterministic(
+                title=f"Public API answer with internal-looking fields: {endpoint} (worth "
+                "confirming this is meant to be public)"
+                if fields
+                else f"Public API answer from an admin-looking path: {endpoint} (worth "
+                "confirming this is meant to be public)",
+                severity="low",
+                category="security",
+                page_url=group["pages"][0],
+                expected="What a signed-out visitor's browser receives is meant for visitors.",
+                actual=f"Signed out, {endpoint} answered with {why}. Worth confirming this is "
+                "meant to be public.",
+                repro_steps=[
+                    f"Signed out, open {group['pages'][0]} with the browser's network panel",
+                    f"Open the answer of {endpoint.split(' ', 1)[1]}",
+                ],
+                evidence={
+                    "check": "internal-fields",
+                    "endpoint": endpoint,
+                    "fields": fields,
+                    "admin_path": group["admin"],
+                    "suggested_fix": "Leave internal fields out of public answers (a separate "
+                    "public serializer), or confirm they're meant to be seen.",
+                    "pages": group["pages"],
+                },
+            )
+        )
+    return bugs
+
+
+def _size(n: int) -> str:
+    """Bytes for people: "150 KB", "36 MB"."""
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.0f} MB" if n >= 10_000_000 else f"{n / 1_000_000:.1f} MB"
+    return f"{max(n // 1000, 1)} KB"
 
 
 def _meta(pages: list[PageResult]) -> list[BugReport]:

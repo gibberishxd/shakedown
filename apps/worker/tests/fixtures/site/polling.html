@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Rates</title>
+  <link rel="icon" href="data:,">
+  <!-- A3. ?poll: the large rates answer is fetched again every 2 s (a timer, nobody acting) and
+       the updates three times per load; without it, rates once and updates once. A tiny health
+       check every 2 s either way (not a bug). -->
+</head>
+<body>
+  <main><h1>Rates</h1><p id="out">loading</p></main>
+  <script>
+    const poll = location.search.includes("poll");
+    const rates = () => fetch("/gen/rates").then((r) => r.json());
+    rates().then(() => { document.getElementById("out").textContent = "ready"; });
+    setInterval(() => fetch("/gen/health"), 2000);
+    if (poll) setInterval(rates, 2000);
+    for (let i = 0; i < (poll ? 3 : 1); i++) fetch("/gen/updates");
+  </script>
+</body>
+</html>

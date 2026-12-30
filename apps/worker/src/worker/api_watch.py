@@ -8,6 +8,7 @@ Bodies are read once, scanned and dropped; only redacted snippets and counts are
 The deterministic findings built from these calls are in findings.py; this module only observes.
 """
 
+import hashlib
 import json
 import re
 from urllib.parse import urlsplit
@@ -32,8 +33,10 @@ STACK_TRACES = [
     re.compile(r"\n\s+at [\w$.<>\[\] ]+ \(?[^\s()]+:\d+:\d+\)?"),  # JavaScript (Node, V8)
     re.compile(r"\n\s+at [\w$.]+\([\w$]+\.(java|kt|scala):\d+\)"),  # JVM
     re.compile(r"\n\s+at [\w.`<>]+\(.*\) in .+:line \d+"),  # .NET
-    re.compile(r"(Fatal error|Parse error|Uncaught \w+): .{0,200}? in \S+\.php on line \d+"),
-    re.compile(r"\S+\.rb:\d+:in `"),  # Ruby
+    re.compile(r"(Fatal error|Parse error|Uncaught \w+): .{0,200}? in \S{1,300}\.php on line \d+"),
+    # Ruby. A file path, bounded: an unbounded \S+ backtracked for minutes on a large compact
+    # JSON answer (no spaces) and hung the crawl (A3, D146).
+    re.compile(r"[\w./-]{1,300}\.rb:\d+:in `"),
     re.compile(r"Exception in thread \"[^\"]+\" [\w.]+(Exception|Error)"),
 ]
 SQL_ERRORS = [
@@ -64,6 +67,46 @@ SECRETS = [
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 MIN_EMAILS = 5
 SENSITIVE_KEY = re.compile(r"pass|secret|token|key|auth|session|cookie|card|cvv|ssn", re.I)
+
+# A3 (D146): field names that look internal in a public answer (worth confirming), split into
+# words (camelCase, snake_case); "cost" next to one of PUBLIC_COSTS is a price a visitor sees.
+INTERNAL_WORDS = {"commission", "override", "cost", "margin", "admin", "internal"}
+PUBLIC_COSTS = {"shipping", "delivery", "postage", "total", "tax"}
+MAX_INTERNAL_FIELDS = 8
+WORDS = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+")
+
+
+def internal_field(key: str) -> bool:
+    words = {w.lower() for w in WORDS.findall(str(key))}
+    if "cost" in words and words & PUBLIC_COSTS:
+        words.discard("cost")
+    return bool(words & INTERNAL_WORDS)
+
+
+def internal_fields(text: str) -> list[str]:
+    """Paths of a JSON body's internal-looking keys ("rates[].internal_margin"), each once."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return []
+    found: list[str] = []
+
+    def walk(value, path: str) -> None:
+        if len(found) >= MAX_INTERNAL_FIELDS:
+            return
+        if isinstance(value, dict):
+            for key, item in value.items():
+                here = f"{path}.{key}" if path else str(key)
+                if internal_field(key) and here not in found:
+                    found.append(here)
+                walk(item, here)
+        elif isinstance(value, list):
+            for item in value[:20]:
+                walk(item, f"{path}[]")
+
+    walk(data, "")
+    return found
+
 
 ID_SEGMENT = re.compile(
     r"^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,})$",
@@ -195,10 +238,18 @@ def _call(request: PlaywrightRequest) -> ApiCall:
     headers = response.headers
     call.content_type = (headers.get("content-type") or "").split(";")[0] or None
     size = int(headers.get("content-length") or 0)
+    try:
+        call.transfer_bytes = request.sizes().get("responseBodySize") or size or None
+    except PlaywrightError:
+        call.transfer_bytes = size or None
     readable = any(t in (call.content_type or "") for t in TEXT_TYPES)
     if readable and size <= MAX_BODY_BYTES and response.status not in (204, 304):
-        text = response.body()[:MAX_BODY_BYTES].decode("utf-8", errors="replace")
+        body = response.body()
+        call.transfer_bytes = call.transfer_bytes or len(body) or None
+        call.body_hash = hashlib.sha1(body).hexdigest()[:16]
+        text = body[:MAX_BODY_BYTES].decode("utf-8", errors="replace")
         call.problems = scan_body(text)
         if "json" in (call.content_type or "") and request.resource_type != "document":
             call.excerpt = json_excerpt(text)
+            call.internal_fields = internal_fields(text)
     return call

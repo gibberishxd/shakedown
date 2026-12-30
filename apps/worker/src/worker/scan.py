@@ -181,6 +181,13 @@ def passive_scan(
             should_stop=should_stop,
             skip_link=is_logout_link if login else None,
         )
+        idle = None
+        if settings.idle_watch_seconds > 0 and pages and pages[0].status is not None:
+            # A3 (D146): the start page left open while the next checks run in other tabs.
+            from worker.api_efficiency import IdleWatch
+
+            if pages[0].status < 400 and not (should_stop and should_stop()):
+                idle = IdleWatch(context, pages[0].url)
         if settings.cta_matrix and pages and not (should_stop and should_stop()):
             # A2 (D138): the start page's primary calls to action, clicked at the top, middle
             # and bottom of the page, at the run's width and on a phone.
@@ -207,6 +214,8 @@ def passive_scan(
             start = pages[0]
             if start.status is not None and start.status < 400:
                 start.static_probe = probe_static(context, start.url)
+        if idle is not None:
+            pages[0].polling = idle.finish(settings.idle_watch_seconds)
 
     return Report(
         target=target_url,

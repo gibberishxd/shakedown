@@ -158,6 +158,9 @@ def visit_page(
             if options.save_mobile_screenshot:
                 png = page.screenshot(full_page=True)
                 result.mobile_screenshot = options.save_mobile_screenshot(png, url)
+        from worker.api_efficiency import duplicates
+
+        result.duplicate_requests = duplicates(api)  # A3: this visit's repeated GETs
         return result, _links_on(page)
     finally:
         page.close()

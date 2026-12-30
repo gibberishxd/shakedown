@@ -32,6 +32,8 @@ export default defineConfig({
         // A2 (D138): the click matrix adds about a minute to every crawl; these tests are about
         // the dashboard flow, and the matrix has its own tests (apps/worker/tests).
         CTA_MATRIX: "false",
+        // A3 (D146): nor the 40 s idle watch of the start page.
+        IDLE_WATCH_SECONDS: "0",
         FAKE_SCRIPT: '[["click", {"element_id": 1}], ["finish", {"summary": "done"}]]',
         // Run 9: deep runs play this script instead of calling a model (e2e/deep.e2e.ts).
         DEEP_SCRIPT,

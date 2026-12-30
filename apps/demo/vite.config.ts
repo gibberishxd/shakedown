@@ -21,6 +21,22 @@ export default defineConfig(({ mode }) => {
 });
 
 
+/** About 150 KB of rates: 40 currency pairs, each with 500 five-minute points (deterministic). */
+function rates(internal: boolean) {
+  const codes = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "SEK", "NOK", "DKK"];
+  const pairs = codes.flatMap((a) => ["USD", "EUR", "GBP", "JPY"].filter((b) => b !== a).map((b) => `${a}/${b}`)).slice(0, 40);
+  return {
+    base: "USD",
+    updated: "2026-12-01T12:00:00Z",
+    rates: pairs.map((pair, i) => ({
+      pair,
+      rate: Number((1 + i / 37).toFixed(4)),
+      history: Array.from({ length: 500 }, (_, t) => Number((1 + i / 37 + Math.sin(t / 9) / 100).toFixed(5))),
+      ...(internal ? { internal_margin: 0.012, commission_override: 0.004 } : {}),
+    })),
+  };
+}
+
 // Benchmark v5 (A7, D145): a hashed script both builds load, as a production build's bundle is.
 const STATIC_BUNDLE = "/static/js/main.3f9a1c2b.js";
 const ASSET = /\.(?:js|mjs|css|map|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|json)$/i;
@@ -66,6 +82,26 @@ function demoApi(clean: boolean): Plugin {
         return;
       }
       res.end(JSON.stringify({ orders: profileOrders() }));
+      return;
+    }
+
+    if (path === "/api/rates") {
+      // Benchmark v5 (A3): exchange rates with a day of history per pair, about 150 KB. Bug 19:
+      // the buggy build's public answer carries internal pricing fields.
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(rates(!clean)));
+      return;
+    }
+
+    if (path === "/api/notifications") {
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ unread: 2, items: [{ id: 1, text: "New mugs are in" }, { id: 2, text: "Free returns this month" }] }));
+      return;
+    }
+
+    if (path === "/api/health") {
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ ok: true }));
       return;
     }
 

@@ -188,6 +188,18 @@
       "ApiCall": {
         "description": "A same-site fetch, xhr or document request the page made, and what its response showed\n(run 10, passive API checks: worker/api_watch.py). The body itself is never kept.",
         "properties": {
+          "body_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Body Hash"
+          },
           "content_type": {
             "anyOf": [
               {
@@ -224,6 +236,13 @@
             "default": null,
             "title": "Excerpt"
           },
+          "internal_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Internal Fields",
+            "type": "array"
+          },
           "method": {
             "title": "Method",
             "type": "string"
@@ -251,6 +270,18 @@
             ],
             "default": null,
             "title": "Status"
+          },
+          "transfer_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transfer Bytes"
           },
           "url": {
             "title": "Url",
@@ -586,6 +617,30 @@
         "title": "DeadClick",
         "type": "object"
       },
+      "DuplicateRequest": {
+        "description": "A3 (D146): a GET one page visit made several times with the same answer.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "endpoint": {
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "url",
+          "count"
+        ],
+        "title": "DuplicateRequest",
+        "type": "object"
+      },
       "FailedRequest": {
         "description": "A request that failed at the network level, or got an HTTP 4xx/5xx response.",
         "properties": {
@@ -758,6 +813,13 @@
             "title": "Dead Clicks",
             "type": "array"
           },
+          "duplicate_requests": {
+            "items": {
+              "$ref": "#/$defs/DuplicateRequest"
+            },
+            "title": "Duplicate Requests",
+            "type": "array"
+          },
           "error": {
             "anyOf": [
               {
@@ -842,6 +904,13 @@
             "default": null,
             "title": "Mobile Screenshot"
           },
+          "polling": {
+            "items": {
+              "$ref": "#/$defs/PolledEndpoint"
+            },
+            "title": "Polling",
+            "type": "array"
+          },
           "read_only_blocked": {
             "items": {
               "type": "string"
@@ -917,6 +986,45 @@
           "status"
         ],
         "title": "PageResult",
+        "type": "object"
+      },
+      "PolledEndpoint": {
+        "description": "A3 (D146): a GET the start page repeated on a timer while nobody touched it.",
+        "properties": {
+          "body_bytes": {
+            "title": "Body Bytes",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "endpoint": {
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "interval_s": {
+            "title": "Interval S",
+            "type": "number"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "watched_s": {
+            "title": "Watched S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "endpoint",
+          "url",
+          "count",
+          "interval_s",
+          "body_bytes",
+          "watched_s"
+        ],
+        "title": "PolledEndpoint",
         "type": "object"
       },
       "ScrollShift": {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { bug } from "./bugs";
+import { useRates, useUpdates } from "./live";
 import { useStore } from "./store";
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -27,6 +28,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <Link to="/" className="brand">
           Demo Shop
         </Link>
+        <UpdatesDot />
         <nav aria-label="Main">
           <NavLink to="/">Shop</NavLink>
           <NavLink to="/cart">Cart ({count})</NavLink>
@@ -82,9 +84,41 @@ export function Layout({ children }: { children: ReactNode }) {
             link, so the server's own 404 answers. The clean build uses the router (v3, C3): a
             full page load would empty the cart, which lives in memory. */}
         {bug(3) ? <a href="/return-policy">Returns policy</a> : <Link to="/returns">Returns policy</Link>}
+        <UpdatesNote />
+        <UpdatesStatus />
+        <RatesNote />
       </footer>
     </>
   );
+}
+
+// Benchmark v5 (A3): three parts of the page that show the store's updates (src/live.ts).
+function UpdatesNote() {
+  const updates = useUpdates();
+  return updates ? <p className="footer-note">{updates.unread} store updates</p> : null;
+}
+
+function UpdatesStatus() {
+  const updates = useUpdates();
+  return (
+    <p className="sr-only" role="status">
+      {updates ? `${updates.unread} store updates` : ""}
+    </p>
+  );
+}
+
+function UpdatesDot() {
+  const updates = useUpdates();
+  return updates && updates.unread > 0 ? <span className="updates-dot" aria-hidden="true" /> : null;
+}
+
+function RatesNote() {
+  const rates = useRates();
+  return rates ? (
+    <p className="footer-note">
+      Prices in {rates.base}; exchange rates from {rates.updated.slice(0, 10)}.
+    </p>
+  ) : null;
 }
 
 function SearchBar({ onEscape }: { onEscape: () => void }) {
