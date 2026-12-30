@@ -126,9 +126,9 @@ judge believes a report over the replay; bug 12 never found; logout (bug 11) unr
 the saved sign-in (the owner's call). Rule-b matches stay hand-checked (OPEN_QUESTIONS 15).
 A1, A2 and A5 (sideways shifts, dead clicks, read-only mode; D137–D142) merged in #65–#67.
 
-**Missed bug classes (2026-12-15 to 12-25, stacked PRs #68–#77 open, CI green):** the click
+**Missed bug classes (2026-12-15 to 12-25, PRs #68–#77, merged 2026-12-30):** the click
 point (D143), evidence and replay (B1/B2, D144), stale deploys (A7, D145), API efficiency (A3,
 D146), content vs UI (A4, D147), localisation (A6, D148), inputs that ignore typing (A8, D149),
-interaction hazards (A9, D150), the focus (B3, D151); the shop has 22 planted bugs. **Next:** the
-owner's review of #68–#77, then benchmark v5 (`docs/RUN_PLAN_11.md`), which waits for the owner's
-yes; the open calls are listed at the end of that plan.
+interaction hazards (A9, D150), the focus (B3, D151); the shop has 22 planted bugs. **Next:**
+benchmark v5 (`docs/RUN_PLAN_11.md`), which waits for the owner's yes; the open calls are
+listed at the end of that plan.
