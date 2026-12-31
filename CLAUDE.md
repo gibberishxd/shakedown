@@ -133,7 +133,8 @@ interaction hazards (A9, D150), the focus (B3, D151); the shop has 22 planted bu
 benchmark v5 (`docs/RUN_PLAN_11.md`), which waits for the owner's yes; the open calls are
 listed at the end of that plan.
 
-**Project review (2026-12-30):** every document checked against the code and updated. Two defects
-found and not fixed yet, both waiting for the owner's go-ahead (`docs/PROGRESS.md`, "Where things
-stand"): a passive scan can press a button that covers a link (`dead_clicks.py: _click_once`), and
+**Project review (2026-12-30):** every document checked against the code and updated. The passive
+scan's click on whatever covers a link is fixed (D152, 2026-12-31). Two defects are open, both
+waiting for the owner's go-ahead (`docs/PROGRESS.md`, "Where things stand"): the recheck of dead
+controls can press another button when the page changed (`dead_clicks.py: recheck_candidates`), and
 `docker-compose.prod.yml` doesn't pass the sign-in and API-key settings to the containers.

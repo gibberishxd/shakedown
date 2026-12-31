@@ -298,13 +298,12 @@ and `password=`-style values; a logging filter applies it to every log line.
 reach internal services (SSRF). Enforcing in code, not in the prompt, means a confused or
 manipulated model can't get around it.
 
-**Weak spots:** **a known gap, found 2026-12-30 and not fixed yet:** `check_mode` guards the clicks
-the agents ask for, but the crawl's dead-click check (`dead_clicks.py: _click_once`, D138) presses
-the mouse at a link's position without asking it. If a button lies on top of the link, the button
-is pressed, in passive mode too and whatever the deny list says; read-only mode still stops the
-request. The proxy forwards plain HTTP one request per connection (simple but slower). In production I'd run
-a hardened egress proxy (e.g. Stripe's smokescreen) and firewall the worker's network as a second
-layer.
+**Weak spots:** one click isn't checked yet (found 2026-12-31, open): after an interactive or deep
+run, `recheck_candidates` clicks an agent's dead control again on a fresh page and finds it by its
+position (a CSS path), so if the page changed, another button is pressed without the deny list.
+Passive scans never get there: they run no agent. The proxy forwards plain HTTP one request per
+connection (simple but slower). In production I'd run a hardened egress proxy (e.g. Stripe's
+smokescreen) and firewall the worker's network as a second layer.
 
 **Interview Q&A**
 1. *What is SSRF and why does a testing tool care?* Server-side request forgery: tricking a
@@ -1907,6 +1906,20 @@ the element is fully on the screen, that nothing around it is hidden or faded, a
 `elementFromPoint` finds at its centre. When a header has slid away, the matrix scrolls up
 300 px and tries again, as a visitor would.
 
+**What the matrix may press (D152).** The matrix looks before it presses. It moves the mouse to the
+link, waits 100 ms (a card's "Quick add" often shows only under the pointer), asks the browser what
+is there now, and presses only the link itself or another link that passes the same rules (same
+site, not on the deny list). A button, a field, a frame or anything with a click handler of its
+own, on top of the link or inside it, is never pressed, and the trial gives no verdict. Something
+inert on top (planted bug 15's `<span>`) isn't pressed either: a click there can't reach the link,
+which is the finding. Before, the matrix pressed whatever was there, a cookie banner's "Accept"
+included.
+
+A page can't ask the browser which elements listen for clicks, so `NOTE_HANDLERS_JS` runs before
+the page's own scripts, in the matrix's pages only, and notes every element that
+`addEventListener` gets a click or press listener for. React registers one listener at the root,
+so its handlers are read from the element's props.
+
 **Why a recheck.** A click can do nothing for good reasons the agent created: "Show more" with
 nothing left, a form already saved, a slow handler. Clicking again on a fresh load of the page
 separates those from a control that is dead by construction. Only rechecked candidates count.
@@ -1923,6 +1936,9 @@ by itself (a carousel) makes every click look alive; controls inside state the f
    `:focus-within` changes no DOM node; `innerText` skips hidden content, so it changes.
 3. *Why medium and not high?* Some things that look clickable are decoration. When a control
    works at the top and dies once scrolled, it's certainly meant to work: that stays high.
+4. *Why no verdict when a button covers the link?* Pressing it could accept cookies or delete
+   something, and passive mode promises not to. Without pressing it we don't know what a visitor
+   gets, and guessing "dead" would be a false alarm.
 
 ## Missed bug classes: where a click lands (`dead_clicks.py: CLICK_POINT_JS, POINT_JS`, `deep/toolbox.py: COVERED_JS`, D143)
 

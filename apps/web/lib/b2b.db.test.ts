@@ -123,8 +123,10 @@ describe.skipIf(!hasTestDb)("B2B foundations (database)", () => {
 
     it("doesn't count last month's runs", async () => {
       const a = await workspace("a", 1);
-      const lastMonth = new Date();
-      lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1);
+      // Day 0 of this month: the last day of the previous one. "One month back" from the 31st lands
+      // in this month again when the previous one is shorter (31 December → "31 November").
+      const now = new Date();
+      const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0));
       await addRun(a.id, lastMonth);
       expect((await startRun(signedIn(a.id), { targetUrl: DEMO, mode: "passive" }, "ip")).ok).toBe(true);
     });

@@ -594,10 +594,13 @@ def _dead_clicks(pages: list[PageResult]) -> list[BugReport]:
             fails = ", ".join(f"the {t.position} (scrolled to {t.scroll_y} px)" for t in dead)
             covered = [t for t in dead if not t.on_target]
             instead = (
-                f" There the click lands on {covered[0].hit}, which lies on top of it."
+                f" There the click lands on {covered[0].hit}, which lies on top of it, so it "
+                "never reaches the link."
                 if covered
                 else ""
             )
+            if any(not t.pressed for t in covered):
+                instead += " (What lies on top wasn't pressed: Shakedown only presses the link.)"
             fix = (
                 "Something covers the link once the page is scrolled: remove it, make it the "
                 "link, or give it pointer-events: none."

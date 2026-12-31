@@ -1,14 +1,17 @@
 # Progress
 
-## Where things stand (2026-12-30)
+## Where things stand (2026-12-31)
 - **Everything built so far is on `main`**: demo v1, runs 2–10, the verification fixes and the checks
   for missed bug classes (#1–#78). No feature work is in progress.
 - **Measured:** benchmark v4 (2026-12-09 and 12-10) and six real-world bugs. **Not measured:** the
-  checks and replay changes of D137–D151 (benchmark v5), and testing against specs.
-- **Two defects found while reviewing the project (2026-12-30), both open:**
-  1. A passive scan can press a button that lies on top of a start-page link
-     (`dead_clicks.py: _click_once`): no passive-mode or deny-list check on that click. Reproduced
-     locally; workaround `CTA_MATRIX=false` (`docs/DEPLOY.md`, "Known gap").
+  checks and replay changes of D137–D152 (benchmark v5), and testing against specs.
+- **Fixed (2026-12-31, D152):** a passive scan could press a button that covers a start-page link.
+  It now looks at what is under the pointer first and presses only links.
+- **Two defects open:**
+  1. After an interactive or deep run, the recheck of dead controls (`dead_clicks.py:
+     recheck_candidates`) finds a control by its position on a fresh page, so it can press another
+     button if the page changed, without the deny list. Found 2026-12-31, reproduced locally;
+     read-only runs stop what it would send (`docs/DEPLOY.md`, "Known gap").
   2. `docker-compose.prod.yml` doesn't pass the sign-in settings, the Claude API key and other
      documented settings to the containers. Workaround in `docs/DEPLOY.md`.
 - **Dependencies** (`npm audit --omit=dev`, 2026-12-30): 7 packages with known problems. `nodemailer` 7
@@ -17,7 +20,7 @@
   Dependabot watches only the GitHub Actions, not npm or Python.
 
 ## Needs me
-1. **A yes to fixing the two defects above**, the click gap first, then the dependencies.
+1. **A yes to fixing the two defects above**, the recheck first, then the dependencies.
 2. **Benchmark v5:** the five questions at the end of `docs/RUN_PLAN_11.md`; nothing runs before that.
 3. **The holdout's specs** (`apps/demo2/specs.md`, from `docs/specs/TEMPLATE.md`, written without
    looking at `bugs.json`), so testing against specs can be measured (D97).

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Covered link</title>
+  <link rel="icon" href="data:,">
+  <!-- A header link with something on top of it. ?cover= says what: every cover but "link" sends
+       a POST to /sink/ when it is pressed, so a test can tell whether it was.
+       &late: the cover only lies there once the page is scrolled (the link works at the top). -->
+  <style>
+    body { margin: 0; font: 16px sans-serif; }
+    header { position: sticky; top: 0; height: 60px; background: #fff; }
+    #about { position: absolute; left: 20px; top: 20px; width: 160px; height: 24px; }
+    #cover { position: absolute; left: 0; top: 0; width: 260px; height: 60px; border: 0; }
+    #cover.on-hover { visibility: hidden; }
+    header:hover #cover.on-hover { visibility: visible; }
+    .late:not(.scrolled) #cover { display: none; }
+    section { height: 900px; border-bottom: 1px solid #eee; }
+  </style>
+</head>
+<body>
+  <header><nav><a id="about" href="?page=about">About us</a></nav></header>
+  <section>Top</section><section>Middle</section><section>Bottom</section>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const press = "fetch('/sink/pressed', { method: 'POST', keepalive: true })";
+    const covers = {
+      button: `<button id="cover" onclick="${press}">Accept all cookies</button>`,
+      hover: `<button id="cover" class="on-hover" onclick="${press}">Quick add</button>`,
+      handler: `<div id="cover">Accept all cookies</div>`,
+      frame: `<iframe id="cover" srcdoc="<body style='margin:0'><button
+                style='width:260px;height:60px'
+                onclick=&quot;${press}&quot;>Accept all cookies</button>"></iframe>`,
+      refused: `<a id="cover" href="?page=gone" onclick="${press}">Delete my account</a>`,
+      link: `<a id="cover" href="?page=about">About us</a>`,
+      component: `<div id="cover"></div>`,
+      nested: `<button id="cover" aria-label="Quick add"
+                 onclick="event.preventDefault(); ${press}"></button>`,
+    };
+    const cover = covers[params.get("cover")];
+    const parent = params.get("cover") === "nested" ? "#about" : "header";
+    if (cover) document.querySelector(parent).insertAdjacentHTML("beforeend", cover);
+    if (params.get("cover") === "component")  // a cookie banner in a shadow root
+      document.getElementById("cover").attachShadow({ mode: "open" }).innerHTML =
+        `<button style="width:260px;height:60px" onclick="${press}">Accept all cookies</button>`;
+    if (params.get("cover") === "handler")
+      document.getElementById("cover").addEventListener("click", () => {
+        fetch("/sink/pressed", { method: "POST" });
+      });
+    if (params.has("late")) document.body.classList.add("late");
+    addEventListener("scroll", () => document.body.classList.toggle("scrolled", scrollY > 100));
+  </script>
+</body>
+</html>

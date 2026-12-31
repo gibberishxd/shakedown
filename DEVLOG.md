@@ -224,3 +224,12 @@ Benchmark scores go here too, once Phase 2 exists.
   never passes the sign-in settings or the Claude API key.
 - Learned: a safety rule has to sit where the click happens, not only where the agent asks for it;
   and a documented setting is only real once `docker compose config` shows it in the container.
+
+## 2026-12-31 (the passive scan's click fixed, D152)
+- The dead-click check pressed whatever covered a link. Now it moves the mouse there, looks, and
+  presses only links; planted bug 15 is still found, without pressing what covers it.
+- Writing the tests showed two more ways in: a button that appears only on hover, and one inside the
+  link itself. Checking the same code turned up another bug, still open: the recheck finds a
+  control by its position and can press a different one.
+- Learned: "find the point, then click it" is two steps, and the page can change in between; look
+  last, right before the press.
