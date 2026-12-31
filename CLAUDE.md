@@ -135,6 +135,6 @@ listed at the end of that plan.
 
 **Project review (2026-12-30):** every document checked against the code and updated. The passive
 scan's click on whatever covers a link (D152) and the repeated click on another control in the same
-place (D153) are fixed (2026-12-31). One defect is open and waits for the owner's go-ahead
-(`docs/PROGRESS.md`, "Where things stand"): `docker-compose.prod.yml` doesn't pass the sign-in and
-API-key settings to the containers.
+place (D153) are fixed (2026-12-31), and so is `docker-compose.prod.yml`, which dropped 36 settings (D154): **a new
+setting goes into that file too**, or `tests/test_prod_compose.py` fails. No known defect of the
+review is open; the dependency updates wait for the owner's go-ahead (`docs/PROGRESS.md`).

@@ -25,6 +25,7 @@ worker = "worker.main:main"
 dev = [
     "moto[s3]>=5.1",
     "pytest>=9.2.0",
+    "pyyaml>=6.0",
     "ruff>=0.17.3",
 ]
 

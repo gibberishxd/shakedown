@@ -237,3 +237,11 @@ Benchmark scores go here too, once Phase 2 exists.
   and every dropdown is one component now: the browser's own arrow sat against the edge.
 - A quota test failed only because of the date: one month before 31 December is "31 November", which
   rolls over to 1 December.
+
+## 2026-12-31 (the production file passes every setting, D154)
+- `docker-compose.prod.yml` dropped 36 settings, so in production nobody could have signed in and the
+  Claude key would have done nothing. It names all of them now; a test compares it with the code.
+- Broke on the way: the README's first step, `cp .env.example .env`, gave a worker that didn't start
+  (a blank price isn't a number). My own `.env` doesn't have those lines, so it never showed.
+- Learned: a list kept by hand next to the code goes out of date without a sound; let a test compare
+  the two.

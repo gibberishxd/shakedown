@@ -75,3 +75,11 @@ def test_no_local_apps_by_default():
         "http://localhost:5175",
         "http://localhost:5176",
     ]
+
+
+def test_a_fresh_copy_of_the_example_settings_starts_the_worker():
+    # README: `cp .env.example .env`. A blank line is an empty string, which isn't a number.
+    from worker.config import REPO_ROOT
+
+    settings = Settings(_env_file=REPO_ROOT / ".env.example")
+    assert settings.openai_compat_input_price == settings.openai_compat_output_price == 0
