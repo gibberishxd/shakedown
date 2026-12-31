@@ -285,13 +285,10 @@ deep mode recognised 5 of 6 in runs 9 and 10 (`docs/REAL_WORLD.md`), one run per
 interval is still wide (44–97%).
 
 ## Next steps, in order
-1. **Fix the recheck's click** (`docs/DEPLOY.md`, "Known gap"): it finds a control by position on a
-   fresh page and can press another button. A safety promise comes before any new feature. (The
-   passive scan's own click gap is fixed: D152.)
-2. **Make the production compose file pass every documented setting**, and start it once with real
+1. **Make the production compose file pass every documented setting**, and start it once with real
    sign-in.
-3. **Benchmark v5** (`docs/RUN_PLAN_11.md`, the owner's OK first), then more deep runs on the
+2. **Benchmark v5** (`docs/RUN_PLAN_11.md`, the owner's OK first), then more deep runs on the
    real-world bugs, so that "5 of 6" rests on more than one run each.
-4. **Repeat the manual-test comparison** on two or three sites nobody here built. It says more about
+3. **Repeat the manual-test comparison** on two or three sites nobody here built. It says more about
    real use than another planted bug.
-5. **"Before building" above:** show the report to 5 QA leads before items 4, 5, 7 and 8.
+4. **"Before building" above:** show the report to 5 QA leads before items 4, 5, 7 and 8.

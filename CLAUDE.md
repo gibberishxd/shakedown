@@ -134,7 +134,7 @@ benchmark v5 (`docs/RUN_PLAN_11.md`), which waits for the owner's yes; the open 
 listed at the end of that plan.
 
 **Project review (2026-12-30):** every document checked against the code and updated. The passive
-scan's click on whatever covers a link is fixed (D152, 2026-12-31). Two defects are open, both
-waiting for the owner's go-ahead (`docs/PROGRESS.md`, "Where things stand"): the recheck of dead
-controls can press another button when the page changed (`dead_clicks.py: recheck_candidates`), and
-`docker-compose.prod.yml` doesn't pass the sign-in and API-key settings to the containers.
+scan's click on whatever covers a link (D152) and the repeated click on another control in the same
+place (D153) are fixed (2026-12-31). One defect is open and waits for the owner's go-ahead
+(`docs/PROGRESS.md`, "Where things stand"): `docker-compose.prod.yml` doesn't pass the sign-in and
+API-key settings to the containers.
