@@ -117,7 +117,7 @@ def test_intercepted_by_reads_playwrights_call_log():
 DEAD = "/dead-controls.html"
 
 
-def _toolbox(context, site_url):
+def _toolbox(context, site_url, path=DEAD):
     from urllib.parse import urlsplit
 
     from worker.deep.toolbox import Toolbox, ToolboxConfig
@@ -128,7 +128,7 @@ def _toolbox(context, site_url):
     )
     page = context.new_page()
     page.set_viewport_size(DESKTOP)
-    box = Toolbox(page, guard, ToolboxConfig(target_url=f"{site_url}{DEAD}"))
+    box = Toolbox(page, guard, ToolboxConfig(target_url=f"{site_url}{path}"))
     box.start()
     return box
 
@@ -451,12 +451,56 @@ def test_a_passive_scan_never_presses_a_button_over_a_link(
 
 
 def test_a_recheck_never_presses_what_covers_the_control(context, site_url, received_posts):
-    from worker.dead_clicks import recheck_candidates
-    from worker.report import ClickTrial, DeadClick, PageResult
+    from worker.dead_clicks import candidate, recheck_candidates, visible_point
+    from worker.report import PageResult
 
-    trial = ClickTrial(position="agent", scroll_y=0, viewport_width=1280, viewport_height=700,
-                       hit="a", on_target=True)  # fmt: skip
-    click = DeadClick(name="About us", selector="#about", source="agent", trials=[trial])
+    tab = context.new_page()
+    tab.set_viewport_size(DESKTOP)
+    tab.goto(f"{site_url}{COVERED}")  # nothing on top yet
+    click = candidate("About us", None, visible_point(tab.locator("#about")), tab)
     page = PageResult(url=f"{site_url}{COVERED}?cover=button", status=200, dead_clicks=[click])
     assert recheck_candidates(context, [page]) == 1
     assert received_posts == [] and page.dead_clicks == []
+
+
+# --- D153: a control is pressed again only if it is still the same control ------------------------
+
+MOVED = "/moved-control.html"
+
+
+@pytest.mark.parametrize(
+    ("kind", "selector"),
+    [("name", "main > button"), ("icon", "main > button"), ("href", "main > a")],
+)
+def test_a_recheck_never_presses_another_control_in_the_same_place(
+    context, site_url, received_posts, kind, selector
+):
+    from worker.dead_clicks import recheck_candidates
+
+    box = _toolbox(context, site_url, f"{MOVED}?kind={kind}")
+    url = box.page.url
+    result = box.call("click", {"selector": selector})
+    assert "Nothing happened" in result.text and len(box.pages[url].dead_clicks) == 1
+    assert recheck_candidates(context, box.pages.values()) == 1
+    assert received_posts == []  # another control is there now: not pressed
+    assert box.pages[url].dead_clicks == []  # and the first one was never confirmed dead
+
+
+def test_the_matrix_never_presses_another_link_in_the_same_place(context, site_url, received_posts):
+    [cta] = cta_matrix(context, f"{site_url}{MOVED}?kind=header", [DESKTOP])
+    assert cta.name == "About us" and cta.trials == []
+    assert received_posts == []
+
+
+@pytest.mark.parametrize("kind", ["name", "icon", "href", "header"])
+def test_the_control_that_moved_in_really_sends(context, site_url, received_posts, kind):
+    page = context.new_page()  # the fixture's premise
+    for _ in range(2):
+        page.goto(f"{site_url}{MOVED}?kind={kind}")
+    box = page.locator("main button, main a").bounding_box()
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    for _ in range(30):
+        if received_posts:
+            break
+        page.wait_for_timeout(100)
+    assert received_posts == ["/sink/pressed"]

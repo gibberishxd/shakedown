@@ -2671,10 +2671,34 @@ the owner's, the choice made:
   listen at the root, so counting them would excuse every cover); a closed shadow root on a plain
   `<div>` looks inert. Verification replays still press something on top that isn't a control
   (D144).
-- **Found on the way, open:** the recheck finds its control by position on a fresh page, so if the
-  page changed it can press another button (`docs/PROGRESS.md`). And the loop agent's click on a
+- **Found on the way:** the recheck finds its control by position on a fresh page, so if the page
+  changed it can press another button (fixed: D153). Still open: the loop agent's click on a
   link lands on a button placed inside that link; only interactive runs have that agent, and the
   deny list misses such a button only when it has no text of its own (an icon).
 - **Alternatives:** turn the matrix off in passive mode (loses bug 15's class where most scans run);
   press with the network cut off (the page's own state still changes, and it still isn't a link);
   Playwright's `click()` (it scrolls until the link is free, which hides the bug: D138).
+
+## D153. A click repeated on a fresh page presses the same control or nothing (2026-12-31)
+- **Context:** two checks look at a control on one load of a page and press it on another: the
+  recheck of an agent's dead control (D140) and the click matrix (D138). Both found it by its CSS
+  path, which says where it is, not what it is. Reproduced on local pages: the agent's "Learn more"
+  did nothing, and the recheck pressed "Delete my account", which was the first button on the next
+  load; the matrix pressed "Leave the team" where "About us" had been. The deny list had passed the
+  first control, not the one that was pressed. The matrix runs in passive scans too.
+- **Decision (`dead_clicks.py`):** `IDENTITY_JS` describes a control in one string: its tag and type,
+  its text, `aria-label`, `title`, `value` and `alt`, and where it leads (`href`, `formaction` or the
+  form's action); an icon button without any words is described by its markup. `DeadClick.identity`
+  keeps it from the first look. `_click_once` compares it at its last look before the press (D152)
+  and does nothing when it differs. A candidate that can't be pressed again is dropped, not
+  reported: "dead" needs two clicks on the same control.
+- **Tests ($0):** a page whose control is replaced on the second visit, in four ways: another name,
+  another icon, the same name leading elsewhere, another header link. Each replacement is first
+  shown to send a POST when pressed; the recheck and the matrix send none. The demo shop and the
+  holdout, buggy and clean, give the same findings as before.
+- **Weak spots:** a control whose text or address changes on every load (a counter, a token in the
+  link) is never confirmed dead: a miss, not a wrong click. Two controls that look the same and lead
+  nowhere different ("Edit" in two rows) still count as the same.
+- **Alternatives:** run the deny list again on the new control (stops "Delete", not a harmless-looking
+  button nobody meant to press); compare the name only (icon buttons have none, and two links can
+  share one); find the control by its name instead of its place (several can match).

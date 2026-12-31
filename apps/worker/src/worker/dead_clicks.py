@@ -26,7 +26,8 @@ a CTA (D152): the mouse is moved there first (some buttons only show under it), 
 under the pointer is looked at, and it is pressed only when it is the CTA itself or another link
 that passes the same rules. Something inert on top means a click there never reaches the CTA:
 dead, without a press. Another control there (on top of the CTA or inside it), or anything that
-handles clicks itself, gives no verdict.
+handles clicks itself, gives no verdict. Every click is on a fresh load, so the control found by its
+CSS path must also still be the same control (D153, `IDENTITY_JS`): otherwise nothing is pressed.
 """
 
 import time
@@ -66,6 +67,19 @@ LINK_JS = """(a) => {
   return name ? { name: name.slice(0, 60), href: a.href, aria_label } : null;
 }"""
 
+# D153: what a control is, as one string: its type, its words and labels, where it leads. A CSS path
+# only says where it is, and a page can put another control there on the next load. `textContent`
+# includes hidden text, so a tooltip shown by :hover changes nothing. With no words at all (an icon
+# button), its markup tells it apart.
+IDENTITY_JS = """(el) => {
+  const labels = ['aria-label', 'title', 'value', 'alt'].map((a) => el.getAttribute(a) || '');
+  const words = [el.textContent, ...labels].map((t) => t.trim().replace(/\\s+/g, ' '));
+  const leads = el.getAttribute('href') || el.getAttribute('formaction')
+    || (el.form && el.form.getAttribute('action')) || '';
+  const what = words.some(Boolean) ? words : [el.innerHTML];
+  return JSON.stringify([el.localName, el.getAttribute('type') || '', ...what, leads]);
+}"""
+
 CTAS_JS = """(max) => {
   const cssPath = /*CSS_PATH*/;
   const visible = (el) => {
@@ -81,11 +95,14 @@ CTAS_JS = """(max) => {
     const top = a.getBoundingClientRect().top;
     const primary = a.closest(inChrome) || top < window.innerHeight;
     if (!primary) continue;
-    found.push({ ...link, selector: cssPath(a), chrome: !!a.closest(inChrome) });
+    found.push({ ...link, selector: cssPath(a), identity: (/*IDENTITY*/)(a),
+                 chrome: !!a.closest(inChrome) });
   }
   found.sort((x, y) => (y.chrome ? 1 : 0) - (x.chrome ? 1 : 0));
   return found.slice(0, max);
-}""".replace("/*CSS_PATH*/", CSS_PATH_JS).replace("/*LINK*/", LINK_JS)
+}"""
+CTAS_JS = CTAS_JS.replace("/*CSS_PATH*/", CSS_PATH_JS).replace("/*LINK*/", LINK_JS)
+CTAS_JS = CTAS_JS.replace("/*IDENTITY*/", IDENTITY_JS)
 
 # Watches the page for effects of the next click; read back with WATCH_READ_JS, removed with
 # UNWATCH_JS. An agent's page is watched once per click: each watch replaces the last one, and
@@ -211,7 +228,7 @@ POINT_JS = """(el) => {
   const closed = (n) => !on && (!!n.shadowRoot || n.localName.includes('-'));
   let acts = false;
   for (let n = hit; n && !n.contains(el); n = n.parentElement) acts ||= handles(n) || closed(n);
-  return { x, y, selector: cssPath(el), disabled,
+  return { x, y, selector: cssPath(el), identity: (/*IDENTITY*/)(el), disabled,
            box: { x: r.left, y: r.top, width: r.width, height: r.height },
            hit_box: hr ? { x: hr.left, y: hr.top, width: hr.width, height: hr.height } : null,
            hit_control: !!other,
@@ -221,7 +238,7 @@ POINT_JS = """(el) => {
            on_target: on };
 }"""
 POINT_JS = POINT_JS.replace("/*CSS_PATH*/", CSS_PATH_JS).replace("/*CLICK_POINT*/", CLICK_POINT_JS)
-POINT_JS = POINT_JS.replace("/*LINK*/", LINK_JS)
+POINT_JS = POINT_JS.replace("/*LINK*/", LINK_JS).replace("/*IDENTITY*/", IDENTITY_JS)
 
 # Runs before the page's own scripts, in the matrix's pages only: notes which elements listen for
 # clicks (the browser doesn't tell a page), so what lies on a link can be judged unpressed (D152).
@@ -248,7 +265,14 @@ def primary_ctas(page: Page, max_ctas: int = MAX_CTAS, signed_in: bool = False) 
     for item in found:
         if not may_follow(item, page.url, signed_in):
             continue
-        ctas.append(DeadClick(name=item["name"], selector=item["selector"], href=item["href"]))
+        ctas.append(
+            DeadClick(
+                name=item["name"],
+                selector=item["selector"],
+                identity=item["identity"],
+                href=item["href"],
+            )
+        )
         if len(ctas) >= max_ctas:
             break
     return ctas
@@ -295,7 +319,7 @@ def cta_matrix(
                     context,
                     url,
                     viewport,
-                    cta.selector,
+                    cta,
                     position,
                     save=save,
                     follow=lambda link: may_follow(link, url, signed_in),
@@ -309,7 +333,7 @@ def _click_once(
     context: BrowserContext,
     url: str,
     viewport: dict,
-    selector: str,
+    control: DeadClick,
     position: str,
     scroll_to: int | None = None,
     save: Save | None = None,
@@ -321,7 +345,8 @@ def _click_once(
     (B1): this screen size and scroll position, the element outlined, what lies on top too.
 
     D152: only the element is pressed, or a link on top of it that `follow` allows. Something
-    inert on top is a dead trial with `pressed` False; a control on top of it or in it, None."""
+    inert on top is a dead trial with `pressed` False; a control on top of it or in it, None.
+    D153: and only while it is still `control`; None when another one is in its place now."""
     page = context.new_page()
     try:
         page.add_init_script(NOTE_HANDLERS_JS)
@@ -330,19 +355,20 @@ def _click_once(
         wait_until_quiet(page)
         target = scroll_to if scroll_to is not None else _position_y(page, position)
         scroll_like_a_visitor(page, target)
-        point = visible_point(page.locator(selector).first)
+        point = visible_point(page.locator(control.selector).first)
         if point is None and int(page.evaluate("() => scrollY")) > 0:
             # A hide-on-scroll header shows again when the visitor scrolls up a little.
             scroll_like_a_visitor(page, max(int(page.evaluate("() => scrollY")) - BACK_UP_PX, 0))
-            point = visible_point(page.locator(selector).first)
+            point = visible_point(page.locator(control.selector).first)
             position = f"{position}, after scrolling up"
         if point is None:
             return None
         with ClickWatch(page, point["x"], point["y"]) as watch:
             page.mouse.move(point["x"], point["y"])
             page.wait_for_timeout(HOVER_MS)
-            point = visible_point(page.locator(selector).first)  # what is there with the mouse on
-            if point is None:
+            # What is there now, with the mouse on it: the last look before the press.
+            point = visible_point(page.locator(control.selector).first)
+            if point is None or point["identity"] != control.identity:
                 return None
             taken = point["hit_control"] or point["hit_acts"]  # by something else that acts
             if point["hit_link"]:
@@ -590,6 +616,7 @@ def candidate(name: str, href: str | None, point: dict, page: Page) -> DeadClick
     return DeadClick(
         name=name[:60] or "(unnamed)",
         selector=point["selector"],
+        identity=point["identity"],
         href=href,
         source="agent",
         trials=[trial],
@@ -608,7 +635,8 @@ def recheck_candidates(
 ) -> int:
     """Click each agent candidate again on a fresh load of its page, at the same size and
     scroll position, with a real mouse click. One still dead is kept (a finding, see
-    findings._dead_everywhere); one that works now, or isn't on a fresh page, is dropped.
+    findings._dead_everywhere); one that works now, or isn't on a fresh page, is dropped, and so
+    is one whose place another control has taken (D153: that one isn't pressed).
     Returns how many were re-clicked."""
     done = 0
     for page in pages:
@@ -626,7 +654,7 @@ def recheck_candidates(
                 context,
                 page.url,
                 size,
-                click.selector,
+                click,
                 "recheck",
                 scroll_to=first.scroll_y,
                 save=save,

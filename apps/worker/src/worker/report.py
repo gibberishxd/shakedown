@@ -130,6 +130,8 @@ class DeadClick(BaseModel):
 
     name: str
     selector: str
+    # D153: what the control is (dead_clicks.IDENTITY_JS); without it, it is never pressed again
+    identity: str | None = None
     href: str | None = None
     trials: list[ClickTrial] = Field(default_factory=list)
     # D140: "matrix" (the start page's CTAs) or "agent" (a click of the agent's that did

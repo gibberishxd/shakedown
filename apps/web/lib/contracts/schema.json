@@ -585,6 +585,18 @@
             "default": null,
             "title": "Href"
           },
+          "identity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Identity"
+          },
           "name": {
             "title": "Name",
             "type": "string"

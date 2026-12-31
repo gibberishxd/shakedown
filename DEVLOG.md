@@ -229,8 +229,8 @@ Benchmark scores go here too, once Phase 2 exists.
 - The dead-click check pressed whatever covered a link. Now it moves the mouse there, looks, and
   presses only links; planted bug 15 is still found, without pressing what covers it.
 - Writing the tests showed two more ways in: a button that appears only on hover, and one inside the
-  link itself. Checking the same code turned up another bug, still open: the recheck finds a
-  control by its position and can press a different one.
+  link itself. Checking the same code turned up another bug: the recheck finds a control by its
+  position and can press a different one (fixed the same day, D153; the matrix had it too).
 - Learned: "find the point, then click it" is two steps, and the page can change in between; look
   last, right before the press.
 - The run form takes an address without `https://` (`example.com`; `localhost:5173` gets `http://`),

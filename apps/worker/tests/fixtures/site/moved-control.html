@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moved control</title>
+  <link rel="icon" href="data:,">
+  <!-- D153. The first visit shows one dead control; every later one has another control in the
+       same place, which sends a POST to /sink/ when it is pressed. ?kind= says which pair:
+       a button with another name, an icon button with another icon, a link that leads elsewhere,
+       or (in the header) a link with another name. -->
+  <style> body { margin: 0; font: 16px sans-serif; } svg { width: 24px; height: 24px; } </style>
+</head>
+<body>
+  <main></main>
+  <script>
+    const press = "event.preventDefault(); fetch('/sink/pressed', { method: 'POST', keepalive: true })";
+    const icon = (path) => `<svg viewBox="0 0 24 24"><path d="${path}"/></svg>`;
+    const pairs = {
+      name: [`<button>Learn more</button>`,
+             `<button onclick="${press}">Delete my account</button>`],
+      icon: [`<button>${icon("M4 4h16v16H4z")}</button>`,
+             `<button onclick="${press}">${icon("M6 6l12 12M18 6L6 18")}</button>`],
+      href: [`<a href="?page=details" onclick="event.preventDefault()">Details</a>`,
+             `<a href="?page=remove" onclick="${press}">Details</a>`],
+      header: [`<header><a href="?page=about">About us</a></header>`,
+               `<header><a href="?page=out" onclick="${press}">Leave the team</a></header>`],
+    };
+    const kind = new URLSearchParams(location.search).get("kind");
+    const visits = Number(localStorage.getItem(kind) || 0);
+    localStorage.setItem(kind, visits + 1);
+    document.querySelector("main").innerHTML = pairs[kind][visits ? 1 : 0];
+  </script>
+</body>
+</html>

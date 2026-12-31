@@ -298,12 +298,9 @@ and `password=`-style values; a logging filter applies it to every log line.
 reach internal services (SSRF). Enforcing in code, not in the prompt, means a confused or
 manipulated model can't get around it.
 
-**Weak spots:** one click isn't checked yet (found 2026-12-31, open): after an interactive or deep
-run, `recheck_candidates` clicks an agent's dead control again on a fresh page and finds it by its
-position (a CSS path), so if the page changed, another button is pressed without the deny list.
-Passive scans never get there: they run no agent. The proxy forwards plain HTTP one request per
-connection (simple but slower). In production I'd run a hardened egress proxy (e.g. Stripe's
-smokescreen) and firewall the worker's network as a second layer.
+**Weak spots:** the proxy forwards plain HTTP one request per connection (simple but slower). In
+production I'd run a hardened egress proxy (e.g. Stripe's smokescreen) and firewall the worker's
+network as a second layer.
 
 **Interview Q&A**
 1. *What is SSRF and why does a testing tool care?* Server-side request forgery: tricking a
@@ -1924,9 +1921,15 @@ so its handlers are read from the element's props.
 nothing left, a form already saved, a slow handler. Clicking again on a fresh load of the page
 separates those from a control that is dead by construction. Only rechecked candidates count.
 
+**The same control, not the same place (D153).** A CSS path says where a control is ("the first
+button in main"), and a page can put another one there on the next load. So the candidate also
+keeps what it is (`IDENTITY_JS`: its type, text, labels and where it leads; an icon button's markup).
+The recheck compares it right before the press; if it differs, nothing is pressed and the candidate
+is dropped. The matrix does the same: it collects the links on one load and presses them on others.
+
 **Weak spots.** Effects we can't see (clipboard, audio, canvas) look dead; a page that changes
 by itself (a carousel) makes every click look alive; controls inside state the fresh load lacks
-(an open modal) are dropped; the loop's flow agents aren't rechecked.
+(an open modal) are dropped, and so are controls whose text or address changes on every load; the loop's flow agents aren't rechecked.
 
 **Interview Q&A**
 1. *Why a real mouse click at the centre instead of Playwright's `click()`?* Playwright waits
