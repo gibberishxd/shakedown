@@ -1133,6 +1133,10 @@ docs/DEPLOY.md with a threat model.
 the browser asks the web app for `/api/files/<run>/<file>`; the app checks the run belongs to the
 viewer's workspace (or the share token), then answers 302 to a presigned URL valid for 5 minutes.
 
+**How a setting reaches a container (D154):** `.env.prod` is only read by Compose; a container gets the
+variables `docker-compose.prod.yml` names for it, each app its own. `tests/test_prod_compose.py`
+compares the file with the code, because a forgotten setting gives no error, just the default.
+
 **Weak spots:** one Postgres (no replica); the object store is a single node; the worker image is large
 (Chromium); metrics are computed per scrape with a few aggregate queries (fine at this scale,
 cache them at scale).

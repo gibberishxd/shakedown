@@ -8,8 +8,7 @@ host with Docker; a managed platform needs the same pieces (see "On a managed pl
 
 ```sh
 cp .env.example .env.prod      # then fill in the production values below (never commit it)
-# also create docker-compose.settings.yml (see "Settings the compose file doesn't pass yet")
-docker compose -f docker-compose.prod.yml -f docker-compose.settings.yml --env-file .env.prod up -d --build
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 docker compose -f docker-compose.prod.yml --env-file .env.prod ps
 curl -s http://localhost:3100/api/ready      # {"status":"ready","database":"ok"}
 ```
@@ -20,7 +19,7 @@ bucket on first use if it doesn't exist.
 
 The object store in the compose file is SeaweedFS (Apache-2.0, S3 API): MinIO's public images are no
 longer pullable. Any S3-compatible store works the same way (AWS S3, Cloudflare R2, Garage, a MinIO
-you run yourself): only the `S3_*` variables change.
+you run yourself): only the `S3_*` variables change (blank ones mean the bundled store).
 A release is the same command with new images: migrations run before any new code serves traffic.
 
 ## Environment
@@ -35,43 +34,36 @@ A release is the same command with new images: migrations run before any new cod
 | `STORAGE=s3`, `S3_*` | web, worker | Screenshots in an S3-compatible bucket. `S3_ENDPOINT` is the address the containers use, `S3_PUBLIC_ENDPOINT` the one browsers use for presigned links. |
 | `LLM_PROVIDER`, `ANTHROPIC_API_KEY` / `OLLAMA_URL` / `OPENAI_COMPAT_*` | worker | The server's default model (workspaces can bring their own). |
 | `METRICS_TOKEN` | web | If set, `/api/metrics` needs `Authorization: Bearer <token>`. |
-| `LOG_FORMAT=json` | web, worker | One JSON object per log line, with `run_id` / `workspace_id` in the worker. |
+| `LOG_FORMAT=json` | web, worker | One JSON object per log line, with `run_id` / `workspace_id` in the worker. `LOG_LEVEL=debug` adds the web app's debug lines. |
 | `DEV_MODE` | web, worker | **false in production.** True allows the local demo shops on private addresses and the local claude-cli provider. |
 | `WORKERS` | compose | Number of worker containers. |
 | `MAX_RUN_SECONDS`, `MAX_STEPS`, `MAX_RUN_COST_USD` | worker | The loop's hard limits per run (API callers can only lower steps and time). |
-| `DEEP_AUTH` | worker | **`api` in production**: deep runs use the workspace's Anthropic key, or the worker's `ANTHROPIC_API_KEY` when it has none. `cli` (this machine's Claude login) is for the owner's local evaluation only and needs `DEV_MODE=true`. |
+| `DEEP_AUTH` | worker | **`api` in production** (the compose file sets it): deep runs use the workspace's Anthropic key, or the worker's `ANTHROPIC_API_KEY` when it has none. `cli` (this machine's Claude login) is for the owner's local evaluation only and needs `DEV_MODE=true`. |
 | `DEEP_MODEL`, `DEEP_EFFORT`, `DEEP_MAX_STEPS`, `DEEP_MAX_SECONDS` | worker | Deep mode's defaults: Sonnet 5.5 (Opus 5.5 per run), effort `high`, 400 steps, 60 minutes. A workspace can set its own limits and a run can only lower them; there is no cost cap (quality first, D111). |
-
 | `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | web | GitHub sign-in; the OAuth app's callback is `<PUBLIC_BASE_URL>/api/auth/callback/github`. |
 | `EMAIL_SERVER`, `EMAIL_FROM` | web | Email sign-in links (an SMTP URL and a sender). |
 | `TRUST_PROXY`, `TRUSTED_PROXY_HOPS` | web | `true` only behind a reverse proxy you control: the visitor rate limit then reads the client address that proxy wrote. |
 
-### Settings the compose file doesn't pass yet
-Checked on 2026-12-30 with `docker compose config`: `docker-compose.prod.yml` gives the containers
-only the variables it names. From the table above it does **not** pass the sign-in settings
-(`AUTH_GITHUB_*`, `EMAIL_*`), `TRUST_PROXY`, `ANTHROPIC_API_KEY`, `OPENAI_COMPAT_*`, `MAX_STEPS`,
-`MAX_RUN_COST_USD` or `DEEP_*`. Putting them in `.env.prod` alone has no effect: nobody could
-sign in (the demo sign-in is off in production), and `LLM_PROVIDER=claude` would fail for want of a
-key. Until the file itself is fixed, add what you use in a second file,
-`docker-compose.settings.yml`, and pass both files to every command:
+### From `.env.prod` to the containers
+Compose gives a container only the variables `docker-compose.prod.yml` names. It names every setting
+the two apps read (D154); a test compares the file with the code and fails when one is missing. To
+see what a container will get (this prints the secrets too):
 
-```yaml
-services:
-  web:
-    environment:
-      AUTH_GITHUB_ID: ${AUTH_GITHUB_ID:-}
-      AUTH_GITHUB_SECRET: ${AUTH_GITHUB_SECRET:-}
-      EMAIL_SERVER: ${EMAIL_SERVER:-}
-      EMAIL_FROM: ${EMAIL_FROM:-}
-      TRUST_PROXY: ${TRUST_PROXY:-}      # "true" only behind a proxy you control
-  worker:
-    environment:
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      AGENT_MODEL: ${AGENT_MODEL:-claude-haiku-5-5}
-      MAX_STEPS: ${MAX_STEPS:-40}
-      MAX_RUN_COST_USD: ${MAX_RUN_COST_USD:-1.00}
-      CTA_MATRIX: ${CTA_MATRIX:-true}
+```sh
+docker compose -f docker-compose.prod.yml --env-file .env.prod config
 ```
+
+- **Change the example's development values:** `DEV_MODE=false`, `PUBLIC_BASE_URL`,
+  `S3_PUBLIC_ENDPOINT`, `DEMO_URL` and `CLEAN_DEMO_URL` (blank unless you host the demo shops), and
+  `OLLAMA_URL` (`localhost` inside a container is the container; blank means the host machine).
+- **Choose a sign-in:** `AUTH_GITHUB_*`, `EMAIL_*` or both. With neither, nobody can sign in: the
+  demo sign-in is off in production.
+- **Choose a model:** `LLM_PROVIDER` blank means `ollama` in this stack, also with an API key set.
+  For Claude, set `LLM_PROVIDER=claude` and `ANTHROPIC_API_KEY`.
+- **A value with a `$`** (an SMTP password, say) goes in single quotes, or Compose reads the rest as a
+  variable name: `EMAIL_SERVER='smtp://user:pa$word@smtp.example.com:587'`.
+- **Left out on purpose:** the admin `DATABASE_URL`, and the benchmark's, tests' and local Claude
+  login's settings. `DEEP_AUTH` is always `api`.
 
 ## Health, metrics, logs
 

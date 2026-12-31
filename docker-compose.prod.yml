@@ -3,6 +3,11 @@
 #   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 # Postgres, an S3-compatible object store (screenshots), a one-off migration, the web app and N
 # workers. Secrets come from the environment (.env.prod, never committed), never from this file.
+#
+# A container gets only the variables named here: a line in .env.prod that this file doesn't name
+# does nothing. Each app gets the settings it reads, not all of .env.prod (it holds the database's
+# admin password). tests/test_prod_compose.py in apps/worker fails when a setting is missing. The
+# defaults are the worker's own, written out because a blank number stops it from starting.
 name: ata-prod
 
 # Settings the web app and the workers share. Database credentials are per service, below.
@@ -13,8 +18,10 @@ x-app-env: &app-env
   MODEL_KEYS_SECRET: ${MODEL_KEYS_SECRET:?set MODEL_KEYS_SECRET}
   METRICS_TOKEN: ${METRICS_TOKEN:-}
   STORAGE: s3
-  S3_BUCKET: screenshots
-  S3_ENDPOINT: http://objectstore:9000
+  # The object store below, unless .env.prod names another one (AWS S3, R2, ...).
+  S3_BUCKET: ${S3_BUCKET:-screenshots}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ENDPOINT: ${S3_ENDPOINT:-http://objectstore:9000}
   S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
   S3_ACCESS_KEY: ${S3_ACCESS_KEY}
   S3_SECRET_KEY: ${S3_SECRET_KEY}
@@ -75,6 +82,15 @@ services:
       # Each app connects as its own role (not a superuser, no row-level-security bypass) and
       # gets only its own credentials.
       WEB_DATABASE_URL: postgresql://ata_web:${DB_WEB_PASSWORD}@postgres:5432/ata
+      # Sign-in: GitHub, email links, or both. With neither set, nobody can sign in.
+      AUTH_GITHUB_ID: ${AUTH_GITHUB_ID:-}
+      AUTH_GITHUB_SECRET: ${AUTH_GITHUB_SECRET:-}
+      EMAIL_SERVER: ${EMAIL_SERVER:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      # "true" only behind a reverse proxy you control.
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      LOG_LEVEL: ${LOG_LEVEL:-}
     ports:
       - "3100:3000"
     depends_on:
@@ -86,10 +102,44 @@ services:
     environment:
       <<: *app-env
       WORKER_DATABASE_URL: postgresql://ata_worker:${DB_WORKER_PASSWORD}@postgres:5432/ata
+      # The server's own model. Blank means ollama here, even with an API key set: say "claude"
+      # (or "openai-compat") to use one.
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AGENT_MODEL: ${AGENT_MODEL:-claude-haiku-5-5}
+      CHEAP_MODEL: ${CHEAP_MODEL:-claude-haiku-5-5}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:12b}
+      OPENAI_COMPAT_BASE_URL: ${OPENAI_COMPAT_BASE_URL:-}
+      OPENAI_COMPAT_API_KEY: ${OPENAI_COMPAT_API_KEY:-}
+      OPENAI_COMPAT_MODEL: ${OPENAI_COMPAT_MODEL:-}
+      OPENAI_COMPAT_CHEAP_MODEL: ${OPENAI_COMPAT_CHEAP_MODEL:-}
+      OPENAI_COMPAT_INPUT_PRICE: ${OPENAI_COMPAT_INPUT_PRICE:-0}
+      OPENAI_COMPAT_OUTPUT_PRICE: ${OPENAI_COMPAT_OUTPUT_PRICE:-0}
+      REVIEWER_PROVIDER: ${REVIEWER_PROVIDER:-}
+      REVIEWER_MODEL: ${REVIEWER_MODEL:-}
+      REVIEWER_VISION: ${REVIEWER_VISION:-true}
+      USE_SPECS: ${USE_SPECS:-false}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text}
+      # Limits per run
+      MAX_STEPS: ${MAX_STEPS:-40}
       MAX_RUN_SECONDS: ${MAX_RUN_SECONDS:-480}
+      MAX_RUN_COST_USD: ${MAX_RUN_COST_USD:-1.00}
+      MAX_REPEATED_ACTIONS: ${MAX_REPEATED_ACTIONS:-3}
+      # Deep mode: always with an API key, never with a Claude login.
+      DEEP_AUTH: api
+      DEEP_MODEL: ${DEEP_MODEL:-claude-sonnet-5-5}
+      DEEP_EFFORT: ${DEEP_EFFORT:-high}
+      DEEP_MAX_STEPS: ${DEEP_MAX_STEPS:-400}
+      DEEP_MAX_SECONDS: ${DEEP_MAX_SECONDS:-3600}
+      DEEP_SCREENSHOT_MAX_WIDTH: ${DEEP_SCREENSHOT_MAX_WIDTH:-1280}
+      DEEP_SCREENSHOT_QUALITY: ${DEEP_SCREENSHOT_QUALITY:-75}
+      # Passive scan
+      MAX_PAGES: ${MAX_PAGES:-30}
+      MAX_DEPTH: ${MAX_DEPTH:-5}
+      REVIEW_PAGES: ${REVIEW_PAGES:-6}
+      CTA_MATRIX: ${CTA_MATRIX:-true}
+      IDLE_WATCH_SECONDS: ${IDLE_WATCH_SECONDS:-40}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     deploy:

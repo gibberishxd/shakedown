@@ -2702,3 +2702,31 @@ the owner's, the choice made:
 - **Alternatives:** run the deny list again on the new control (stops "Delete", not a harmless-looking
   button nobody meant to press); compare the name only (icon buttons have none, and two links can
   share one); find the control by its name instead of its place (several can match).
+
+## D154. The production file names every setting, and a test compares it with the code (2026-12-31)
+- **Context:** Compose gives a container only the variables the file names. `docker-compose.prod.yml`
+  was written in run 4 and hardly touched since, while the apps gained settings: 36 of them never
+  reached a container, however they were set in `.env.prod`. Among them all four sign-in settings
+  (nobody could have signed in) and `ANTHROPIC_API_KEY`. `S3_ENDPOINT` and `S3_BUCKET` were fixed in
+  the file, so another object store couldn't be used either.
+- **Decision:** name each setting in the service that reads it: sign-in and proxy settings for the web
+  app, model keys and run limits for the worker. The worker's defaults are written out
+  (`${MAX_STEPS:-40}`): a blank line in `.env.prod` arrives as an empty string, and the worker doesn't
+  start on an empty number. `DEEP_AUTH` is fixed to `api`.
+- **Tests (`tests/test_prod_compose.py`, $0):** every field of the worker's `Settings` and every
+  variable the web code reads is in the file or on a short list of exceptions, each with its reason;
+  every line arrives under its own name; blank lines give the worker's own defaults; the model keys
+  never reach the web app, the sign-in secrets never the worker, the admin password neither.
+- **Tried with the real images and made-up values:** with the old file the sign-in page said "No sign-in
+  method is configured"; with the new one it offers GitHub and email, the GitHub button leads to
+  GitHub with the given id, and the worker starts with `provider=claude`. No real sign-in or model call.
+- **Found on the way:** a fresh copy of `.env.example` stopped the worker from starting, because two
+  prices were blank. They are 0 now, and a test loads the example file.
+- **Weak spots:** the web side is found by searching the code for `env.NAME`; a variable a library reads
+  by itself (as `NEXTAUTH_URL`) isn't noticed. `LLM_PROVIDER` blank still means `ollama` in this stack,
+  not "Claude if there is a key" as in development: the alternative was a server that quietly runs the
+  fake model. `NEXTAUTH_SECRET` and `METRICS_TOKEN` still reach the worker, which doesn't use them.
+- **Alternatives:** `env_file: .env.prod` for both apps (one line, never out of date, but each app would
+  get the database's admin password and the other's secrets); ignore blank values in `Settings` (then a
+  blank `DEMO_URL` would become `localhost:5173` in production); read the defaults from one shared file
+  (more machinery than a test).

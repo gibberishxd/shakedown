@@ -1,13 +1,13 @@
 # Roadmap: from portfolio project to a product teams pay for
 
-Honest status, updated 2026-12-30. "Code" means something this repo can do by itself;
+Honest status, updated 2026-12-31. "Code" means something this repo can do by itself;
 the last column is what code alone can't do: it needs money, people or legal work.
 
 | Phase | What it adds | Done already | Needs money, people or legal work |
 |---|---|---|---|
 | 0. Demo (done) | Paste a URL, an agent explores, a report with evidence; a benchmark with planted bugs and a holdout app | Agent loop, deterministic checks, replay verification, benchmark + leaderboard, safety (SSRF guard, deny list, domain verification), workspaces, encrypted model keys | Nothing |
 | 1. Pipeline-ready (done in run 4) | Teams run it in CI on every release, on apps behind a login, and track findings across releases | Done: login setups, `/api/v1` + hashed API keys + JUnit + signed webhooks + CI example, fingerprints and triage, roles and invitations, audit log, row-level security, Docker images, S3 storage, retention, health and metrics, a production stack run locally end to end | A real CI pilot with a friendly team (people); a domain and TLS for a public API (small cost) |
-| 2. Hosted beta | A public instance a team can sign up for | Ready to deploy: images, `docker-compose.prod.yml`, `docs/DEPLOY.md` (run 4), every web query through the RLS client (run 5). Missing: the compose file doesn't pass the sign-in settings or the model's API key to the containers (DEPLOY.md has the workaround), the passive-scan click gap (below), email for invitations | Hosting for web, workers, Postgres and object storage (money, ~$50–200/month at beta scale); model costs per run, which decide pricing; transactional email for invites and magic links (small cost); error tracking and uptime monitoring; on-call by someone |
+| 2. Hosted beta | A public instance a team can sign up for | Ready to deploy: images, `docker-compose.prod.yml`, `docs/DEPLOY.md` (run 4), every web query through the RLS client (run 5). Missing: email for invitations | Hosting for web, workers, Postgres and object storage (money, ~$50–200/month at beta scale); model costs per run, which decide pricing; transactional email for invites and magic links (small cost); error tracking and uptime monitoring; on-call by someone |
 | 3. Trust | Companies let it touch their staging apps and test accounts | Credentials encrypted, secrets never shown or logged, threat model (run 4); non-superuser app roles, every query under row-level security, audit log written and protected by the database (run 5) | Terms of service, privacy policy and a DPA (a lawyer); an external security review or pen test (money); backups tested by restore drills; SOC 2 Type I, then Type II (money + months, usually with a compliance platform) |
 | 4. Sellable | Plans, billing, support | Plans with limits enforced by Postgres, usage events per run (explorer and reviewer cost apart), usage and admin pages (run 5); see "Billing" below for Stripe | Pricing (owner's decision, from measured model cost per run); Stripe billing; a support channel and docs site; SSO/SAML for larger customers; a company or legal entity to sign contracts |
 | 5. Better than a manual pass | Recall high enough that a team trusts a clean report | **Deep mode** (runs 9–10): 78% of the shop's judgement bugs, 100% of the holdout's, 5 of 6 real reported bugs in IT-Tools and react-admin, with every unmatched report checked by hand. The loop with Haiku: 40% / 62% / 1 of 6. Verification measures changes, not screenshots | More deep runs to narrow the intervals (one run per build so far), more planted-bug apps (other domains) and real apps, and real customer triage data to learn precision on real sites |
@@ -285,8 +285,8 @@ deep mode recognised 5 of 6 in runs 9 and 10 (`docs/REAL_WORLD.md`), one run per
 interval is still wide (44–97%).
 
 ## Next steps, in order
-1. **Make the production compose file pass every documented setting**, and start it once with real
-   sign-in.
+1. **Start the production stack once with a real sign-in** (a GitHub OAuth app or an SMTP account, the
+   owner's). The compose file passes every setting since D154, tried with made-up values only.
 2. **Benchmark v5** (`docs/RUN_PLAN_11.md`, the owner's OK first), then more deep runs on the
    real-world bugs, so that "5 of 6" rests on more than one run each.
 3. **Repeat the manual-test comparison** on two or three sites nobody here built. It says more about
