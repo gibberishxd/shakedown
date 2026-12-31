@@ -233,3 +233,7 @@ Benchmark scores go here too, once Phase 2 exists.
   control by its position and can press a different one.
 - Learned: "find the point, then click it" is two steps, and the page can change in between; look
   last, right before the press.
+- The run form takes an address without `https://` (`example.com`; `localhost:5173` gets `http://`),
+  and every dropdown is one component now: the browser's own arrow sat against the edge.
+- A quota test failed only because of the date: one month before 31 December is "31 November", which
+  rolls over to 1 December.

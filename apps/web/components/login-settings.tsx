@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { LoginSetupView } from "@/lib/login-setups";
 
 const EMPTY = {
@@ -138,10 +139,10 @@ export function LoginSettings({ setups }: { setups: LoginSetupView[] }) {
             <Input id="login-target" value={form.targetUrl} onChange={set("targetUrl")} placeholder="https://staging.example.com" />
           </FormField>
           <FormField id="login-kind" label="How to sign in" error={errors.kind}>
-            <select id="login-kind" value={form.kind} onChange={set("kind")} className="h-9 w-full min-w-0 truncate rounded-md border bg-transparent px-3 text-sm">
+            <NativeSelect id="login-kind" value={form.kind} onChange={set("kind")} className="sm:w-full">
               <option value="form">Fill in the login form</option>
               <option value="storage_state">Use a recorded sign-in (SSO, two-factor)</option>
-            </select>
+            </NativeSelect>
           </FormField>
           {form.kind === "form" ? (
             <>

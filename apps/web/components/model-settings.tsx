@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { ModelConfigView } from "@/lib/model-configs";
 
 const EMPTY = { label: "", provider: "openai-compat", baseUrl: "", model: "", apiKey: "", inputPrice: "", outputPrice: "" };
@@ -125,15 +126,15 @@ export function ModelSettings({ models }: { models: ModelConfigView[] }) {
             <Input id="model-label" value={form.label} onChange={set("label")} placeholder="e.g. OpenRouter Gemini" />
           </FormField>
           <FormField id="model-provider" label="Provider" error={errors.provider}>
-            <select
+            <NativeSelect
               id="model-provider"
               value={form.provider}
               onChange={(event) => setForm({ ...form, provider: event.target.value, model: modelForProvider(event.target.value, form.model) })}
-              className="h-9 w-full min-w-0 truncate rounded-md border bg-transparent px-3 text-sm"
+              className="sm:w-full"
             >
               <option value="openai-compat">OpenAI-compatible (OpenAI, Gemini, OpenRouter, Groq, local…)</option>
               <option value="claude">Anthropic (Claude)</option>
-            </select>
+            </NativeSelect>
           </FormField>
           {form.provider === "openai-compat" && (
             <FormField id="model-base-url" label="Base URL" error={errors.baseUrl}>

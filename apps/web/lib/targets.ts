@@ -53,6 +53,17 @@ export function isDemoTarget(url: string): boolean {
   return sameOrigin(url, demoUrl()) || sameOrigin(url, cleanDemoUrl());
 }
 
+/** A host typed on its own: "example.com", "www.example.com/shop", "localhost:5173". */
+const BARE_HOST = /^(?:localhost|[^\s/:?#@.]+(?:\.[^\s/:?#@.]+)+)(?::\d+)?(?:[/?#]|$)/i;
+const THIS_MACHINE = /^(?:localhost|127\.0\.0\.1)(?:[:/?#]|$)/i;
+
+/** People type "example.com": add https:// (http:// for an app on this machine). Anything else is
+ *  left as typed, for the checks below to judge. */
+function withScheme(typed: string): string {
+  if (!BARE_HOST.test(typed)) return typed;
+  return `${THIS_MACHINE.test(typed) ? "http" : "https"}://${typed}`;
+}
+
 /** Validate the run form. `verifiedOrigins`: domains the workspace has verified. */
 export function parseRunInput(
   input: { targetUrl?: unknown; mode?: unknown; focus?: unknown; engineModel?: unknown; readOnly?: unknown },
@@ -63,7 +74,7 @@ export function parseRunInput(
   const raw = typeof input.targetUrl === "string" ? input.targetUrl.trim() : "";
   let targetUrl = "";
   try {
-    const url = new URL(raw);
+    const url = new URL(withScheme(raw));
     if (url.protocol !== "http:" && url.protocol !== "https:") {
       errors.targetUrl = "Use an http:// or https:// URL.";
     } else {

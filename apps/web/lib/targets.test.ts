@@ -16,6 +16,29 @@ describe("parseRunInput", () => {
     if (!result.ok) expect(result.errors.targetUrl).toMatch(/http/);
   });
 
+  it.each([
+    ["example.com", "https://example.com/"],
+    ["www.example.com/shop?page=2", "https://www.example.com/shop?page=2"],
+    ["example.com:8443", "https://example.com:8443/"],
+    ["localhost:5173", "http://localhost:5173/"],
+    ["127.0.0.1:5173/cart", "http://127.0.0.1:5173/cart"],
+    ["http://example.com", "http://example.com/"],
+  ])("reads %s as %s", (typed, targetUrl) => {
+    expect(parseRunInput({ targetUrl: typed, mode: "passive" })).toMatchObject({ ok: true, value: { targetUrl } });
+  });
+
+  it("matches an address typed without https:// to a verified domain", () => {
+    const result = parseRunInput({ targetUrl: "example.com", mode: "interactive" }, ["https://example.com"]);
+    expect(result.ok).toBe(true);
+  });
+
+  it.each(["hello", "not a url", "https//example.com", "mailto:me@example.com", "javascript:alert(1)", "me@example.com", "ftp://example.com"])(
+    "still refuses %s",
+    (typed) => {
+      expect(parseRunInput({ targetUrl: typed, mode: "passive" })).toMatchObject({ ok: false, errors: { targetUrl: expect.any(String) } });
+    },
+  );
+
   it("rejects an empty URL with a helpful message", () => {
     const result = parseRunInput({ targetUrl: "", mode: "passive" });
     expect(result.ok).toBe(false);
