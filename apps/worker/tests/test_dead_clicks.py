@@ -364,3 +364,99 @@ def test_deep_mode_clicks_a_wrapped_link_and_watches_it(context, site_url):
     assert [c.name for c in box.pages[url].dead_clicks] == ["go now"]
     result = box.call("click", {"selector": "#story"})
     assert not result.is_error and "page=story" in box.page.url
+
+
+# --- D152: only the link itself is pressed, never what covers it --------------------------------
+
+COVERED = "/covered-cta.html"
+NEVER_PRESSED = ["button", "hover", "handler", "frame", "refused", "component", "nested"]
+
+
+@pytest.mark.parametrize("cover", NEVER_PRESSED)
+def test_the_covers_really_send_when_pressed(context, site_url, received_posts, cover):
+    page = context.new_page()  # the fixture's premise: without it the tests below prove nothing
+    page.goto(f"{site_url}{COVERED}?cover={cover}")
+    page.mouse.click(100, 32)
+    for _ in range(30):
+        if received_posts:
+            break
+        page.wait_for_timeout(100)
+    assert received_posts == ["/sink/pressed"]
+
+
+@pytest.mark.parametrize("cover", NEVER_PRESSED)
+def test_what_covers_a_link_is_never_pressed(context, site_url, received_posts, cover):
+    results = cta_matrix(context, f"{site_url}{COVERED}?cover={cover}", [DESKTOP])
+    assert "About us" in [r.name for r in results]  # the link was looked at
+    assert received_posts == []
+    about = next(r for r in results if r.name == "About us")
+    assert about.trials == []  # what a visitor gets there is unknown: no verdict
+
+
+@pytest.mark.parametrize("cover", NEVER_PRESSED)
+def test_a_cover_that_does_something_of_its_own_is_no_dead_link(
+    context, site_url, received_posts, cover
+):
+    from worker.findings import findings_from_pages
+    from worker.report import PageResult
+
+    url = f"{site_url}{COVERED}?cover={cover}&late"
+    results = cta_matrix(context, url, [DESKTOP])
+    about = next(r for r in results if r.name == "About us")
+    assert [t.position for t in about.trials] == ["top"] and about.trials[0].effects
+    assert received_posts == []
+    checks = {"dead-click", "dead-control"}
+    bugs = findings_from_pages([PageResult(url=url, status=200, dead_clicks=results)])
+    assert not [b for b in bugs if b.evidence.get("check") in checks]
+
+
+def test_a_link_laid_over_the_link_is_followed(context, site_url):
+    results = cta_matrix(context, f"{site_url}{COVERED}?cover=link&late", [DESKTOP])
+    about = next(r for r in results if r.name == "About us")
+    assert [t.position for t in about.trials] == ["top", "middle", "bottom"]
+    assert all(t.effects and t.pressed for t in about.trials)
+    assert not about.state_dependent
+
+
+def test_an_inert_cover_is_reported_without_being_pressed(context, site_url):
+    from worker.findings import findings_from_pages
+    from worker.report import PageResult
+
+    url = f"{site_url}/sticky-cta.html"
+    results = cta_matrix(context, url, [DESKTOP])
+    login = next(r for r in results if r.name == "Log in")
+    assert {t.position: t.pressed for t in login.trials} == {
+        "top": True, "middle": False, "bottom": False,
+    }  # fmt: skip
+    bugs = findings_from_pages([PageResult(url=url, status=200, dead_clicks=results)])
+    bug = next(b for b in bugs if b.evidence.get("cta") == "Log in")
+    assert "never reaches the link" in bug.actual and "wasn't pressed" in bug.actual
+
+
+def test_a_passive_scan_never_presses_a_button_over_a_link(
+    site_url, tmp_path, browser, received_posts
+):
+    from worker.config import Settings
+    from worker.scan import passive_scan
+    from worker.storage import LocalStorage
+
+    settings = Settings(
+        _env_file=None, dev_mode=True, data_dir=str(tmp_path), cta_matrix=True, max_pages=1,
+        demo_url=site_url, clean_demo_url=site_url,
+    )  # fmt: skip
+    url = f"{site_url}{COVERED}?cover=button"
+    report = passive_scan(url, settings, LocalStorage(tmp_path), "scan", browser=browser)
+    assert [c.name for c in report.pages[0].dead_clicks] == ["About us"]
+    assert received_posts == []
+
+
+def test_a_recheck_never_presses_what_covers_the_control(context, site_url, received_posts):
+    from worker.dead_clicks import recheck_candidates
+    from worker.report import ClickTrial, DeadClick, PageResult
+
+    trial = ClickTrial(position="agent", scroll_y=0, viewport_width=1280, viewport_height=700,
+                       hit="a", on_target=True)  # fmt: skip
+    click = DeadClick(name="About us", selector="#about", source="agent", trials=[trial])
+    page = PageResult(url=f"{site_url}{COVERED}?cover=button", status=200, dead_clicks=[click])
+    assert recheck_candidates(context, [page]) == 1
+    assert received_posts == [] and page.dead_clicks == []

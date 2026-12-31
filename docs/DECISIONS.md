@@ -2643,3 +2643,38 @@ the owner's, the choice made:
   guarantee.
 - **Alternatives:** let a model read the focus into rules (a call per run and its own errors);
   block whole screens (what the agent did by itself, and the cause of the miss).
+
+## D152. The click matrix looks before it presses: only links, never what covers them (2026-12-31)
+- **Context:** the matrix (D138) pressed the mouse at the point where a start-page link is, whatever
+  lay on top. It runs in every crawl, passive scans included, whose promise is "never clicks
+  buttons". Reproduced on a local page: a covering "Accept all cookies" and a covering "Delete my
+  account" were pressed, and their requests reached the server. The passive-mode check and the deny
+  list guard the clicks an agent asks for; this click asked nobody. D138 had already ruled out
+  clicking what lies on top in deep mode, for this reason.
+- **Decision (`dead_clicks.py: _click_once`):**
+  1. The mouse moves to the link first and waits 100 ms, then the point is read again: a button that
+     shows only under the pointer (a card's "Quick add") is seen before the press, not after.
+  2. Pressed: the link itself, or another link there that passes the link's own rules (same site,
+     not on the deny list; `may_follow`), because passive mode allows links.
+  3. Never pressed, no verdict: a control (button, field, label, frame, a refused link) or anything
+     that handles clicks itself, on top of the link or inside it. What a visitor gets there is
+     unknown, and guessing "dead" would be a false alarm. `NOTE_HANDLERS_JS` notes click listeners
+     as the page adds them; React's are read from its props; a web component on top counts too.
+  4. Not pressed, still a dead position (`ClickTrial.pressed` False): something inert on top, like
+     planted bug 15's `<span>`. The click can't reach the link, and the finding says so.
+  5. The recheck of an agent's dead control (D140) never presses what covers it either.
+- **Tests ($0):** seven kinds of cover, each first shown to send a POST when pressed; the matrix, a
+  whole passive scan and the recheck send none. On the demo shop bug 15 is still found at both
+  widths with nothing on top pressed; the clean shop and both holdout builds have no findings.
+- **Weak spots:** something that appears in the few milliseconds between the look and the press;
+  handlers on an element that holds both the link and its cover aren't counted (React and others
+  listen at the root, so counting them would excuse every cover); a closed shadow root on a plain
+  `<div>` looks inert. Verification replays still press something on top that isn't a control
+  (D144).
+- **Found on the way, open:** the recheck finds its control by position on a fresh page, so if the
+  page changed it can press another button (`docs/PROGRESS.md`). And the loop agent's click on a
+  link lands on a button placed inside that link; only interactive runs have that agent, and the
+  deny list misses such a button only when it has no text of its own (an icon).
+- **Alternatives:** turn the matrix off in passive mode (loses bug 15's class where most scans run);
+  press with the network cut off (the page's own state still changes, and it still isn't a link);
+  Playwright's `click()` (it scrolls until the link is free, which hides the bug: D138).

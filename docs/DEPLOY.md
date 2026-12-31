@@ -132,12 +132,11 @@ web app or a worker the admin connection. With their own variable unset, both wo
 | **Abuse of the API** | A leaked key starts thousands of runs. | Per-key rate limit (60/min), the workspace's monthly quota, revocation that takes effect at once, `last_used_at` to spot unused keys. |
 | **Supply chain** | A compromised GitHub Action or dependency. | Actions are pinned by commit SHA (Dependabot proposes updates); npm and uv installs use lock files; images are built from pinned base tags. |
 
-**Known gap (found 2026-12-30, not fixed yet):** a passive scan is meant to click nothing but links.
-The dead-click check (D138) clicks the point where a start-page link is, whatever lies on top, so a
-button that covers the link gets the click, without the passive-mode or deny-list check. Reproduced
-on a local page: a covering "Delete my account" button was pressed and its request reached the
-server. Until it's fixed, set `CTA_MATRIX=false` on the workers, or use read-only runs, which stop
-the request.
+**Known gap (found 2026-12-31, not fixed yet):** after an interactive or deep run, a control that did
+nothing is clicked once more on a fresh load of its page. It is found by its position, not checked by
+name, so if the page changed in between, another button gets that click without the deny list.
+Reproduced on a local page. Passive scans aren't affected, and read-only runs stop anything the
+click would send: use them on live sites.
 
 What this model doesn't cover yet, and needs people or money (docs/ROADMAP.md): an external
 penetration test, a security review of the deployment, SOC 2 controls, and incident response.

@@ -7,14 +7,13 @@ at the top never does.
 
 The matrix: the start page's primary calls to action (header, navigation and the first screen's
 links), each clicked in a fresh page at the top, the middle and the bottom of the page, at each
-screen width, with a real mouse click at the CTA's centre (so whatever lies on top takes it, as
-it would for a visitor). The page is scrolled with the mouse wheel, as a visitor scrolls (a
-header that hides while scrolling down reacts to the direction; `scrollTo` jumps); when the CTA
-isn't on the screen there (a hide-on-scroll header), it scrolls back up a little and tries
-again. After the click, anything counts as "something happened": a new URL or history entry, a
-request, a visible change on the page, focus moving, a dialog, a new tab. A CTA dead at some
-positions and alive at others is a high finding; one the click reached and that did nothing at
-every position is a medium one (D140).
+screen width, with a real mouse click at the CTA's centre. The page is scrolled with the mouse
+wheel, as a visitor scrolls (a header that hides while scrolling down reacts to the direction;
+`scrollTo` jumps); when the CTA isn't on the screen there (a hide-on-scroll header), it scrolls
+back up a little and tries again. After the click, anything counts as "something happened": a
+new URL or history entry, a request, a visible change on the page, focus moving, a dialog, a new
+tab. A CTA dead at some positions and alive at others is a high finding; one the click reached
+and that did nothing at every position is a medium one (D140).
 
 Every other click (D140): the agents watch each click of theirs the same way (`ClickWatch`).
 A click that reached its target and did nothing for 2 s is a candidate, kept on its page;
@@ -22,11 +21,16 @@ after the run, `recheck_candidates` clicks it again on a fresh load of that page
 that is still dead becomes a finding.
 
 Safety: only plain same-site links are clicked (passive mode allows those), and never one the
-deny list refuses (log out when signed in, delete, pay...).
+deny list refuses (log out when signed in, delete, pay...). The same goes for what lies on top of
+a CTA (D152): the mouse is moved there first (some buttons only show under it), then what is
+under the pointer is looked at, and it is pressed only when it is the CTA itself or another link
+that passes the same rules. Something inert on top means a click there never reaches the CTA:
+dead, without a press. Another control there (on top of the CTA or inside it), or anything that
+handles clicks itself, gives no verdict.
 """
 
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from urllib.parse import urlsplit
 
 from playwright.sync_api import BrowserContext, Locator, Page
@@ -49,7 +53,18 @@ WHEEL_STEP_PX = 200  # one notch-ish of a visitor's wheel
 WHEEL_PAUSE_MS = 40
 BACK_UP_PX = 300  # scrolled back up when a hide-on-scroll header hid the CTA
 SETTLE_SCROLL_MS = 400  # scroll handlers (a header turning compact or hiding) run
+HOVER_MS = 100  # what shows only under the pointer shows
 MAX_RECHECKS = 10  # agent candidates re-clicked per run
+
+# A link that opens a page, as {name, href, aria_label}; null for one that doesn't ("#", mailto:,
+# javascript:) or has no name.
+LINK_JS = """(a) => {
+  const href = a.getAttribute('href') || '';
+  if (!href || href.startsWith('#') || /^(mailto|tel|javascript):/i.test(href)) return null;
+  const aria_label = a.getAttribute('aria-label');
+  const name = (a.innerText || aria_label || '').trim().replace(/\\s+/g, ' ');
+  return name ? { name: name.slice(0, 60), href: a.href, aria_label } : null;
+}"""
 
 CTAS_JS = """(max) => {
   const cssPath = /*CSS_PATH*/;
@@ -61,20 +76,16 @@ CTAS_JS = """(max) => {
   const inChrome = 'header, nav, [role=banner], [role=navigation]';
   const found = [];
   for (const a of document.querySelectorAll('a[href]')) {
-    const href = a.getAttribute('href') || '';
-    if (!href || href.startsWith('#') || /^(mailto|tel|javascript):/i.test(href)) continue;
-    if (!visible(a)) continue;
+    const link = (/*LINK*/)(a);
+    if (!link || !visible(a)) continue;
     const top = a.getBoundingClientRect().top;
     const primary = a.closest(inChrome) || top < window.innerHeight;
     if (!primary) continue;
-    const name = (a.innerText || a.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ');
-    if (!name) continue;
-    found.push({ name: name.slice(0, 60), selector: cssPath(a), href: a.href,
-                 chrome: !!a.closest(inChrome), aria_label: a.getAttribute('aria-label') });
+    found.push({ ...link, selector: cssPath(a), chrome: !!a.closest(inChrome) });
   }
   found.sort((x, y) => (y.chrome ? 1 : 0) - (x.chrome ? 1 : 0));
   return found.slice(0, max);
-}""".replace("/*CSS_PATH*/", CSS_PATH_JS)
+}""".replace("/*CSS_PATH*/", CSS_PATH_JS).replace("/*LINK*/", LINK_JS)
 
 # Watches the page for effects of the next click; read back with WATCH_READ_JS, removed with
 # UNWATCH_JS. An agent's page is watched once per click: each watch replaces the last one, and
@@ -185,16 +196,45 @@ POINT_JS = """(el) => {
   const text = words.trim().replace(/\\s+/g, ' ').slice(0, 40);
   const disabled = el.matches(':disabled') || !!el.closest('[aria-disabled="true"], [inert]');
   const hr = hit ? hit.getBoundingClientRect() : null;
-  // B2: is what lies on top a control of its own (a replay never clicks one in its place)?
-  const control = 'a[href], button, input, select, textarea, [role=button], [role=link], '
-    + '[role=menuitem], [role=tab], [onclick]';
+  // Another control that takes the click: on top of the element (B2: a replay never clicks one in
+  // its place), or inside it (D152: a card's link with a "Quick add" button in it). A frame
+  // counts: what is inside it can't be seen from here (a cookie banner's "Accept").
+  const control = 'a[href], button, input, select, textarea, label, summary, iframe, object, '
+    + 'embed, [role=button], [role=link], [role=menuitem], [role=tab], [onclick]';
+  const nearest = hit ? hit.closest(control) : null;
+  const other = nearest && nearest !== el && (!on || el.contains(nearest)) ? nearest : null;
+  // D152: or something that isn't a control but handles clicks itself: the elements from what was
+  // hit up to the element (or up to what they share). NOTE_HANDLERS_JS notes the listeners; React
+  // keeps its own on the props; a web component on top can't be seen into.
+  const handles = (n) => !!n.onclick || !!(window.__sdHandlers && window.__sdHandlers.has(n))
+    || Object.keys(n).some((k) => k.startsWith('__reactProps$') && n[k] && n[k].onClick);
+  const closed = (n) => !on && (!!n.shadowRoot || n.localName.includes('-'));
+  let acts = false;
+  for (let n = hit; n && !n.contains(el); n = n.parentElement) acts ||= handles(n) || closed(n);
   return { x, y, selector: cssPath(el), disabled,
            box: { x: r.left, y: r.top, width: r.width, height: r.height },
            hit_box: hr ? { x: hr.left, y: hr.top, width: hr.width, height: hr.height } : null,
-           hit_control: !on && !!hit && !!hit.closest(control),
+           hit_control: !!other,
+           hit_link: other && other.matches('a[href]') ? (/*LINK*/)(other) : null,
+           hit_acts: acts,
            hit: hit ? `${hit.tagName.toLowerCase()} '${text}' (${cssPath(hit)})` : '(nothing)',
            on_target: on };
-}""".replace("/*CSS_PATH*/", CSS_PATH_JS).replace("/*CLICK_POINT*/", CLICK_POINT_JS)
+}"""
+POINT_JS = POINT_JS.replace("/*CSS_PATH*/", CSS_PATH_JS).replace("/*CLICK_POINT*/", CLICK_POINT_JS)
+POINT_JS = POINT_JS.replace("/*LINK*/", LINK_JS)
+
+# Runs before the page's own scripts, in the matrix's pages only: notes which elements listen for
+# clicks (the browser doesn't tell a page), so what lies on a link can be judged unpressed (D152).
+NOTE_HANDLERS_JS = """(() => {
+  const handlers = new WeakSet();
+  const add = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function (type, ...rest) {
+    if (/^(click|(mouse|pointer)(down|up))$/.test(type) && this instanceof Element)
+      handlers.add(this);
+    return add.call(this, type, ...rest);
+  };
+  window.__sdHandlers = handlers;
+})()"""
 
 
 def primary_ctas(page: Page, max_ctas: int = MAX_CTAS, signed_in: bool = False) -> list[DeadClick]:
@@ -206,18 +246,21 @@ def primary_ctas(page: Page, max_ctas: int = MAX_CTAS, signed_in: bool = False) 
         return []
     ctas = []
     for item in found:
-        if not is_same_site(item["href"], page.url):
-            continue
-        info = ElementInfo(
-            role="link", name=item["name"], tag="a", href=item["href"],
-            aria_label=item.get("aria_label"),
-        )  # fmt: skip
-        if deny_reason(info, is_demo_target=False, signed_in=signed_in):
+        if not may_follow(item, page.url, signed_in):
             continue
         ctas.append(DeadClick(name=item["name"], selector=item["selector"], href=item["href"]))
         if len(ctas) >= max_ctas:
             break
     return ctas
+
+
+def may_follow(link: dict, page_url: str, signed_in: bool) -> bool:
+    """May the matrix press this link (LINK_JS)? A same-site one the deny list doesn't refuse."""
+    info = ElementInfo(
+        role="link", name=link["name"], tag="a", href=link["href"], aria_label=link["aria_label"]
+    )
+    denied = deny_reason(info, is_demo_target=False, signed_in=signed_in)
+    return is_same_site(link["href"], page_url) and denied is None
 
 
 def cta_matrix(
@@ -248,7 +291,15 @@ def cta_matrix(
         for cta in ctas:
             entry = results.setdefault(cta.selector, cta)
             for position in POSITIONS if scrollable else POSITIONS[:1]:
-                trial = _click_once(context, url, viewport, cta.selector, position, save=save)
+                trial = _click_once(
+                    context,
+                    url,
+                    viewport,
+                    cta.selector,
+                    position,
+                    save=save,
+                    follow=lambda link: may_follow(link, url, signed_in),
+                )
                 if trial is not None:
                     entry.trials.append(trial)
     return list(results.values())
@@ -262,13 +313,18 @@ def _click_once(
     position: str,
     scroll_to: int | None = None,
     save: Save | None = None,
+    follow: Callable[[dict], bool] = lambda link: False,
 ) -> ClickTrial | None:
     """One click in a fresh page, scrolled to `position` (or to `scroll_to` px) with the wheel;
     None when the element isn't on the screen there, even after scrolling back up a little (a
     header that scrolls away is normal). A click that did nothing is pictured right after it
-    (B1): this screen size and scroll position, the element outlined, what lies on top too."""
+    (B1): this screen size and scroll position, the element outlined, what lies on top too.
+
+    D152: only the element is pressed, or a link on top of it that `follow` allows. Something
+    inert on top is a dead trial with `pressed` False; a control on top of it or in it, None."""
     page = context.new_page()
     try:
+        page.add_init_script(NOTE_HANDLERS_JS)
         page.set_viewport_size(viewport)
         page.goto(url, timeout=NAVIGATION_TIMEOUT_MS)
         wait_until_quiet(page)
@@ -283,10 +339,24 @@ def _click_once(
         if point is None:
             return None
         with ClickWatch(page, point["x"], point["y"]) as watch:
-            page.mouse.click(point["x"], point["y"])
-            watch.wait()
+            page.mouse.move(point["x"], point["y"])
+            page.wait_for_timeout(HOVER_MS)
+            point = visible_point(page.locator(selector).first)  # what is there with the mouse on
+            if point is None:
+                return None
+            taken = point["hit_control"] or point["hit_acts"]  # by something else that acts
+            if point["hit_link"]:
+                pressed = follow(point["hit_link"])
+            else:
+                pressed = point["on_target"] and not taken
+            if pressed:
+                page.mouse.click(point["x"], point["y"])
+                watch.wait()
+        if taken and not pressed:
+            return None  # what a visitor gets there is unknown: never press it to find out
+        effects = watch.effects if pressed else []
         screenshot = None
-        if save is not None and not watch.effects:
+        if save is not None and not effects:
             shot = evidence_shot(page, point_boxes(point))
             screenshot = save(shot, f"dead-click-{position.split(',')[0]}") if shot else None
         return ClickTrial(
@@ -296,7 +366,8 @@ def _click_once(
             viewport_height=page.viewport_size["height"],
             hit=point["hit"],
             on_target=point["on_target"],
-            effects=watch.effects,
+            pressed=pressed,
+            effects=effects,
             screenshot=screenshot,
         )
     except PlaywrightError:

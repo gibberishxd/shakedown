@@ -486,6 +486,11 @@
             "title": "Position",
             "type": "string"
           },
+          "pressed": {
+            "default": true,
+            "title": "Pressed",
+            "type": "boolean"
+          },
           "screenshot": {
             "anyOf": [
               {

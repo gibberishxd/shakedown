@@ -285,8 +285,9 @@ deep mode recognised 5 of 6 in runs 9 and 10 (`docs/REAL_WORLD.md`), one run per
 interval is still wide (44–97%).
 
 ## Next steps, in order
-1. **Fix the passive-scan click gap** (`docs/DEPLOY.md`, "Known gap"): a passive scan can press a
-   button that covers a link. A safety promise comes before any new feature.
+1. **Fix the recheck's click** (`docs/DEPLOY.md`, "Known gap"): it finds a control by position on a
+   fresh page and can press another button. A safety promise comes before any new feature. (The
+   passive scan's own click gap is fixed: D152.)
 2. **Make the production compose file pass every documented setting**, and start it once with real
    sign-in.
 3. **Benchmark v5** (`docs/RUN_PLAN_11.md`, the owner's OK first), then more deep runs on the

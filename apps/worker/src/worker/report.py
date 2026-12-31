@@ -118,6 +118,7 @@ class ClickTrial(BaseModel):
     viewport_height: int | None = None
     hit: str  # what is under the pointer at the CTA's centre: "tag 'text' (css path)"
     on_target: bool  # the CTA itself (or something inside it) gets the click
+    pressed: bool = True  # D152: False when something inert covers it: nothing was clicked
     # url, history, request, dom, text, scroll, focus, dialog, tab, download
     effects: list[str] = Field(default_factory=list)
     # B1: a click that did nothing, pictured right after it (storage ref), the element outlined
