@@ -7,6 +7,7 @@ import { SeverityBadge } from "@/components/badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/native-select";
 import { evidenceLines, toGitHubIssue, toJira } from "@/lib/export";
 import { violatedSpec } from "@/lib/spec-citation";
 import { fileUrl } from "@/lib/file-url";
@@ -185,11 +186,11 @@ function TriageForm({ bugId, triage }: { bugId: string; triage?: TriageView }) {
     <form onSubmit={save} className="flex flex-wrap items-end gap-2 border-t pt-3" data-testid="triage-form">
       <label className="grid gap-1 text-xs text-muted-foreground">
         Triage
-        <select value={state} onChange={(e) => setState(e.target.value)} className="h-8 rounded-md border bg-transparent px-2 text-sm text-foreground">
+        <NativeSelect value={state} onChange={(e) => setState(e.target.value)} className="w-fit">
           <option value="confirmed">Confirmed</option>
           <option value="false_positive">False positive</option>
           <option value="wont_fix">Won&apos;t fix</option>
-        </select>
+        </NativeSelect>
       </label>
       <label className="grid flex-1 gap-1 text-xs text-muted-foreground">
         Comment (optional)

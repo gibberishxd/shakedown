@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { DEEP_MODEL_LABELS, DEEP_MODELS, type FieldErrors } from "@/lib/targets";
@@ -115,11 +116,10 @@ export function RunForm({ demoUrl, models = [], serverModel = "the server's defa
         {mode === "deep" && (
           <div className="mt-2 grid gap-2">
             <Label htmlFor="engine-model">Deep mode model</Label>
-            <select
+            <NativeSelect
               id="engine-model"
               value={engineModel}
               onChange={(event) => setEngineModel(event.target.value)}
-              className="h-9 w-full rounded-md border bg-transparent px-3 text-sm sm:w-fit"
               aria-invalid={Boolean(errors.engineModel)}
             >
               {DEEP_MODELS.map((m) => (
@@ -127,7 +127,7 @@ export function RunForm({ demoUrl, models = [], serverModel = "the server's defa
                   {DEEP_MODEL_LABELS[m]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
             {errors.engineModel && <p className="text-sm text-destructive">{errors.engineModel}</p>}
           </div>
         )}
@@ -170,11 +170,10 @@ export function RunForm({ demoUrl, models = [], serverModel = "the server's defa
       {models.length > 0 && (
         <div className="grid gap-2">
           <Label htmlFor="model">Model</Label>
-          <select
+          <NativeSelect
             id="model"
             value={modelConfigId}
             onChange={(event) => setModelConfigId(event.target.value)}
-            className="h-9 w-full rounded-md border bg-transparent px-3 text-sm sm:w-fit"
             aria-invalid={Boolean(errors.model)}
           >
             <option value={SERVER_DEFAULT}>Server default ({serverModel})</option>
@@ -184,7 +183,7 @@ export function RunForm({ demoUrl, models = [], serverModel = "the server's defa
                 {m.usable ? "" : " (not tested)"}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           {errors.model && <p className="text-sm text-destructive">{errors.model}</p>}
         </div>
       )}

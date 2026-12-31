@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { InvitationView, MemberView } from "@/lib/members";
 import { ROLES, type Role } from "@/lib/roles";
 
@@ -69,18 +70,18 @@ export function MembersSettings({
             {m.id === me && <Badge variant="outline">you</Badge>}
             <div className="ml-auto flex items-center gap-2">
               {manage && m.role !== "owner" && m.id !== me ? (
-                <select
+                <NativeSelect
                   aria-label={`Role of ${m.email}`}
                   value={m.role}
                   onChange={(e) => call(`/api/members/${m.id}`, "PATCH", { role: e.target.value }, "Role changed.")}
-                  className="h-8 rounded-md border bg-transparent px-2 text-sm"
+                  className="w-fit"
                 >
                   {ROLES.filter((r) => r !== "owner").map((r) => (
                     <option key={r} value={r}>
                       {r}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               ) : (
                 <Badge variant={m.role === "owner" ? "default" : "outline"}>{m.role}</Badge>
               )}
@@ -104,11 +105,11 @@ export function MembersSettings({
           <div className="flex flex-wrap items-end gap-2">
             <label className="grid gap-1 text-sm">
               Invite as
-              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as Role)} className="h-9 rounded-md border bg-transparent px-2 text-sm">
+              <NativeSelect value={inviteRole} onChange={(e) => setInviteRole(e.target.value as Role)} className="w-fit">
                 <option value="admin">admin</option>
                 <option value="member">member</option>
                 <option value="viewer">viewer</option>
-              </select>
+              </NativeSelect>
             </label>
             <Button onClick={invite} disabled={busy !== null}>
               {busy === "/api/invitationsPOST" ? <Loader2 className="animate-spin" /> : <UserPlus />} Create invitation link
